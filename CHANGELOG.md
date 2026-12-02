@@ -95,9 +95,11 @@ The complete technical record of changes, written for developers. Plain-language
     - `perf/lighthouse.perf.ts`: Lighthouse performance category on default mobile settings, 3 runs per page, median checked against `perf/budget.ts` (LCP 2,500 ms, TBT 200 ms, script transfer 100 KB for `/`).
     - Both write a Markdown table to `$GITHUB_STEP_SUMMARY` (or the console locally) and JSON to `test-results/perf/`.
   - CI `browsers` job: a performance step after the flow report, results uploaded as the `performance-results` artifact (90 days). Timeout 20 → 25 minutes.
+  - Code review fixes on the test page: `?pages=` must be a whole number from 1 to 300, or it uses 150 (an invalid value gave an empty script that broke the editor; a browser test failed before the fix). Leaving the page while it loads now destroys the editor and removes `window.__typingBench`.
   - Dependabot ignores `lighthouse` 13.6.0 and later (adds the FSL-1.1 Sentry CLI through `@sentry/node` 11).
   - `e2e/sandbox.e2e.ts`: the sandbox serves `/bench/typing` (all five projects), and a production server answers 404 for it. `startWith()` can now request any path and returns the status.
   - Local calibration on the spike's machine: full-speed p95 17–18 ms over four runs (spike 18 ms), 4× p95 38–49 ms (spike, no page breaks, 50–56 ms). `/` on Lighthouse mobile: LCP about 1.4 s, TBT 0 ms, 37.2 KB of JavaScript.
+  - CI runner calibration (pull request #25): full-speed p95 18.3 ms, 4× p95 34.3 ms; `/` LCP 1,358 ms, TBT 0 ms, 37.3 KB. Full speed sits at about one 60 Hz frame on both machines (see the decision log).
 
 ### Changed
 - Dependabot skips major versions of `@types/node` (kept on 24 to match the Node pin) and `typescript` (`svelte-check@4.7.7` doesn't support 7 yet).

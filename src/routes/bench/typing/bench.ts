@@ -132,6 +132,9 @@ export async function startBenchmark(mount: HTMLElement, pages: number): Promise
 		elements: script.length,
 		pages: estimatePages(script),
 		loadMs,
-		destroy: () => editor.destroy()
+		destroy: () => {
+			editor.destroy();
+			if (window.__typingBench === controls) Reflect.deleteProperty(window, '__typingBench');
+		}
 	};
 }
