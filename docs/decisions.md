@@ -2,6 +2,21 @@
 
 Key decisions behind Cold Open and why they were made. Newest first. The decisions from initial planning (2026-11-03) were made before any code was written.
 
+## Audit exceptions until 2026-12-12 (2026-12-02)
+**Decision:** on 2026-12-02, CI's `npm audit` step failed on three new advisories (pull request #31):
+- **ws** (high, memory exhaustion through unlimited automatic pong replies), through Lighthouse and Vitest's browser runner. The fixed 8.23.0 and 7.5.14 were 20 days old, so they're installed now.
+- **cross-spawn** GHSA-ghv9-86vm-4v8m (critical, command injection when spawning Windows batch files), through ESLint. The fix, 7.1.1, came out on 2026-11-28.
+- **tar** (high, 19 advisories about extracting hostile archives), through `@sveltejs/adapter-vercel` → `@vercel/nft` → `@mapbox/node-pre-gyp`. The fix, 8.0.2, also came out on 2026-11-28, and it's a major version that `node-pre-gyp`'s `^7.4.0` range doesn't allow.
+
+cross-spawn and tar are accepted until **2026-12-12**, when their fixes are 14 days old (owner's choice, 2026-12-02):
+- Both are in development and build tools only. `npm audit --omit=dev` finds nothing high, and the app's own dependencies are unaffected.
+- ESLint never spawns batch files from untrusted input.
+- Vercel's file tracer reads files but never extracts archives.
+
+Rather than dropping dev tools from the CI check, `npm audit` now runs through `scripts/audit.ts` (`npm run audit:check`). It still fails on every high or critical advisory except the packages it names, and each exception ends on its date. A new advisory in any dev tool still fails CI, and on 2026-12-13 these two fail again unless they're fixed. On 2026-12-12: update cross-spawn, see whether tar 8 can reach `node-pre-gyp` (an override, or a newer adapter), then remove both exceptions.
+
+The other options were to leave every pull request failing until 2026-12-12, or to install the 4-day-old fixes early and break the 14-day rule.
+
 ## Performance budget (2026-11-26)
 **Decision:** how story 0.9 checks speed and size in CI:
 - **The typing benchmark types into a hidden test page, not a stand-in.** The real editor doesn't exist until Epic 2, so `/bench/typing` holds a plain TipTap editor with the six screenplay elements and a generated 150-page script (owner's choice, 2026-11-26). Only the sandbox serves it. Production answers "not found", proven by a browser test. TipTap arrives a little earlier than planned, and only that page loads it. When Epic 2's editor lands, the page switches to it, so the budget guards the real editor from its first line. Two alternatives were turned down: building the tooling now but enforcing the limit only in Epic 2, and moving the benchmark into Epic 2.
@@ -12,6 +27,7 @@ Key decisions behind Cold Open and why they were made. Newest first. The decisio
 - **No browser cache.** The browser install usually takes under a minute, but took 4–12 minutes in 3 of the 24 runs checked (2026-11-23 and 2026-11-26). The slow part was Ubuntu's package mirror installing the browsers' system libraries, which caching the browsers wouldn't avoid. Playwright's Docker image would, but it must match the Playwright version exactly, and nothing would keep the two in step. Revisit if it happens more often.
 - **Calibration against the spike:** on the spike's own machine (Intel Core i9-13900K, 64 GB), the benchmark measured 17–18 ms at the 95th percentile at full speed over four runs, the same as the spike's 18 ms, and 38–49 ms at 4× slower, against the spike's 50–56 ms for an editor with no page breaks. The 4× figure varies more from run to run, which is one reason it is reported rather than enforced.
 - **Calibration on the CI runner** (GitHub `ubuntu-24.04`, pull request #25, run 45768133520): 18.3 ms at the 95th percentile at full speed and 34.3 ms at 4× slower, over 357 keystrokes each. `/` measured the same as locally: LCP 1,358 ms, TBT 0 ms, 37.3 KB of JavaScript. **What this shows:** at full speed both machines sit at about one screen frame (16.7 ms at 60 Hz). The measurement waits for the next paint, so below a frame it measures the frame rate, not the CPU, and a faster machine can't score lower. The runner and the spike's desktop therefore read the same today. The check starts to tell machines apart only once a keystroke's work outgrows a frame, which is well below the 50 ms limit, so the limit still catches a real slowdown. The 4× run is where differences show.
+- **Proof that both checks fail (2026-12-02):** a throwaway branch, `test/perf-breach`, lowered the typing limit to 5 ms and `/`'s JavaScript limit to 10 KB. Its CI run (46981410045) failed at the performance step only: typing measured 18.4 ms against 5 ms, and `/` measured 37.3 KB against 10 KB. The branch was then deleted, without a pull request.
 
 ## Database sandbox set up (2026-11-16)
 **Decision:** how story 0.8 was finished and proven on the real services:

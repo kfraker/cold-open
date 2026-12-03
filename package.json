@@ -24,6 +24,7 @@
     "flows:report": "node scripts/flow-report.ts",
     "flows:update": "node scripts/flow-report.ts --update",
     "licenses": "node scripts/check-licenses.ts",
+    "audit:check": "node scripts/audit.ts",
     "db:generate": "drizzle-kit generate",
     "db:check": "drizzle-kit check",
     "db:migrate": "node --env-file-if-exists=.env scripts/db-migrate.ts",

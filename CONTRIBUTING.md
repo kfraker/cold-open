@@ -68,6 +68,7 @@ npm run dev                       # the app at http://localhost:5173
 | `npm run flows:report` | User flow coverage after a full browser run (fails if a covered flow lost its test) |
 | `npm run flows:update` | Accept new flow coverage, and regenerate `docs/user-flows.md`. Refuses if coverage dropped, unless you add `-- --allow-drop` and say why in the PR |
 | `npm run licenses` | Dependency license check |
+| `npm run audit:check` | `npm audit`, failing on high or critical advisories except dated exceptions in `scripts/audit.ts` |
 | `npm run db:paste-url` | Save the sandbox connection string from the clipboard into `.env`, without showing it |
 | `npm run db:generate` | Write a migration in `drizzle/` for a change to `src/lib/server/db/schema.ts` |
 | `npm run db:check` | Check the migration files are consistent |

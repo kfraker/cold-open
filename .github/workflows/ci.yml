@@ -89,8 +89,9 @@ jobs:
           " >> "$GITHUB_STEP_SUMMARY"
       - name: Dependency licenses
         run: npm run licenses
+      # Accepted exceptions, each with an end date, are in scripts/audit.ts and docs/decisions.md.
       - name: Known vulnerabilities (fails on high or critical)
-        run: npm audit --audit-level=high
+        run: npm run audit:check
 
   # Also runs the performance budget (story 0.9), here rather than in a job of its own: it needs
   # the Chromium this job already installs, and a new job name would have to be added to both
