@@ -18,3 +18,5 @@ What changed in each version, in plain language, one line per change. The [chang
 - Updated the app framework to fix two security problems found in it, one of which could have exposed server secrets to the browser.
 - Every change is now checked for speed: the home page must load quickly on a simulated mid-range phone, and typing in a 150-page script must stay fast, or the change can't go in.
 - Fixed a security problem in a testing tool. Two others, in build tools that never reach the live site, are allowed for 10 days until their fixes are proven safe, after which the security check fails again unless they're fixed.
+- Made three design mockups (film studio, classic typewriter, and quiet and minimal), each in light and dark, to choose the app's look from. Only the test site shows them.
+- The "page not found" page now has a proper title, so screen readers and browser tabs can name it.

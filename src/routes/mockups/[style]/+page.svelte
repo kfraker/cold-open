@@ -1,0 +1,851 @@
+<script lang="ts">
+	import '@fontsource/courier-prime/400.css';
+	import '@fontsource/courier-prime/700.css';
+	import { onMount } from 'svelte';
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import { pageTitle } from '#lib';
+	import { MOCKUP_STYLES, paletteCss } from '#lib/design/mockup-styles.ts';
+	import type { PageProps } from './$types';
+
+	// A static mockup of the editor for story 0.10: nothing here saves or edits. It shows the three
+	// panes, the script page and the phone drawers in one look, so the owner can compare looks.
+
+	let { data }: PageProps = $props();
+	const style = $derived(data.style);
+
+	type Theme = 'light' | 'dark';
+	const requested = page.url.searchParams.get('theme');
+	let theme = $state<Theme>(requested === 'light' ? 'light' : 'dark');
+
+	// Wide: all three panes. Medium: the details panel becomes a drawer. Narrow (phones): both do.
+	type Layout = 'wide' | 'medium' | 'narrow';
+	let layout = $state<Layout>('wide');
+	let navCollapsed = $state(false);
+	let detailsCollapsed = $state(false);
+	let navDrawer = $state(false);
+	let detailsDrawer = $state(false);
+
+	const navIsDrawer = $derived(layout === 'narrow');
+	const detailsIsDrawer = $derived(layout !== 'wide');
+	const navShown = $derived(navIsDrawer ? navDrawer : !navCollapsed);
+	const detailsShown = $derived(detailsIsDrawer ? detailsDrawer : !detailsCollapsed);
+
+	onMount(() => {
+		if (!requested && matchMedia('(prefers-color-scheme: light)').matches) theme = 'light';
+		const medium = matchMedia('(max-width: 74.99rem)');
+		const narrow = matchMedia('(max-width: 49.99rem)');
+		const update = () => {
+			layout = narrow.matches ? 'narrow' : medium.matches ? 'medium' : 'wide';
+			navDrawer = false;
+			detailsDrawer = false;
+		};
+		update();
+		medium.addEventListener('change', update);
+		narrow.addEventListener('change', update);
+		return () => {
+			medium.removeEventListener('change', update);
+			narrow.removeEventListener('change', update);
+		};
+	});
+
+	function toggleNav() {
+		if (navIsDrawer) {
+			navDrawer = !navDrawer;
+			detailsDrawer = false;
+		} else navCollapsed = !navCollapsed;
+	}
+	function toggleDetails() {
+		if (detailsIsDrawer) {
+			detailsDrawer = !detailsDrawer;
+			navDrawer = false;
+		} else detailsCollapsed = !detailsCollapsed;
+	}
+	function closeDrawers() {
+		navDrawer = false;
+		detailsDrawer = false;
+	}
+
+	// The style links below carry the theme, so switching looks keeps it.
+	function setTheme(next: Theme) {
+		theme = next;
+	}
+
+	const ELEMENTS = [
+		'Scene heading',
+		'Action',
+		'Character',
+		'Parenthetical',
+		'Dialogue',
+		'Transition'
+	];
+	let element = $state('Dialogue');
+
+	const TABS = ['Scenes', 'Characters', 'Notes'] as const;
+	type Tab = (typeof TABS)[number];
+	let tab = $state<Tab>('Scenes');
+
+	const SCENES = [
+		{ n: 11, heading: 'EXT. FISH MARKET - DAY', page: 9 },
+		{ n: 12, heading: "INT. MAREN'S TRUCK - MOVING", page: 10 },
+		{ n: 13, heading: 'EXT. HARBOR ROAD - NIGHT', page: 11 },
+		{ n: 14, heading: "INT. HARBOR MASTER'S OFFICE - NIGHT", page: 12 },
+		{ n: 15, heading: 'EXT. BREAKWATER - CONTINUOUS', page: 12 },
+		{ n: 16, heading: 'EXT. NORTH BEACON - NIGHT', page: 13 },
+		{ n: 17, heading: 'INT. COAST GUARD STATION - LATER', page: 15 }
+	];
+	const CHARACTERS = [
+		{ name: 'Maren Okafor', scenes: 21 },
+		{ name: 'Teddy Voss', scenes: 9 },
+		{ name: 'Ines Duarte', scenes: 6 },
+		{ name: 'Harbor Pilot', scenes: 2 }
+	];
+	const NOTES = [
+		'Plant the north beacon earlier, maybe scene 3?',
+		'Teddy needs one warm moment before act two.',
+		'Check tide times for the breakwater night shoot.'
+	];
+
+	type Line = { type: string; text: string; scene?: number; caret?: boolean };
+	const SCRIPT: Line[] = [
+		{ type: 'scene', text: "INT. HARBOR MASTER'S OFFICE - NIGHT", scene: 14 },
+		{
+			type: 'action',
+			text: 'Rain needles the window. A desk lamp throws a hard circle of light over tide charts and a cold mug of coffee.'
+		},
+		{
+			type: 'action',
+			text: 'MAREN OKAFOR (40s, oilskin coat, no patience left) shoulders the door open and drops a soaked logbook on the desk.'
+		},
+		{ type: 'character', text: 'MAREN' },
+		{ type: 'dialogue', text: 'You told them the channel was clear.' },
+		{ type: 'character', text: 'TEDDY' },
+		{ type: 'parenthetical', text: '(not looking up)' },
+		{ type: 'dialogue', text: 'I told them what the radar told me.' },
+		{ type: 'character', text: 'MAREN' },
+		{ type: 'dialogue', text: "Your radar's been lying since August." },
+		{
+			type: 'action',
+			text: 'Teddy finally looks up. Behind him, through the streaked glass, a single red light blinks out on the breakwater.'
+		},
+		{ type: 'character', text: 'TEDDY' },
+		{ type: 'dialogue', text: "That's the north beacon." },
+		{ type: 'character', text: 'MAREN' },
+		{ type: 'dialogue', text: 'That was the north beacon.', caret: true },
+		{ type: 'transition', text: 'CUT TO:' },
+		{ type: 'scene', text: 'EXT. BREAKWATER - CONTINUOUS', scene: 15 },
+		{
+			type: 'action',
+			text: "Wind. Spray. Maren's flashlight beam staggers along the wet concrete toward the dark tower at the end."
+		}
+	];
+</script>
+
+<svelte:head>
+	<title>{pageTitle(`Mockup: ${style.name}`)}</title>
+</svelte:head>
+
+<svelte:window onkeydown={(e) => e.key === 'Escape' && closeDrawers()} />
+
+<div
+	class="app"
+	data-style={style.id}
+	data-theme={theme}
+	data-testid="mockup"
+	style="{paletteCss(style[theme])}; --ui-font: {style.uiFont}"
+>
+	<nav class="switcher" aria-label="Mockups">
+		<span class="switcher-label">Design mockup</span>
+		<ul>
+			{#each MOCKUP_STYLES as other (other.id)}
+				<li>
+					<a
+						href="{resolve('/mockups/[style]', { style: other.id })}?theme={theme}"
+						aria-current={other.id === style.id ? 'page' : undefined}>{other.name}</a
+					>
+				</li>
+			{/each}
+		</ul>
+		<p class="switcher-summary">{style.summary}</p>
+	</nav>
+
+	<header class="topbar">
+		<button
+			class="icon-button"
+			type="button"
+			aria-label="Navigator"
+			aria-expanded={navShown}
+			aria-controls="navigator"
+			onclick={toggleNav}
+		>
+			<svg viewBox="0 0 24 24" aria-hidden="true"
+				><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /></svg
+			>
+		</button>
+		<div class="title">
+			<span class="brand">Cold Open</span>
+			<h1>Low Tide</h1>
+			<span class="draft">Second draft</span>
+		</div>
+		<p class="status" data-testid="save-status"><span class="dot"></span>Saved</p>
+		<label class="element-picker">
+			<span class="label">Element</span>
+			<select bind:value={element}>
+				{#each ELEMENTS as name (name)}<option>{name}</option>{/each}
+			</select>
+		</label>
+		<button
+			class="icon-button"
+			type="button"
+			aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+			data-testid="theme-toggle"
+			onclick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+		>
+			{#if theme === 'dark'}
+				<svg viewBox="0 0 24 24" aria-hidden="true"
+					><circle cx="12" cy="12" r="4" /><path
+						d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"
+					/></svg
+				>
+			{:else}
+				<svg viewBox="0 0 24 24" aria-hidden="true"
+					><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z" /></svg
+				>
+			{/if}
+		</button>
+		<button
+			class="icon-button"
+			type="button"
+			aria-label="Details"
+			aria-expanded={detailsShown}
+			aria-controls="details"
+			onclick={toggleDetails}
+		>
+			<svg viewBox="0 0 24 24" aria-hidden="true"
+				><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M15 4v16" /></svg
+			>
+		</button>
+	</header>
+
+	<div class="body">
+		<aside
+			id="navigator"
+			class="panel navigator"
+			class:drawer={navIsDrawer}
+			hidden={!navShown}
+			aria-label="Navigator"
+		>
+			<div class="tabs" role="group" aria-label="Show">
+				{#each TABS as name (name)}
+					<button type="button" aria-pressed={tab === name} onclick={() => (tab = name)}
+						>{name}</button
+					>
+				{/each}
+			</div>
+			{#if tab === 'Scenes'}
+				<ol class="list">
+					{#each SCENES as scene (scene.n)}
+						<li>
+							<a href="#scene-{scene.n}" aria-current={scene.n === 14 ? 'location' : undefined}>
+								<span class="scene-number">{scene.n}</span>
+								<span class="scene-heading">{scene.heading}</span>
+								<span class="count">p. {scene.page}</span>
+							</a>
+						</li>
+					{/each}
+				</ol>
+			{:else if tab === 'Characters'}
+				<ul class="list">
+					{#each CHARACTERS as character (character.name)}
+						<li>
+							<span class="item">
+								<span class="scene-heading">{character.name}</span>
+								<span class="count">{character.scenes} scenes</span>
+							</span>
+						</li>
+					{/each}
+				</ul>
+			{:else}
+				<ul class="list">
+					{#each NOTES as note (note)}<li><span class="item note">{note}</span></li>{/each}
+				</ul>
+			{/if}
+		</aside>
+
+		<main class="workspace">
+			<div class="page-frame">
+				<article class="page" aria-label="Script, page 12">
+					<span class="page-number">12.</span>
+					{#each SCRIPT as line, i (i)}
+						<p class="line {line.type}" id={line.scene ? `scene-${line.scene}` : undefined}>
+							{#if line.scene}<span class="margin-number left">{line.scene}</span>{/if}
+							{line.text}{#if line.caret}<span class="caret" aria-hidden="true"></span>{/if}
+							{#if line.scene}<span class="margin-number right">{line.scene}</span>{/if}
+						</p>
+					{/each}
+				</article>
+			</div>
+		</main>
+
+		<aside
+			id="details"
+			class="panel details"
+			class:drawer={detailsIsDrawer}
+			hidden={!detailsShown}
+			aria-label="Details"
+		>
+			<h2>Scene 14</h2>
+			<p class="meta">Page 12 · 1⅛ pages · Night</p>
+			<section>
+				<h3>Synopsis</h3>
+				<p>Maren confronts Teddy about the false all-clear. The north beacon goes dark.</p>
+			</section>
+			<section>
+				<h3>In this scene</h3>
+				<ul class="chips">
+					<li>Maren Okafor</li>
+					<li>Teddy Voss</li>
+				</ul>
+			</section>
+			<section>
+				<h3>Location</h3>
+				<p>Harbor master's office</p>
+			</section>
+			<section>
+				<h3>Note</h3>
+				<p class="card">{NOTES[0]}</p>
+			</section>
+			<button class="primary" type="button">Add note</button>
+		</aside>
+
+		{#if (navIsDrawer && navDrawer) || (detailsIsDrawer && detailsDrawer)}
+			<button class="backdrop" type="button" aria-label="Close panel" onclick={closeDrawers}
+			></button>
+		{/if}
+	</div>
+
+	<div class="element-bar" role="group" aria-label="Element">
+		{#each ELEMENTS as name (name)}
+			<button type="button" aria-pressed={element === name} onclick={() => (element = name)}
+				>{name}</button
+			>
+		{/each}
+	</div>
+</div>
+
+<style>
+	/* ---------- Shared structure ---------- */
+	.app {
+		--radius: 6px;
+		display: flex;
+		flex-direction: column;
+		min-height: 100dvh;
+		background: var(--workspace);
+		color: var(--text);
+		font: 0.9375rem/1.45 var(--ui-font);
+	}
+	.app :global(:focus-visible) {
+		outline: 2px solid var(--focus);
+		outline-offset: 2px;
+	}
+	button,
+	select {
+		font: inherit;
+		color: inherit;
+	}
+	ul,
+	ol {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.switcher {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.25rem 1rem;
+		padding: 0.375rem 1rem;
+		background: var(--raised);
+		border-bottom: 1px solid var(--border);
+		font-size: 0.8125rem;
+	}
+	.switcher ul {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem;
+	}
+	.switcher a {
+		display: inline-block;
+		padding: 0.125rem 0.5rem;
+		border-radius: var(--radius);
+		color: var(--text);
+	}
+	.switcher a[aria-current='page'] {
+		background: var(--accent);
+		color: var(--on-accent);
+		text-decoration: none;
+	}
+	.switcher-label,
+	.switcher-summary {
+		margin: 0;
+		color: var(--muted);
+	}
+
+	.topbar {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		padding: 0.5rem 0.75rem;
+		background: var(--surface);
+		border-bottom: 1px solid var(--border);
+	}
+	.title {
+		display: flex;
+		align-items: baseline;
+		gap: 0.625rem;
+		min-width: 0;
+		margin-right: auto;
+	}
+	.title h1 {
+		margin: 0;
+		font-size: 1.0625rem;
+		white-space: nowrap;
+	}
+	.brand,
+	.draft {
+		color: var(--muted);
+		font-size: 0.8125rem;
+		white-space: nowrap;
+	}
+	.status {
+		display: flex;
+		align-items: center;
+		gap: 0.375rem;
+		margin: 0;
+		color: var(--muted);
+		font-size: 0.8125rem;
+	}
+	.dot {
+		width: 0.5rem;
+		height: 0.5rem;
+		border-radius: 50%;
+		background: var(--accent);
+	}
+	.icon-button {
+		display: grid;
+		place-items: center;
+		width: 2.5rem;
+		height: 2.5rem;
+		border: 1px solid transparent;
+		border-radius: var(--radius);
+		background: transparent;
+		cursor: pointer;
+	}
+	.icon-button:hover {
+		background: var(--raised);
+	}
+	.icon-button[aria-expanded='true'] {
+		border-color: var(--border);
+	}
+	svg {
+		width: 1.25rem;
+		height: 1.25rem;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 1.75;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+	.element-picker {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+	}
+	.label,
+	h3 {
+		color: var(--muted);
+		font-size: 0.75rem;
+		font-weight: 600;
+	}
+	select {
+		padding: 0.375rem 0.5rem;
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+		background: var(--raised);
+	}
+
+	.body {
+		position: relative;
+		display: flex;
+		flex: 1;
+		min-height: 0;
+	}
+	.panel {
+		flex: none;
+		overflow-y: auto;
+		background: var(--surface);
+	}
+	.panel[hidden] {
+		display: none;
+	}
+	.navigator {
+		width: 17rem;
+		border-right: 1px solid var(--border);
+	}
+	.details {
+		width: 19rem;
+		padding: 1rem;
+		border-left: 1px solid var(--border);
+	}
+	.drawer {
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		z-index: 2;
+		width: min(20rem, 85vw);
+		box-shadow: 0 0 2rem rgb(0 0 0 / 0.35);
+	}
+	.navigator.drawer {
+		left: 0;
+	}
+	.details.drawer {
+		right: 0;
+	}
+	.backdrop {
+		position: absolute;
+		inset: 0;
+		z-index: 1;
+		border: 0;
+		background: rgb(0 0 0 / 0.4);
+	}
+
+	.tabs {
+		display: flex;
+		gap: 0.25rem;
+		padding: 0.625rem;
+		border-bottom: 1px solid var(--border);
+	}
+	.tabs button {
+		flex: 1;
+		padding: 0.375rem;
+		border: 0;
+		border-radius: var(--radius);
+		background: transparent;
+		color: var(--muted);
+		cursor: pointer;
+	}
+	.tabs button[aria-pressed='true'] {
+		background: var(--raised);
+		color: var(--text);
+	}
+	.list {
+		padding: 0.375rem;
+	}
+	.list a,
+	.item {
+		display: flex;
+		align-items: baseline;
+		gap: 0.5rem;
+		padding: 0.5rem 0.625rem;
+		border-radius: var(--radius);
+		color: var(--text);
+		text-decoration: none;
+	}
+	.list a:hover {
+		background: var(--raised);
+	}
+	.list a[aria-current='location'] {
+		background: var(--raised);
+		box-shadow: inset 3px 0 0 var(--accent);
+	}
+	.scene-number {
+		flex: none;
+		min-width: 1.5rem;
+		color: var(--muted);
+		font-variant-numeric: tabular-nums;
+	}
+	.scene-heading {
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		font-size: 0.8125rem;
+	}
+	.note {
+		white-space: normal;
+		font-size: 0.875rem;
+	}
+	.count {
+		flex: none;
+		color: var(--muted);
+		font-size: 0.75rem;
+	}
+
+	.details h2 {
+		margin: 0;
+		font-size: 1.125rem;
+	}
+	.details section {
+		margin-top: 1.125rem;
+	}
+	.details h3 {
+		margin: 0 0 0.25rem;
+	}
+	.details p {
+		margin: 0;
+	}
+	.meta {
+		color: var(--muted);
+		font-size: 0.8125rem;
+	}
+	.chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.375rem;
+	}
+	.chips li {
+		padding: 0.125rem 0.625rem;
+		border: 1px solid var(--border);
+		border-radius: 999px;
+		background: var(--raised);
+		font-size: 0.8125rem;
+	}
+	.card {
+		padding: 0.625rem 0.75rem;
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+		background: var(--raised);
+	}
+	.primary {
+		margin-top: 1.25rem;
+		padding: 0.5rem 1rem;
+		border: 0;
+		border-radius: var(--radius);
+		background: var(--accent);
+		color: var(--on-accent);
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	/* ---------- The script page: US Letter, 12pt Courier Prime, 6 lines to the inch ---------- */
+	.workspace {
+		flex: 1;
+		min-width: 0;
+		overflow-y: auto;
+		padding: 2rem 1.5rem 3rem;
+	}
+	.page-frame {
+		container-type: inline-size;
+		width: min(100%, 51rem);
+		margin: 0 auto;
+	}
+	.page {
+		/* 1in is 100cqi / 8.5; a 12pt line is a sixth of that. */
+		--in: calc(100cqi / 8.5);
+		--line: calc(var(--in) / 6);
+		position: relative;
+		aspect-ratio: 8.5 / 11;
+		overflow: hidden;
+		padding: var(--in) var(--in) var(--in) calc(var(--in) * 1.5);
+		background: var(--page);
+		color: var(--ink);
+		box-shadow:
+			0 1px 2px rgb(0 0 0 / 0.2),
+			0 0.75rem 2.5rem rgb(0 0 0 / 0.25);
+		font-family: 'Courier Prime', 'Courier New', Courier, monospace;
+		font-size: var(--line);
+		line-height: var(--line);
+	}
+	.page-number {
+		position: absolute;
+		top: calc(var(--in) / 2);
+		right: var(--in);
+		color: var(--page-muted);
+	}
+	.line {
+		position: relative;
+		margin: var(--line) 0 0;
+		max-width: calc(var(--in) * 6);
+	}
+	.scene {
+		margin-top: calc(var(--line) * 2);
+		font-weight: 700;
+		text-transform: uppercase;
+	}
+	.line:first-of-type {
+		margin-top: 0;
+	}
+	.character {
+		margin-left: calc(var(--in) * 2.2);
+		text-transform: uppercase;
+	}
+	.parenthetical {
+		margin: 0 0 0 calc(var(--in) * 1.6);
+		max-width: calc(var(--in) * 2);
+	}
+	.dialogue {
+		margin: 0 0 0 var(--in);
+		max-width: calc(var(--in) * 3.5);
+	}
+	.transition {
+		text-align: right;
+		text-transform: uppercase;
+	}
+	.margin-number {
+		display: none;
+		position: absolute;
+		top: 0;
+		color: var(--page-muted);
+		font-weight: 400;
+	}
+	.margin-number.left {
+		left: calc(var(--in) * -0.75);
+	}
+	.margin-number.right {
+		right: calc(var(--in) * -0.75);
+	}
+	.caret {
+		display: inline-block;
+		width: 2px;
+		height: 1em;
+		margin-left: 1px;
+		vertical-align: text-bottom;
+		background: var(--ink);
+		animation: blink 1.1s steps(1) infinite;
+	}
+	@keyframes blink {
+		50% {
+			opacity: 0;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.caret {
+			animation: none;
+		}
+	}
+
+	/* ---------- Phones: element bar instead of Tab and Enter ---------- */
+	.element-bar {
+		display: none;
+		gap: 0.375rem;
+		overflow-x: auto;
+		padding: 0.5rem 0.75rem calc(0.5rem + env(safe-area-inset-bottom));
+		background: var(--surface);
+		border-top: 1px solid var(--border);
+	}
+	.element-bar button {
+		flex: none;
+		padding: 0.5rem 0.75rem;
+		border: 1px solid var(--border);
+		border-radius: 999px;
+		background: var(--raised);
+		font-size: 0.8125rem;
+		cursor: pointer;
+	}
+	.element-bar button[aria-pressed='true'] {
+		border-color: var(--accent);
+		background: var(--accent);
+		color: var(--on-accent);
+	}
+	@media (max-width: 49.99rem) {
+		.element-picker,
+		.brand,
+		.draft,
+		.switcher-summary {
+			display: none;
+		}
+		.element-bar {
+			display: flex;
+			position: sticky;
+			bottom: 0;
+		}
+		.workspace {
+			padding: 1rem 0.5rem 1.5rem;
+		}
+	}
+
+	/* ---------- Film studio: slate labels, scene numbers in the margins, tally-light accent ---------- */
+	[data-style='studio'] .topbar {
+		box-shadow: inset 0 3px 0 var(--accent);
+	}
+	[data-style='studio'] :is(.label, h3, .tabs button, .switcher-label) {
+		font-size: 0.6875rem;
+		letter-spacing: 0.12em;
+		text-transform: uppercase;
+	}
+	[data-style='studio'] .scene-number {
+		min-width: 2rem;
+		padding: 0 0.25rem;
+		border: 1px solid var(--border);
+		border-radius: 3px;
+		text-align: center;
+	}
+	[data-style='studio'] .margin-number {
+		display: block;
+	}
+	[data-style='studio'] .dot {
+		box-shadow: 0 0 0.5rem var(--accent);
+	}
+	[data-style='studio'] {
+		--radius: 4px;
+	}
+
+	/* ---------- Classic typewriter: serif, small caps, double rules, cream paper ---------- */
+	[data-style='typewriter'] {
+		--radius: 2px;
+		font-size: 1rem;
+	}
+	[data-style='typewriter'] :is(h1, h2) {
+		font-weight: 600;
+		letter-spacing: 0.02em;
+	}
+	[data-style='typewriter'] :is(.label, h3, .tabs button, .switcher-label) {
+		font-size: 0.875rem;
+		font-variant: small-caps;
+		font-weight: 600;
+		letter-spacing: 0.04em;
+		text-transform: lowercase;
+	}
+	[data-style='typewriter'] :is(.topbar, .tabs) {
+		border-bottom: 3px double var(--border);
+	}
+	[data-style='typewriter'] .scene-number,
+	[data-style='typewriter'] .draft {
+		font-style: italic;
+	}
+	[data-style='typewriter'] :is(.primary, .element-bar button, select) {
+		box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.18);
+	}
+	[data-style='typewriter'] .page {
+		box-shadow:
+			0 1px 1px rgb(60 40 20 / 0.25),
+			0 1rem 2.5rem rgb(40 25 10 / 0.3);
+	}
+
+	/* ---------- Quiet and minimal: hairlines, no fills, accent only where it matters ---------- */
+	[data-style='minimal'] {
+		--radius: 8px;
+	}
+	[data-style='minimal'] :is(.panel, .topbar, .switcher, .element-bar) {
+		background: var(--workspace);
+	}
+	[data-style='minimal'] .list a[aria-current='location'] {
+		box-shadow: none;
+	}
+	[data-style='minimal'] .list a[aria-current='location'] .scene-number {
+		color: var(--accent);
+		font-weight: 600;
+	}
+	[data-style='minimal'] .chips li,
+	[data-style='minimal'] .card {
+		background: transparent;
+	}
+	[data-style='minimal'] .page {
+		box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+	}
+	[data-style='minimal'] .dot {
+		background: var(--muted);
+	}
+</style>

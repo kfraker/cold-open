@@ -115,6 +115,15 @@ test.describe('startup settings', () => {
 		);
 		expect(status, output).toBe(404);
 	});
+
+	// Story 0.10: so are the design mockups.
+	test('production answers "not found" for the design mockups', async () => {
+		const { status, output } = await startWith(
+			{ APP_ENV: 'production', DATABASE_URL: PRODUCTION_URL },
+			'/mockups/studio'
+		);
+		expect(status, output).toBe(404);
+	});
 });
 
 test('the sandbox serves the typing benchmark page', async ({ page }) => {
