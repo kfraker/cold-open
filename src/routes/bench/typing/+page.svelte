@@ -8,15 +8,26 @@
 	let mount: HTMLDivElement;
 	let status = $state('Loading the sample script…');
 
+	/** `?pages=` as a whole number from 1 to 300 (the largest script supported), or 150. */
+	function requestedPages(): number {
+		const pages = Number(new URLSearchParams(location.search).get('pages'));
+		return Number.isInteger(pages) && pages >= 1 && pages <= 300 ? pages : 150;
+	}
+
 	onMount(() => {
+		let left = false;
 		let destroy = () => {};
 		import('./bench.ts').then(async ({ startBenchmark }) => {
-			const pages = Number(new URLSearchParams(location.search).get('pages') ?? 150);
-			const result = await startBenchmark(mount, pages);
+			const result = await startBenchmark(mount, requestedPages());
+			// Left the page while it was loading: clean up straight away.
+			if (left) return result.destroy();
 			destroy = result.destroy;
 			status = `${result.elements} elements, about ${result.pages} pages, loaded in ${Math.round(result.loadMs)} ms.`;
 		});
-		return () => destroy();
+		return () => {
+			left = true;
+			destroy();
+		};
 	});
 </script>
 

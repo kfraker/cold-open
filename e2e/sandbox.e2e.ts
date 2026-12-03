@@ -123,3 +123,12 @@ test('the sandbox serves the typing benchmark page', async ({ page }) => {
 	await expect(page.getByTestId('bench-status')).toContainText('about 3 pages');
 	await expect(page.locator('.ProseMirror .el-scene').first()).toBeVisible();
 });
+
+test('the typing benchmark page uses 150 pages when asked for an invalid length', async ({
+	page
+}) => {
+	await page.goto('/bench/typing?pages=abc');
+	await expect(page.getByTestId('bench-status')).toContainText('about 150 pages', {
+		timeout: 30_000
+	});
+});
