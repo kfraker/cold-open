@@ -135,6 +135,11 @@ test.describe('on a device set to light', () => {
 				if (isMobile) await expect(panel).toBeHidden();
 				else await expect(panel).toBeVisible();
 			}
+			// The device's theme isn't known here, so the look links don't guess one.
+			await expect(page.getByRole('link', { name: 'Quiet and minimal' })).toHaveAttribute(
+				'href',
+				/\/mockups\/minimal$/
+			);
 		});
 	});
 });
@@ -150,15 +155,45 @@ test('phone drawers stay in view, take focus and give it back', async ({ page, i
 	await navButton.click();
 	await expect(navigator).toBeFocused();
 	await expect(navigator.getByRole('button', { name: 'Scenes' })).toBeInViewport();
-	await expect(page.locator('main')).toHaveAttribute('inert', '');
+	// Everything behind the drawer is out of reach except the two panel buttons.
+	for (const behind of ['main', 'nav.switcher', '.element-picker', '[data-testid="theme-toggle"]'])
+		await expect(page.locator(behind)).toHaveAttribute('inert', '');
+	// The device switching theme (test browsers start light) leaves the drawer open.
+	await page.emulateMedia({ colorScheme: 'dark' });
+	await expect(page.getByTestId('mockup')).toHaveAttribute('data-theme', 'dark');
+	await expect(navigator).toBeVisible();
 	await page.keyboard.press('Escape');
 	await expect(navigator).toBeHidden();
 	await expect(navButton).toBeFocused();
 
-	// Scenes off the mockup page aren't links; one that is closes the drawer.
+	// Scenes off the mockup page aren't links; one that is closes the drawer and focuses the scene.
 	await navButton.click();
 	await expect(navigator.getByRole('link', { name: /EXT\. FISH MARKET/ })).toHaveCount(0);
 	await navigator.getByRole('link', { name: /EXT\. BREAKWATER/ }).click();
 	await expect(navigator).toBeHidden();
 	await expect(page.locator('main')).not.toHaveAttribute('inert');
+	await expect(page.locator('#scene-15')).toBeFocused();
+});
+
+test('a drawer opened from the keyboard shows where focus is', async ({ page, isMobile }) => {
+	test.skip(!isMobile, 'Drawers are for phones and narrow windows');
+	await page.goto('/mockups/studio');
+	await page.getByRole('button', { name: 'Navigator' }).focus();
+	await page.keyboard.press('Enter');
+	const navigator = page.locator('#navigator');
+	await expect(navigator).toBeFocused();
+	await expect(navigator).toHaveCSS('outline-style', 'solid');
+});
+
+test('the theme toggle keeps the scene in the address', async ({ page }) => {
+	await page.goto('/mockups/studio?theme=dark#scene-15');
+	await page.getByRole('button', { name: 'Switch to light theme' }).click();
+	await expect(page).toHaveURL(/\/mockups\/studio\?theme=light#scene-15$/);
+});
+
+test('a phone held sideways still has room for the script', async ({ page }) => {
+	await page.setViewportSize({ width: 740, height: 360 });
+	await page.goto('/mockups/studio');
+	const script = await page.locator('main').boundingBox();
+	expect(script!.height).toBeGreaterThanOrEqual(150);
 });

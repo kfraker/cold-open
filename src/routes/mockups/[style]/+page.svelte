@@ -55,18 +55,20 @@
 		const light = matchMedia('(prefers-color-scheme: light)');
 		const medium = matchMedia('(max-width: 74.99rem)');
 		const narrow = matchMedia('(max-width: 49.99rem)');
-		const update = () => {
-			device = light.matches ? 'light' : 'dark';
+		// A theme change leaves the drawers alone; a layout change closes them.
+		const updateTheme = () => (device = light.matches ? 'light' : 'dark');
+		const updateLayout = () => {
+			closeDrawers();
 			layout = narrow.matches ? 'narrow' : medium.matches ? 'medium' : 'wide';
-			navDrawer = false;
-			detailsDrawer = false;
 		};
-		update();
+		updateTheme();
+		updateLayout();
 		ready = true;
-		const queries = [light, medium, narrow];
-		for (const query of queries) query.addEventListener('change', update);
+		light.addEventListener('change', updateTheme);
+		for (const query of [medium, narrow]) query.addEventListener('change', updateLayout);
 		return () => {
-			for (const query of queries) query.removeEventListener('change', update);
+			light.removeEventListener('change', updateTheme);
+			for (const query of [medium, narrow]) query.removeEventListener('change', updateLayout);
 		};
 	});
 
@@ -87,12 +89,20 @@
 		await tick();
 		(panel === 'nav' ? navPanel : detailsPanel)?.focus();
 	}
-	function closeDrawers() {
+	function closeDrawers({ returnFocus = true } = {}) {
 		if (!drawerOpen) return;
 		navDrawer = false;
 		detailsDrawer = false;
-		opener?.focus();
+		if (returnFocus) opener?.focus();
 		opener = null;
+	}
+	// A scene link moves focus to the scene, not back to the Navigator button.
+	async function goToScene(n: number) {
+		closeDrawers({ returnFocus: false });
+		await tick();
+		const scene = document.getElementById(`scene-${n}`);
+		scene?.setAttribute('tabindex', '-1');
+		scene?.focus();
 	}
 	function toggleNav() {
 		if (!navIsDrawer) navCollapsed = !navCollapsed;
@@ -105,12 +115,14 @@
 		else openDrawer('details');
 	}
 
-	// The theme goes in the URL, so a reload keeps it, and the look links carry it too.
+	// The theme goes in the URL, so a reload keeps it, and the look links carry it too. Only an
+	// explicit choice is carried: before the page runs, the device's theme isn't known here.
+	const themeQuery = $derived(chosen ? `?theme=${chosen}` : '');
 	function setTheme(next: Theme) {
 		chosen = next;
-		// The path comes from resolve(); the lint rule can't see that through the added query.
+		// The path comes from resolve(); the lint rule can't see that through the query and hash.
 		const path = resolve('/mockups/[style]', { style: style.id });
-		replaceState(`${path}?theme=${next}` as ResolvedPathname, {});
+		replaceState(`${path}?theme=${next}${page.url.hash}` as ResolvedPathname, {});
 	}
 
 	const ELEMENTS = [
@@ -201,13 +213,13 @@
 	data-testid="mockup"
 	style="{chosen ? `${paletteCss(style[chosen])}; ` : ''}--ui-font: {style.uiFont}"
 >
-	<nav class="switcher" aria-label="Mockups">
+	<nav class="switcher" aria-label="Mockups" inert={drawerOpen}>
 		<span class="switcher-label">Design mockup</span>
 		<ul>
 			{#each MOCKUP_STYLES as other (other.id)}
 				<li>
 					<a
-						href="{resolve('/mockups/[style]', { style: other.id })}?theme={theme}"
+						href="{resolve('/mockups/[style]', { style: other.id })}{themeQuery}"
 						aria-current={other.id === style.id ? 'page' : undefined}>{other.name}</a
 					>
 				</li>
@@ -235,7 +247,8 @@
 			<span class="draft">Second draft</span>
 		</div>
 		<p class="status" data-testid="save-status"><span class="dot"></span>Saved</p>
-		<label class="element-picker">
+		<!-- While a drawer is open only the two panel buttons stay usable up here. -->
+		<label class="element-picker" inert={drawerOpen}>
 			<span class="label">Element</span>
 			<select bind:value={element}>
 				{#each ELEMENTS as name (name)}<option>{name}</option>{/each}
@@ -246,6 +259,7 @@
 			type="button"
 			aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
 			data-testid="theme-toggle"
+			inert={drawerOpen}
 			onclick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
 		>
 			{#if theme === 'dark'}
@@ -300,7 +314,7 @@
 								<a
 									href="#scene-{scene.n}"
 									aria-current={scene.n === 14 ? 'location' : undefined}
-									onclick={closeDrawers}
+									onclick={() => goToScene(scene.n)}
 								>
 									<span class="scene-number">{scene.n}</span>
 									<span class="scene-heading">{scene.heading}</span>
@@ -335,7 +349,10 @@
 			{/if}
 		</aside>
 
-		<main class="workspace" inert={drawerOpen}>
+		<!-- The workspace scrolls on its own, so keyboard users need to be able to focus it to scroll
+		     (WCAG 2.1.1). In the real editor the script itself takes focus. -->
+		<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+		<main class="workspace" inert={drawerOpen} tabindex="0">
 			<div class="page-frame">
 				<article class="page" aria-label="Script, page 12">
 					<span class="page-number">12.</span>
@@ -385,7 +402,7 @@
 		</aside>
 
 		{#if drawerOpen}
-			<button class="backdrop" type="button" aria-label="Close panel" onclick={closeDrawers}
+			<button class="backdrop" type="button" aria-label="Close panel" onclick={() => closeDrawers()}
 			></button>
 		{/if}
 	</div>
@@ -547,7 +564,8 @@
 		position: relative;
 		display: flex;
 		flex: 1;
-		min-height: 0;
+		/* Enough script to write in, even on a phone held sideways. */
+		min-height: 12rem;
 	}
 	.panel {
 		flex: none;
@@ -557,7 +575,8 @@
 	.panel[hidden] {
 		display: none;
 	}
-	.panel:focus {
+	.panel:focus:not(:focus-visible),
+	.line:focus:not(:focus-visible) {
 		outline: none;
 	}
 	@media (max-width: 74.99rem) {
@@ -844,6 +863,13 @@
 		}
 		.workspace {
 			padding: 1rem 0.5rem 1.5rem;
+		}
+	}
+
+	/* Short screens (a phone held sideways): drop the mockup's one-line summary. */
+	@media (max-height: 30rem) {
+		.switcher-summary {
+			display: none;
 		}
 	}
 
