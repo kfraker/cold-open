@@ -2,6 +2,17 @@
 
 Key decisions behind Cold Open and why they were made. Newest first. The decisions from initial planning (2026-11-03) were made before any code was written.
 
+## Three looks to choose from: one at launch, the others later (2026-12-03)
+**Decision:** story 0.10 mocks up three looks rather than variations of one: **film studio** (warm charcoal, amber tally-light accent, slate-board labels), **classic typewriter** (cream paper, serif type, ribbon-red accent) and **quiet and minimal** (hairlines, muted greys, teal accent). Each has a light and a dark theme and its own accent. The owner picks one to launch with. The other two may come back later as styles a writer can choose from, so the design tokens are named by role (workspace, surface, accent, ink and so on) and each look is a full set of them, not a set of overrides.
+**Why:** the owner's choice (2026-12-03): choosing a style would be fun for writers, but building and testing three looks before launch isn't needed.
+**How:** the mockups are hidden sandbox-only pages on the `dev` preview, so they can be compared on a real phone with the real font. They're static: nothing edits or saves. Every colour pair they use is checked for WCAG 2.2 AA contrast in a unit test, and each look passes axe in both themes.
+**Alternatives:** standalone HTML files in the repo (can't be tried on a phone without a server); image mockups (can't show the drawers, the theme toggle or real type).
+
+## Fonts may use the SIL Open Font License (2026-12-03)
+**Decision:** the license check allows OFL-1.1 for `@fontsource/*` font packages, and nowhere else. The first is `@fontsource/courier-prime`, the script font chosen at planning.
+**Why:** OFL fonts may be bundled, embedded and shipped with any software, including MIT software. The font keeps its own license and can't be sold on its own. It isn't a software license, so it stays limited to fonts.
+**Alternatives:** copying the font files into `static/` (no version pin or Dependabot updates, and it would skip the license check); a system Courier (looks different on every device, and the PDF in story 3.4 needs the same font as the page view).
+
 ## Audit exceptions until 2026-12-12 (2026-12-02)
 **Decision:** on 2026-12-02, CI's `npm audit` step failed on three new advisories (pull request #31):
 - **ws** (high, memory exhaustion through unlimited automatic pong replies), through Lighthouse and Vitest's browser runner. The fixed 8.23.0 and 7.5.14 were 20 days old, so they're installed now.

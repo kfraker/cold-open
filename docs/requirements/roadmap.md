@@ -46,15 +46,16 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings.
   - Missing settings stop the app at startup with a clear message.
   - Connection strings are entered without ever being shown.
   - *Status: the migration test proven with two deliberate failures on #15; a `dev` preview with no settings failed its build; with the settings added, the redeployed preview showed the SANDBOX badge on a phone (2026-11-16). Production's `DATABASE_URL` was added on 2026-11-25 (Secret, Production only); the next release to `main` is its first build.*
-- **0.9 Performance budget** (S).
+- **0.9 Performance budget** (S). *Done.*
   - Lighthouse CI checks page weight, LCP and blocking time on mobile settings.
   - A typing benchmark, built from the spike's, measures keystroke-to-paint time on a 150-page script. In Chromium at full speed on the CI runner, it fails the build above 50 ms at the 95th percentile. The 4×-slower result is reported in the run summary, not enforced.
   - The CI runner's results are calibrated against the spike's numbers, and recorded.
   - Both checks fail the build when over budget, proven with a deliberate breach.
-  - *Status: both checks pass locally and in CI (pull request #25). The runner is calibrated against the spike: 18 ms at full speed on both, which is about one screen frame (2026-11-26). A deliberate breach (typing limit 5 ms, `/` JavaScript limit 10 KB, on a throwaway branch) failed both checks in CI with every other browser step passing (run 46981410045, 2026-12-02).*
+  - *Status: both checks pass locally and in CI (pull request #25). The runner is calibrated against the spike: 18 ms at full speed on both, which is about one screen frame (2026-11-26). A deliberate breach (typing limit 5 ms, `/` JavaScript limit 10 KB, on a throwaway branch) failed both checks in CI with every other browser step passing (run 46981410045, 2026-12-02). Merged to `dev` in #31 (`7edeeb3`, 2026-12-03); all checks and the `dev` deploy passed, and the preview was checked on a phone.*
 - **0.10 Design direction** (M).
   - 2–3 clickable mockups of the dark studio, three-pane look, each in light and dark.
   - The owner picks one, which becomes design tokens and base components that pass WCAG 2.2 AA contrast in both themes.
+  - *Status: three looks mocked up in light and dark (film studio, classic typewriter, quiet and minimal), on sandbox-only pages, each passing the contrast test and axe (2026-12-03). Waiting for the owner's pick. The other two may become choosable styles later (see "Later").*
 
 ## Epic 1: Accounts and projects
 *Status: planned.* Sign in, and manage the projects that hold each script. Flows: F01–F08, F36.
@@ -291,3 +292,6 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings.
   - Release pull request merged by the owner, then the tag and GitHub Release.
 - **9.6 Case study** (S).
   - A Cold Open project page on kfraker.dev, written from [process.md](../process.md) at product-owner level. This is done in the kfraker.dev repo, under its own process.
+
+## Later (not scheduled)
+- **Choose a look.** The two looks from story 0.10 that weren't picked for launch, offered as styles a writer can choose in settings, alongside the light and dark themes. Scheduled once the launch look has shipped.

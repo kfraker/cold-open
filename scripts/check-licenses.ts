@@ -3,7 +3,9 @@
 //   node scripts/check-licenses.ts
 //
 // Permissive licenses are allowed everywhere. MPL-2.0 (file-level copyleft) is allowed only in
-// development tools, which are never shipped. Anything else, or a missing license, fails.
+// development tools, which are never shipped. The SIL Open Font License is allowed only for font
+// packages (@fontsource/*): fonts keep their own license and may be bundled with any software, but
+// it isn't a software license. Anything else, or a missing license, fails.
 import { execSync } from 'node:child_process';
 
 const PERMISSIVE = new Set([
@@ -20,6 +22,7 @@ const PERMISSIVE = new Set([
 	'Python-2.0'
 ]);
 const DEV_ONLY = new Set(['MPL-2.0']);
+const FONT_ONLY = new Set(['OFL-1.1']);
 
 interface Package {
 	name?: string;
@@ -35,7 +38,7 @@ interface Package {
  * OR needs one allowed side, AND needs both, and AND binds tighter than OR. A "WITH" exception
  * only adds permissions, so it's judged by its base license. Anything unparseable fails.
  */
-function allowed(expression: string, dev: boolean): boolean {
+function allowed(expression: string, dev: boolean, font: boolean): boolean {
 	const tokens = expression.match(/\(|\)|[^\s()]+/g) ?? [];
 	let i = 0;
 	const fail = () => {
@@ -50,7 +53,9 @@ function allowed(expression: string, dev: boolean): boolean {
 		}
 		if (!token || token === ')' || /^(AND|OR|WITH)$/.test(token)) fail();
 		if (tokens[i] === 'WITH') i += 2;
-		return PERMISSIVE.has(token!) || (dev && DEV_ONLY.has(token!));
+		return (
+			PERMISSIVE.has(token!) || (dev && DEV_ONLY.has(token!)) || (font && FONT_ONLY.has(token!))
+		);
 	};
 	const and = (): boolean => {
 		let result = license();
@@ -93,7 +98,8 @@ const problems = packages
 	.flatMap((p) => {
 		const license = licenseOf(p);
 		if (!license) return [`${p.name}@${p.version}: no license`];
-		return allowed(license, p.dev === true) ? [] : [`${p.name}@${p.version}: ${license}`];
+		const font = p.name!.startsWith('@fontsource/');
+		return allowed(license, p.dev === true, font) ? [] : [`${p.name}@${p.version}: ${license}`];
 	});
 
 if (problems.length) {
