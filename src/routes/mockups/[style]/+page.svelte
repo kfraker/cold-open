@@ -2,7 +2,7 @@
 	import '@fontsource/courier-prime/400.css';
 	import '@fontsource/courier-prime/700.css';
 	import { onMount, tick } from 'svelte';
-	import { afterNavigate, replaceState } from '$app/navigation';
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { pageTitle } from '#lib';
@@ -22,7 +22,9 @@
 	type Theme = 'light' | 'dark';
 	const asTheme = (value: string | null): Theme | null =>
 		value === 'light' || value === 'dark' ? value : null;
-	let chosen = $state<Theme | null>(asTheme(page.url.searchParams.get('theme')));
+	// Read from the address every time, so Back and Forward (including over a #scene) always draw
+	// the theme the address shows.
+	const chosen = $derived(asTheme(page.url.searchParams.get('theme')));
 	let device = $state<Theme>('dark');
 	const theme = $derived(chosen ?? device);
 	const deviceCss = $derived(
@@ -72,11 +74,6 @@
 		};
 	});
 
-	// Back and forward between looks reuse this component, so read the theme from each new URL.
-	afterNavigate(({ to }) => {
-		if (to) chosen = asTheme(to.url.searchParams.get('theme'));
-	});
-
 	// A drawer takes focus when it opens and gives it back to its button when it closes; the page
 	// behind it is inert meanwhile.
 	async function openDrawer(panel: 'nav' | 'details') {
@@ -96,8 +93,10 @@
 		if (returnFocus) opener?.focus();
 		opener = null;
 	}
-	// A scene link moves focus to the scene, not back to the Navigator button.
-	async function goToScene(n: number) {
+	// A scene link moves focus to the scene, not back to the Navigator button. A click that opens
+	// the link in a new tab or window leaves this one alone.
+	async function goToScene(event: MouseEvent, n: number) {
+		if (event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0) return;
 		closeDrawers({ returnFocus: false });
 		await tick();
 		const scene = document.getElementById(`scene-${n}`);
@@ -118,11 +117,14 @@
 	// The theme goes in the URL, so a reload keeps it, and the look links carry it too. Only an
 	// explicit choice is carried: before the page runs, the device's theme isn't known here.
 	const themeQuery = $derived(chosen ? `?theme=${chosen}` : '');
+	// A real navigation that replaces this history entry, so the address, the page and Back agree.
 	function setTheme(next: Theme) {
-		chosen = next;
 		// The path comes from resolve(); the lint rule can't see that through the query and hash.
 		const path = resolve('/mockups/[style]', { style: style.id });
-		replaceState(`${path}?theme=${next}${page.url.hash}` as ResolvedPathname, {});
+		goto(`${path}?theme=${next}${page.url.hash}` as ResolvedPathname, {
+			replace: true,
+			reset: false
+		});
 	}
 
 	const ELEMENTS = [
@@ -209,7 +211,7 @@
 	class="app"
 	data-style={style.id}
 	class:ready
-	data-theme={theme}
+	data-theme={chosen ?? (ready ? device : undefined)}
 	data-testid="mockup"
 	style="{chosen ? `${paletteCss(style[chosen])}; ` : ''}--ui-font: {style.uiFont}"
 >
@@ -257,7 +259,11 @@
 		<button
 			class="icon-button"
 			type="button"
-			aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+			aria-label={!chosen && !ready
+				? 'Switch theme'
+				: theme === 'dark'
+					? 'Switch to light theme'
+					: 'Switch to dark theme'}
 			data-testid="theme-toggle"
 			inert={drawerOpen}
 			onclick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
@@ -314,7 +320,7 @@
 								<a
 									href="#scene-{scene.n}"
 									aria-current={scene.n === 14 ? 'location' : undefined}
-									onclick={() => goToScene(scene.n)}
+									onclick={(event) => goToScene(event, scene.n)}
 								>
 									<span class="scene-number">{scene.n}</span>
 									<span class="scene-heading">{scene.heading}</span>
@@ -564,8 +570,7 @@
 		position: relative;
 		display: flex;
 		flex: 1;
-		/* Enough script to write in, even on a phone held sideways. */
-		min-height: 12rem;
+		min-height: 0;
 	}
 	.panel {
 		flex: none;

@@ -2,6 +2,13 @@
 // the accessibility check in both, and its side panels open and close (as drawers on phones).
 import { MOCKUP_STYLES } from '../src/lib/design/mockup-styles.ts';
 import { axeViolations, expect, test } from './fixtures';
+import type { Page } from '@playwright/test';
+
+/** Opens a mockup and waits until its script runs, so clicks and keys reach the page's code. */
+async function openMockup(page: Page, url: string) {
+	await page.goto(url);
+	await expect(page.getByTestId('mockup')).toHaveClass(/\bready\b/);
+}
 
 test('the mockup index links to every look', async ({ page }) => {
 	await page.goto('/mockups');
@@ -24,7 +31,7 @@ test.describe('an unknown look', () => {
 
 for (const style of MOCKUP_STYLES) {
 	test(`${style.name}: both themes pass the accessibility check`, async ({ page }) => {
-		await page.goto(`/mockups/${style.id}?theme=dark`);
+		await openMockup(page, `/mockups/${style.id}?theme=dark`);
 		const mockup = page.getByTestId('mockup');
 		await expect(mockup).toHaveAttribute('data-theme', 'dark');
 		await expect(page.getByRole('heading', { level: 1, name: 'Low Tide' })).toBeVisible();
@@ -40,14 +47,14 @@ for (const style of MOCKUP_STYLES) {
 }
 
 test('switching looks keeps the theme', async ({ page }) => {
-	await page.goto('/mockups/studio?theme=light');
+	await openMockup(page, '/mockups/studio?theme=light');
 	await page.getByRole('link', { name: 'Quiet and minimal' }).click();
 	await expect(page).toHaveURL(/\/mockups\/minimal\?theme=light$/);
 	await expect(page.getByTestId('mockup')).toHaveAttribute('data-theme', 'light');
 });
 
 test('the side panels open and close', async ({ page, isMobile }) => {
-	await page.goto('/mockups/studio');
+	await openMockup(page, '/mockups/studio');
 	const navButton = page.getByRole('button', { name: 'Navigator' });
 	const navigator = page.getByRole('complementary', { name: 'Navigator' });
 	const details = page.getByRole('complementary', { name: 'Details' });
@@ -89,15 +96,43 @@ test('the side panels open and close', async ({ page, isMobile }) => {
 });
 
 test('the theme survives a reload and the back button', async ({ page }) => {
-	await page.goto('/mockups/studio?theme=dark');
+	await openMockup(page, '/mockups/studio?theme=dark');
 	const mockup = page.getByTestId('mockup');
 	await page.getByRole('link', { name: 'Quiet and minimal' }).click();
 	await expect(page).toHaveURL(/\/mockups\/minimal\?theme=dark$/);
 	await page.getByRole('button', { name: 'Switch to light theme' }).click();
 	await expect(page).toHaveURL(/\/mockups\/minimal\?theme=light$/);
 	await page.reload();
+	await expect(mockup).toHaveClass(/\bready\b/);
 	await expect(mockup).toHaveAttribute('data-theme', 'light');
 	// Back to the first look, whose URL still says dark.
+	await page.goBack();
+	await expect(page).toHaveURL(/\/mockups\/studio\?theme=dark$/);
+	await expect(mockup).toHaveAttribute('data-theme', 'dark');
+});
+
+test('Back after the theme toggle shows the theme in the address', async ({ page, isMobile }) => {
+	const mockup = page.getByTestId('mockup');
+	// Toggle, go to another look, come back: no reload in between.
+	await openMockup(page, '/mockups/studio?theme=dark');
+	await page.getByRole('button', { name: 'Switch to light theme' }).click();
+	await expect(page).toHaveURL(/\/mockups\/studio\?theme=light$/);
+	await page.getByRole('link', { name: 'Quiet and minimal' }).click();
+	await expect(page).toHaveURL(/\/mockups\/minimal\?theme=light$/);
+	await page.goBack();
+	await expect(page).toHaveURL(/\/mockups\/studio\?theme=light$/);
+	await expect(mockup).toHaveAttribute('data-theme', 'light');
+
+	// Jump to a scene, toggle, go back over the jump.
+	await openMockup(page, '/mockups/studio?theme=dark');
+	if (isMobile) await page.getByRole('button', { name: 'Navigator' }).click();
+	await page
+		.locator('#navigator')
+		.getByRole('link', { name: /EXT\. BREAKWATER/ })
+		.click();
+	await expect(page).toHaveURL(/\/mockups\/studio\?theme=dark#scene-15$/);
+	await page.getByRole('button', { name: 'Switch to light theme' }).click();
+	await expect(page).toHaveURL(/\/mockups\/studio\?theme=light#scene-15$/);
 	await page.goBack();
 	await expect(page).toHaveURL(/\/mockups\/studio\?theme=dark$/);
 	await expect(mockup).toHaveAttribute('data-theme', 'dark');
@@ -107,7 +142,7 @@ test.describe('on a device set to light', () => {
 	test.use({ colorScheme: 'light' });
 
 	test('an unrecognised theme in the URL follows the device', async ({ page }) => {
-		await page.goto('/mockups/minimal?theme=Light');
+		await openMockup(page, '/mockups/minimal?theme=Light');
 		await expect(page.getByTestId('mockup')).toHaveAttribute('data-theme', 'light');
 	});
 
@@ -135,7 +170,9 @@ test.describe('on a device set to light', () => {
 				if (isMobile) await expect(panel).toBeHidden();
 				else await expect(panel).toBeVisible();
 			}
-			// The device's theme isn't known here, so the look links don't guess one.
+			// The device's theme isn't known here, so nothing claims one.
+			await expect(page.getByTestId('mockup')).not.toHaveAttribute('data-theme');
+			await expect(page.getByTestId('theme-toggle')).toHaveAccessibleName('Switch theme');
 			await expect(page.getByRole('link', { name: 'Quiet and minimal' })).toHaveAttribute(
 				'href',
 				/\/mockups\/minimal$/
@@ -146,7 +183,7 @@ test.describe('on a device set to light', () => {
 
 test('phone drawers stay in view, take focus and give it back', async ({ page, isMobile }) => {
 	test.skip(!isMobile, 'Drawers are for phones and narrow windows');
-	await page.goto('/mockups/studio');
+	await openMockup(page, '/mockups/studio');
 	const navButton = page.getByRole('button', { name: 'Navigator' });
 	const navigator = page.locator('#navigator');
 
@@ -173,11 +210,18 @@ test('phone drawers stay in view, take focus and give it back', async ({ page, i
 	await expect(navigator).toBeHidden();
 	await expect(page.locator('main')).not.toHaveAttribute('inert');
 	await expect(page.locator('#scene-15')).toBeFocused();
+
+	// Opening a scene in a new tab leaves this one as it was.
+	await navButton.click();
+	await navigator
+		.getByRole('link', { name: /EXT\. BREAKWATER/ })
+		.click({ modifiers: ['ControlOrMeta'] });
+	await expect(navigator).toBeVisible();
 });
 
 test('a drawer opened from the keyboard shows where focus is', async ({ page, isMobile }) => {
 	test.skip(!isMobile, 'Drawers are for phones and narrow windows');
-	await page.goto('/mockups/studio');
+	await openMockup(page, '/mockups/studio');
 	await page.getByRole('button', { name: 'Navigator' }).focus();
 	await page.keyboard.press('Enter');
 	const navigator = page.locator('#navigator');
@@ -186,14 +230,15 @@ test('a drawer opened from the keyboard shows where focus is', async ({ page, is
 });
 
 test('the theme toggle keeps the scene in the address', async ({ page }) => {
-	await page.goto('/mockups/studio?theme=dark#scene-15');
+	await openMockup(page, '/mockups/studio?theme=dark#scene-15');
 	await page.getByRole('button', { name: 'Switch to light theme' }).click();
 	await expect(page).toHaveURL(/\/mockups\/studio\?theme=light#scene-15$/);
 });
 
+// A regression check: the summary line is hidden on short screens.
 test('a phone held sideways still has room for the script', async ({ page }) => {
 	await page.setViewportSize({ width: 740, height: 360 });
-	await page.goto('/mockups/studio');
+	await openMockup(page, '/mockups/studio');
 	const script = await page.locator('main').boundingBox();
 	expect(script!.height).toBeGreaterThanOrEqual(150);
 });
