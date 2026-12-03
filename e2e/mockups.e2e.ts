@@ -87,3 +87,78 @@ test('the side panels open and close', async ({ page, isMobile }) => {
 	await navigator.getByRole('button', { name: 'Characters' }).click();
 	await expect(navigator).toContainText('Teddy Voss');
 });
+
+test('the theme survives a reload and the back button', async ({ page }) => {
+	await page.goto('/mockups/studio?theme=dark');
+	const mockup = page.getByTestId('mockup');
+	await page.getByRole('link', { name: 'Quiet and minimal' }).click();
+	await expect(page).toHaveURL(/\/mockups\/minimal\?theme=dark$/);
+	await page.getByRole('button', { name: 'Switch to light theme' }).click();
+	await expect(page).toHaveURL(/\/mockups\/minimal\?theme=light$/);
+	await page.reload();
+	await expect(mockup).toHaveAttribute('data-theme', 'light');
+	// Back to the first look, whose URL still says dark.
+	await page.goBack();
+	await expect(page).toHaveURL(/\/mockups\/studio\?theme=dark$/);
+	await expect(mockup).toHaveAttribute('data-theme', 'dark');
+});
+
+test.describe('on a device set to light', () => {
+	test.use({ colorScheme: 'light' });
+
+	test('an unrecognised theme in the URL follows the device', async ({ page }) => {
+		await page.goto('/mockups/minimal?theme=Light');
+		await expect(page.getByTestId('mockup')).toHaveAttribute('data-theme', 'light');
+	});
+
+	test.describe('before the page script runs', () => {
+		// axe needs the page to run scripts; the same page passes it in the tests above. Chromium
+		// reports its blocked script preloads as failed requests.
+		test.use({
+			javaScriptEnabled: false,
+			axe: false,
+			expectedProblems: [/^Request failed: .*\/_app\/immutable\/.*\.js \(csp\)$/]
+		});
+
+		test('the first paint already has the right theme and layout', async ({ page, isMobile }) => {
+			await page.goto('/mockups/studio');
+			const studio = MOCKUP_STYLES[0];
+			const workspace = studio.light.workspace.match(/\w\w/g)!.map((h) => parseInt(h, 16));
+			await expect(page.getByTestId('mockup')).toHaveCSS(
+				'background-color',
+				`rgb(${workspace.join(', ')})`
+			);
+			// Phones never flash the desktop panels.
+			const panels = page.locator('aside');
+			if (isMobile) await expect(panels).toHaveCount(2, { timeout: 0 });
+			for (const panel of await panels.all()) {
+				if (isMobile) await expect(panel).toBeHidden();
+				else await expect(panel).toBeVisible();
+			}
+		});
+	});
+});
+
+test('phone drawers stay in view, take focus and give it back', async ({ page, isMobile }) => {
+	test.skip(!isMobile, 'Drawers are for phones and narrow windows');
+	await page.goto('/mockups/studio');
+	const navButton = page.getByRole('button', { name: 'Navigator' });
+	const navigator = page.locator('#navigator');
+
+	// Scrolled to the end of the script, the drawer still opens in view.
+	await page.locator('main').evaluate((main) => main.scrollTo(0, main.scrollHeight));
+	await navButton.click();
+	await expect(navigator).toBeFocused();
+	await expect(navigator.getByRole('button', { name: 'Scenes' })).toBeInViewport();
+	await expect(page.locator('main')).toHaveAttribute('inert', '');
+	await page.keyboard.press('Escape');
+	await expect(navigator).toBeHidden();
+	await expect(navButton).toBeFocused();
+
+	// Scenes off the mockup page aren't links; one that is closes the drawer.
+	await navButton.click();
+	await expect(navigator.getByRole('link', { name: /EXT\. FISH MARKET/ })).toHaveCount(0);
+	await navigator.getByRole('link', { name: /EXT\. BREAKWATER/ }).click();
+	await expect(navigator).toBeHidden();
+	await expect(page.locator('main')).not.toHaveAttribute('inert');
+});
