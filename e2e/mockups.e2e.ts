@@ -29,6 +29,27 @@ test('on a phone, every look is one tap away in the switcher', async ({ page, is
 	await expect(page).toHaveURL(new RegExp(`/mockups/${MOCKUP_STYLES.at(-1)!.id}$`));
 });
 
+test('on a phone, the switcher shows there are more looks to swipe to', async ({
+	page,
+	isMobile
+}) => {
+	test.skip(!isMobile, 'The switcher scrolls sideways on phones');
+	await openMockup(page, '/mockups/typewriter');
+	const list = page.getByRole('navigation', { name: 'Mockups' }).getByRole('list');
+	// The list fades out at its right edge instead of cutting a name off with no hint.
+	const mask = await list.evaluate((ul) => {
+		const css = getComputedStyle(ul);
+		return css.maskImage || css.getPropertyValue('-webkit-mask-image');
+	});
+	expect(mask).toContain('gradient');
+	// Scrolled to the end, the last look clears the fade.
+	await list.evaluate((ul) => (ul.scrollLeft = ul.scrollWidth));
+	const last = list.getByRole('link', { name: MOCKUP_STYLES.at(-1)!.name });
+	const listBox = (await list.boundingBox())!;
+	const lastBox = (await last.boundingBox())!;
+	expect(lastBox.x + lastBox.width).toBeLessThanOrEqual(listBox.x + listBox.width - 16);
+});
+
 test.describe('an unknown look', () => {
 	test.use({ expectedProblems: [/^HTTP 404: .*\/mockups\/nope$/] });
 
@@ -257,7 +278,7 @@ test('a phone held sideways still has room for the script', async ({ page }) => 
 });
 
 // A look changes colours only: every button, panel and the page sit in the same place in each.
-test('every look has the same layout', async ({ page }) => {
+test('every look has the same layout', async ({ page, isMobile }) => {
 	const parts = [
 		'header.topbar',
 		'[aria-label="Navigator"]',
@@ -270,9 +291,16 @@ test('every look has the same layout', async ({ page }) => {
 		await openMockup(page, `/mockups/${id}?theme=dark`);
 		return Promise.all(parts.map((part) => page.locator(part).first().boundingBox()));
 	};
-	const typewriter = await layoutOf('typewriter');
-	for (const style of MOCKUP_STYLES.slice(1)) {
-		expect(await layoutOf(style.id), style.name).toEqual(typewriter);
+	// Also the in-between desktop widths, where a longer summary could wrap the switcher.
+	const widths = isMobile ? [undefined] : [undefined, 900, 940, 980, 1020];
+	for (const width of widths) {
+		if (width) await page.setViewportSize({ width, height: 800 });
+		const typewriter = await layoutOf('typewriter');
+		for (const style of MOCKUP_STYLES.slice(1)) {
+			expect(await layoutOf(style.id), `${style.name} at ${width ?? 'default'}px`).toEqual(
+				typewriter
+			);
+		}
 	}
 });
 
@@ -344,6 +372,54 @@ test.describe('page zoom', () => {
 		expect(shown).toBeLessThan(100);
 		await page.getByRole('button', { name: 'Zoom in' }).click();
 		await expect.poll(async () => parseInt((await level.textContent())!)).toBeGreaterThan(shown);
+	});
+
+	test('Fit width stops at the top step on a very wide screen', async ({ page, isMobile }) => {
+		test.skip(isMobile, 'Phones pinch to zoom instead');
+		await page.setViewportSize({ width: 2560, height: 1000 });
+		await openMockup(page, '/mockups/typewriter');
+		await page.getByRole('button', { name: 'Fit width' }).click();
+		const level = page.getByTestId('zoom-level');
+		await expect(level).toHaveText('200%');
+		expect((await page.locator('.page-frame').boundingBox())!.width).toBe(1632);
+	});
+
+	test('narrowing the window to phone width undoes the zoom', async ({ page, isMobile }) => {
+		test.skip(isMobile, 'Phones pinch to zoom instead');
+		await page.setViewportSize({ width: 1600, height: 900 });
+		await openMockup(page, '/mockups/typewriter');
+		const level = page.getByTestId('zoom-level');
+		const zoomIn = page.getByRole('button', { name: 'Zoom in' });
+		for (const step of ['110%', '125%', '150%', '175%', '200%']) {
+			await zoomIn.click();
+			await expect(level).toHaveText(step);
+		}
+		// The zoom control is hidden at phone width, so the zoom can't stay stuck on.
+		await page.setViewportSize({ width: 390, height: 844 });
+		const main = page.locator('main');
+		await expect.poll(() => main.evaluate((m) => m.scrollWidth <= m.clientWidth)).toBe(true);
+		await page.setViewportSize({ width: 1600, height: 900 });
+		await expect(level).toHaveText('100%');
+	});
+
+	test('screen readers hear the zoom level only when it is changed', async ({ page, isMobile }) => {
+		test.skip(isMobile, 'Phones pinch to zoom instead');
+		await page.setViewportSize({ width: 1600, height: 900 });
+		await openMockup(page, '/mockups/typewriter');
+		const zoom = page.getByRole('group', { name: 'Zoom' });
+		const level = page.getByTestId('zoom-level');
+		const announcer = zoom.locator('[aria-live]');
+		await expect(announcer).toHaveCount(1);
+		// Narrowing the window changes the size shown, but says nothing.
+		await page.setViewportSize({ width: 1280, height: 800 });
+		await expect(level).not.toHaveText('100%');
+		await expect(announcer).toHaveText('');
+		await zoom.getByRole('button', { name: 'Zoom in' }).click();
+		// It says the new level, the same one the control now shows.
+		await expect(announcer).toHaveText(/^Zoom \d+%$/);
+		await expect(level).toHaveText((await announcer.textContent())!.replace('Zoom ', ''));
+		await zoom.getByRole('button', { name: 'Fit width' }).click();
+		await expect(announcer).toHaveText('Zoom: fit width');
 	});
 
 	test('phones leave zoom to pinching', async ({ page, isMobile }) => {

@@ -63,6 +63,8 @@
 		const updateLayout = () => {
 			closeDrawers();
 			layout = narrow.matches ? 'narrow' : medium.matches ? 'medium' : 'wide';
+			// Phones hide the zoom control, so a zoom set in a wider window can't stay stuck on.
+			if (layout === 'narrow') zoom = null;
 		};
 		updateTheme();
 		updateLayout();
@@ -138,6 +140,13 @@
 	const shownZoom = $derived(Math.round((frameWidth / PAGE_WIDTH) * 100));
 	const zoomOutTo = $derived(ZOOM_STEPS.findLast((step) => step < shownZoom));
 	const zoomInTo = $derived(ZOOM_STEPS.find((step) => step > shownZoom));
+	// Said aloud only when the writer changes the zoom, not each time the window or a panel resizes.
+	let zoomAnnouncement = $state('');
+	function setZoom(next: number | 'fit' | null) {
+		zoom = next;
+		zoomAnnouncement =
+			typeof next === 'number' ? `Zoom ${next}%` : next ? 'Zoom: fit width' : 'Zoom: actual size';
+	}
 
 	const ELEMENTS = [
 		'Scene heading',
@@ -274,17 +283,18 @@
 				type="button"
 				aria-label="Zoom out"
 				disabled={zoomOutTo === undefined}
-				onclick={() => (zoom = zoomOutTo ?? zoom)}
+				onclick={() => setZoom(zoomOutTo ?? zoom)}
 			>
 				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg>
 			</button>
-			<output class="zoom-level" aria-live="polite" data-testid="zoom-level">{shownZoom}%</output>
+			<output class="zoom-level" data-testid="zoom-level">{shownZoom}%</output>
+			<span class="visually-hidden" aria-live="polite">{zoomAnnouncement}</span>
 			<button
 				class="icon-button"
 				type="button"
 				aria-label="Zoom in"
 				disabled={zoomInTo === undefined}
-				onclick={() => (zoom = zoomInTo ?? zoom)}
+				onclick={() => setZoom(zoomInTo ?? zoom)}
 			>
 				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14" /></svg>
 			</button>
@@ -292,7 +302,7 @@
 				class="fit"
 				type="button"
 				aria-pressed={zoom === 'fit'}
-				onclick={() => (zoom = zoom === 'fit' ? null : 'fit')}>Fit width</button
+				onclick={() => setZoom(zoom === 'fit' ? null : 'fit')}>Fit width</button
 			>
 		</div>
 		<button
@@ -501,9 +511,9 @@
 		list-style: none;
 	}
 
+	/* One line at every width, so no look's summary can wrap it and move the layout below. */
 	.switcher {
 		display: flex;
-		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.25rem 1rem;
 		padding: 0.375rem 1rem;
@@ -511,10 +521,17 @@
 		border-bottom: 1px solid var(--border);
 		font-size: 0.8125rem;
 	}
+	.switcher-label {
+		flex: none;
+	}
 	.switcher ul {
 		display: flex;
-		flex-wrap: wrap;
 		gap: 0.25rem;
+		min-width: 0;
+	}
+	.switcher li {
+		flex: none;
+		white-space: nowrap;
 	}
 	.switcher a {
 		display: inline-block;
@@ -531,6 +548,13 @@
 	.switcher-summary {
 		margin: 0;
 		color: var(--muted);
+	}
+	.switcher-summary {
+		flex: 1 1 0;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 
 	.topbar {
@@ -607,6 +631,14 @@
 	}
 	.zoom .icon-button {
 		width: 2rem;
+	}
+	.visually-hidden {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
 	}
 	.zoom-level {
 		min-width: 3rem;
@@ -869,8 +901,10 @@
 		width: min(100%, 816px);
 		margin: 0 auto;
 	}
+	/* Fit width fills the workspace, up to the top zoom step (200%). */
 	.page-frame[data-zoom='fit'] {
 		width: 100%;
+		max-width: 1632px;
 	}
 	.page {
 		/* 1in is 100cqi / 8.5; a 12pt line is a sixth of that. */
@@ -968,22 +1002,13 @@
 		color: var(--on-accent);
 	}
 	@media (max-width: 49.99rem) {
-		/* Seven looks don't fit on one line: scroll them sideways instead of stacking. */
-		.switcher {
-			flex-wrap: nowrap;
-		}
-		.switcher-label {
-			flex: none;
-		}
+		/* Seven looks don't fit on one line: they scroll sideways, fading at the edge to show there
+		   are more. The end padding lets the last look scroll clear of the fade. */
 		.switcher ul {
-			flex-wrap: nowrap;
-			min-width: 0;
 			overflow-x: auto;
 			scrollbar-width: none;
-		}
-		.switcher li {
-			flex: none;
-			white-space: nowrap;
+			padding-right: 1.5rem;
+			mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent);
 		}
 		.element-picker,
 		.zoom,
