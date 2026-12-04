@@ -19,4 +19,11 @@ What changed in each version, in plain language, one line per change. The [chang
 - Every change is now checked for speed: the home page must load quickly on a simulated mid-range phone, and typing in a 150-page script must stay fast, or the change can't go in.
 - Fixed a security problem in a testing tool. Two others, in build tools that never reach the live site, are allowed for 10 days until their fixes are proven safe, after which the security check fails again unless they're fixed.
 - Made three design mockups (film studio, classic typewriter, and quiet and minimal), each in light and dark, to choose the app's look from. Only the test site shows them.
+- Typewriter will be the app's default look, with six others to choose from: Studio, Minimalist, Library, Midnight, Noir and Golden hour. All seven are on the test site's mockup pages, in light and dark.
+- Every look now shares one layout, so the buttons and panels never move. Only the colours change.
+- The script page can be zoomed from 50% to 200%, or set to fill the space with Fit width (up to 200%).
+- Zooming in and then narrowing the window to phone size no longer leaves the page stuck zoomed in.
+- Switching looks never moves anything on the screen, at any window width.
+- Screen readers announce the zoom level only when you change it.
+- On phones, the list of looks fades at the edge to show you can swipe for more.
 - The "page not found" page now has a proper title, so screen readers and browser tabs can name it.

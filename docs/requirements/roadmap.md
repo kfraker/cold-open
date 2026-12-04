@@ -55,7 +55,7 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings.
 - **0.10 Design direction** (M).
   - 2–3 clickable mockups of the dark studio, three-pane look, each in light and dark.
   - The owner picks one, which becomes design tokens and base components that pass WCAG 2.2 AA contrast in both themes.
-  - *Status: three looks mocked up in light and dark (film studio, classic typewriter, quiet and minimal), on sandbox-only pages, each passing the contrast test and axe (2026-12-03). Waiting for the owner's pick. The other two may become choosable styles later (see "Later").*
+  - *Status: three looks mocked up in light and dark, on sandbox-only pages, each passing the contrast test and axe (2026-12-03). The owner kept all three and added four directions: seven looks, Typewriter by default, choosable from launch (decision log, 2026-12-03). Then looks became colours only, with one shared layout, and page zoom was added to the mockup (decision log, 2026-12-03). Waiting for the owner's review; then the tokens and base components.*
 
 ## Epic 1: Accounts and projects
 *Status: planned.* Sign in, and manage the projects that hold each script. Flows: F01–F08, F36.
@@ -156,6 +156,7 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings.
   - Arrow keys, selection and copying work across page breaks. Copied text never includes (MORE), (CONT'D) or page numbers.
   - Writing in page view still meets the typing target.
   - On phone sizes the page view scales to fit, or a reflowed draft view is offered.
+  - Zoom from the top bar, in steps from 50% to 200%, plus Fit width, as in the 0.10 mockup. The size shown is the real one on screen, and the choice is remembered on that device.
 - **3.3 Dual dialogue** (S).
   - Two consecutive speeches can be marked as dual dialogue. They show side by side in the page view and the PDF.
 - **3.4 Scene numbers** (S).
@@ -294,4 +295,4 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings.
   - A Cold Open project page on kfraker.dev, written from [process.md](../process.md) at product-owner level. This is done in the kfraker.dev repo, under its own process.
 
 ## Later (not scheduled)
-- **Choose a look.** The two looks from story 0.10 that weren't picked for launch, offered as styles a writer can choose in settings, alongside the light and dark themes. Scheduled once the launch look has shipped.
+- ~~**Choose a look.**~~ Moved before launch: writers can choose any of the seven looks from v0.1.0 (decision log, 2026-12-03). It gets its own story when 0.10 is finished.

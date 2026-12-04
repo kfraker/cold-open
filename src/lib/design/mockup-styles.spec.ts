@@ -32,18 +32,22 @@ describe('mockup styles', () => {
 		}
 	}
 
+	it('lists the default, Typewriter, first', () => {
+		expect(MOCKUP_STYLES[0]?.id).toBe('typewriter');
+	});
+
 	it('has unique ids', () => {
 		const ids = MOCKUP_STYLES.map((style) => style.id);
 		expect(new Set(ids).size).toBe(ids.length);
 	});
 
 	it('finds a style by id, and nothing for an unknown one', () => {
-		expect(mockupStyle('studio')?.name).toBe('Film studio');
+		expect(mockupStyle('studio')?.name).toBe('Studio');
 		expect(mockupStyle('nope')).toBeUndefined();
 	});
 
 	it('turns a palette into CSS custom properties', () => {
-		const css = paletteCss(MOCKUP_STYLES[0]!.dark);
+		const css = paletteCss(mockupStyle('studio')!.dark);
 		expect(css).toContain('--workspace: #151413');
 		expect(css).toContain('--on-accent: #1a1408');
 		expect(css).toContain('--page-muted: #6b655e');

@@ -10,7 +10,10 @@
 
 <main>
 	<h1>Design mockups</h1>
-	<p>Three looks for Cold Open (story 0.10). Each has a light and a dark theme.</p>
+	<p>
+		Seven looks for Cold Open (story 0.10). Typewriter is the default, and writers can choose any of
+		them. Each has a light and a dark theme.
+	</p>
 	<ul>
 		{#each MOCKUP_STYLES as style (style.id)}
 			<li>
