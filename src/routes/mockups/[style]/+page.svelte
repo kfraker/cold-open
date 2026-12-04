@@ -12,6 +12,7 @@
 
 	// A static mockup of the editor for story 0.10: nothing here saves or edits. It shows the three
 	// panes, the script page and the phone drawers in one look, so the owner can compare looks.
+	// Every look shares this one layout; a look only changes the colours.
 
 	let { data }: PageProps = $props();
 	const style = $derived(data.style);
@@ -127,6 +128,17 @@
 		});
 	}
 
+	// Page zoom. Unset, the page is actual size (8.5in is 816 CSS pixels) or smaller if there isn't
+	// room. A step makes it exactly that size, scrolling sideways if it's wider than the workspace.
+	// Fit width fills the workspace.
+	const PAGE_WIDTH = 816;
+	const ZOOM_STEPS = [50, 67, 75, 90, 100, 110, 125, 150, 175, 200];
+	let zoom = $state<number | 'fit' | null>(null);
+	let frameWidth = $state(PAGE_WIDTH);
+	const shownZoom = $derived(Math.round((frameWidth / PAGE_WIDTH) * 100));
+	const zoomOutTo = $derived(ZOOM_STEPS.findLast((step) => step < shownZoom));
+	const zoomInTo = $derived(ZOOM_STEPS.find((step) => step > shownZoom));
+
 	const ELEMENTS = [
 		'Scene heading',
 		'Action',
@@ -213,7 +225,7 @@
 	class:ready
 	data-theme={chosen ?? (ready ? device : undefined)}
 	data-testid="mockup"
-	style="{chosen ? `${paletteCss(style[chosen])}; ` : ''}--ui-font: {style.uiFont}"
+	style={chosen ? paletteCss(style[chosen]) : undefined}
 >
 	<nav class="switcher" aria-label="Mockups" inert={drawerOpen}>
 		<span class="switcher-label">Design mockup</span>
@@ -256,6 +268,33 @@
 				{#each ELEMENTS as name (name)}<option>{name}</option>{/each}
 			</select>
 		</label>
+		<div class="zoom" role="group" aria-label="Zoom" inert={drawerOpen}>
+			<button
+				class="icon-button"
+				type="button"
+				aria-label="Zoom out"
+				disabled={zoomOutTo === undefined}
+				onclick={() => (zoom = zoomOutTo ?? zoom)}
+			>
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg>
+			</button>
+			<output class="zoom-level" aria-live="polite" data-testid="zoom-level">{shownZoom}%</output>
+			<button
+				class="icon-button"
+				type="button"
+				aria-label="Zoom in"
+				disabled={zoomInTo === undefined}
+				onclick={() => (zoom = zoomInTo ?? zoom)}
+			>
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14" /></svg>
+			</button>
+			<button
+				class="fit"
+				type="button"
+				aria-pressed={zoom === 'fit'}
+				onclick={() => (zoom = zoom === 'fit' ? null : 'fit')}>Fit width</button
+			>
+		</div>
 		<button
 			class="icon-button"
 			type="button"
@@ -359,14 +398,17 @@
 		     (WCAG 2.1.1). In the real editor the script itself takes focus. -->
 		<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 		<main class="workspace" inert={drawerOpen} tabindex="0">
-			<div class="page-frame">
+			<div
+				class="page-frame"
+				data-zoom={zoom ?? undefined}
+				style:width={typeof zoom === 'number' ? `${(PAGE_WIDTH * zoom) / 100}px` : undefined}
+				bind:clientWidth={frameWidth}
+			>
 				<article class="page" aria-label="Script, page 12">
 					<span class="page-number">12.</span>
 					{#each SCRIPT as line, i (i)}
 						<p class="line {line.type}" id={line.scene ? `scene-${line.scene}` : undefined}>
-							{#if line.scene}<span class="margin-number left">{line.scene}</span>{/if}
 							{line.text}{#if line.caret}<span class="caret" aria-hidden="true"></span>{/if}
-							{#if line.scene}<span class="margin-number right">{line.scene}</span>{/if}
 						</p>
 					{/each}
 				</article>
@@ -424,6 +466,9 @@
 
 <style>
 	/* ---------- Shared structure ---------- */
+	/* One layout for every look: the system font, 6px corners, and the accent kept for the things
+	   that matter (the current scene, the active tab, the save light, the main button), so each
+	   look's colour carries it without changing any shapes. */
 	.app {
 		--radius: 6px;
 		display: flex;
@@ -433,7 +478,12 @@
 		height: 100dvh;
 		background: var(--workspace);
 		color: var(--text);
-		font: 0.9375rem/1.45 var(--ui-font);
+		font:
+			0.9375rem/1.45 system-ui,
+			-apple-system,
+			'Segoe UI',
+			Roboto,
+			sans-serif;
 	}
 	.app :global(:focus-visible) {
 		outline: 2px solid var(--focus);
@@ -490,6 +540,7 @@
 		padding: 0.5rem 0.75rem;
 		background: var(--surface);
 		border-bottom: 1px solid var(--border);
+		box-shadow: inset 0 3px 0 var(--accent);
 	}
 	.title {
 		display: flex;
@@ -501,6 +552,7 @@
 	.title h1 {
 		margin: 0;
 		font-size: 1.0625rem;
+		font-weight: 650;
 		white-space: nowrap;
 	}
 	.brand,
@@ -522,6 +574,7 @@
 		height: 0.5rem;
 		border-radius: 50%;
 		background: var(--accent);
+		box-shadow: 0 0 0.375rem var(--accent);
 	}
 	.icon-button {
 		display: grid;
@@ -538,6 +591,47 @@
 	}
 	.icon-button[aria-expanded='true'] {
 		border-color: var(--border);
+		color: var(--accent);
+	}
+	.icon-button:disabled {
+		opacity: 0.4;
+		cursor: default;
+	}
+	.icon-button:disabled:hover {
+		background: transparent;
+	}
+	.zoom {
+		display: flex;
+		align-items: center;
+		gap: 0.125rem;
+	}
+	.zoom .icon-button {
+		width: 2rem;
+	}
+	.zoom-level {
+		min-width: 3rem;
+		color: var(--muted);
+		font-size: 0.8125rem;
+		font-variant-numeric: tabular-nums;
+		text-align: center;
+	}
+	.fit {
+		margin-left: 0.25rem;
+		white-space: nowrap;
+		padding: 0.375rem 0.625rem;
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+		background: transparent;
+		font-size: 0.8125rem;
+		cursor: pointer;
+	}
+	.fit:hover {
+		background: var(--raised);
+	}
+	.fit[aria-pressed='true'] {
+		border-color: var(--accent);
+		background: var(--accent);
+		color: var(--on-accent);
 	}
 	svg {
 		width: 1.25rem;
@@ -556,8 +650,10 @@
 	.label,
 	h3 {
 		color: var(--muted);
-		font-size: 0.75rem;
+		font-size: 0.6875rem;
 		font-weight: 600;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
 	}
 	select {
 		padding: 0.375rem 0.5rem;
@@ -587,6 +683,20 @@
 	@media (max-width: 74.99rem) {
 		.app:not(.ready) .details {
 			display: none;
+		}
+		/* Room for the zoom control in a narrower window: just the script's title, no labels. */
+		.brand,
+		.draft {
+			display: none;
+		}
+		/* Hidden from sight, still the select's name for screen readers. */
+		.element-picker .label {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
 		}
 	}
 	@media (max-width: 49.99rem) {
@@ -642,6 +752,7 @@
 	}
 	.tabs button[aria-pressed='true'] {
 		background: var(--raised);
+		box-shadow: inset 0 -2px 0 var(--accent);
 		color: var(--text);
 	}
 	.list {
@@ -663,6 +774,10 @@
 	.list a[aria-current='location'] {
 		background: var(--raised);
 		box-shadow: inset 3px 0 0 var(--accent);
+	}
+	.list a[aria-current='location'] .scene-number {
+		color: var(--accent);
+		font-weight: 600;
 	}
 	.scene-number {
 		flex: none;
@@ -738,13 +853,24 @@
 	.workspace {
 		flex: 1;
 		min-width: 0;
-		overflow-y: auto;
+		overflow: auto;
+		/* A faint wash of the accent behind the page. */
+		background:
+			radial-gradient(
+				ellipse 80% 22rem at 50% 0,
+				color-mix(in srgb, var(--accent) 9%, transparent),
+				transparent
+			),
+			var(--workspace);
 		padding: 2rem 1.5rem 3rem;
 	}
 	.page-frame {
 		container-type: inline-size;
-		width: min(100%, 51rem);
+		width: min(100%, 816px);
 		margin: 0 auto;
+	}
+	.page-frame[data-zoom='fit'] {
+		width: 100%;
 	}
 	.page {
 		/* 1in is 100cqi / 8.5; a 12pt line is a sixth of that. */
@@ -798,19 +924,6 @@
 		text-align: right;
 		text-transform: uppercase;
 	}
-	.margin-number {
-		display: none;
-		position: absolute;
-		top: 0;
-		color: var(--page-muted);
-		font-weight: 400;
-	}
-	.margin-number.left {
-		left: calc(var(--in) * -0.75);
-	}
-	.margin-number.right {
-		right: calc(var(--in) * -0.75);
-	}
 	.caret {
 		display: inline-block;
 		width: 2px;
@@ -855,7 +968,25 @@
 		color: var(--on-accent);
 	}
 	@media (max-width: 49.99rem) {
+		/* Seven looks don't fit on one line: scroll them sideways instead of stacking. */
+		.switcher {
+			flex-wrap: nowrap;
+		}
+		.switcher-label {
+			flex: none;
+		}
+		.switcher ul {
+			flex-wrap: nowrap;
+			min-width: 0;
+			overflow-x: auto;
+			scrollbar-width: none;
+		}
+		.switcher li {
+			flex: none;
+			white-space: nowrap;
+		}
 		.element-picker,
+		.zoom,
 		.brand,
 		.draft,
 		.switcher-summary {
@@ -876,88 +1007,5 @@
 		.switcher-summary {
 			display: none;
 		}
-	}
-
-	/* ---------- Film studio: slate labels, scene numbers in the margins, tally-light accent ---------- */
-	[data-style='studio'] .topbar {
-		box-shadow: inset 0 3px 0 var(--accent);
-	}
-	[data-style='studio'] :is(.label, h3, .tabs button, .switcher-label) {
-		font-size: 0.6875rem;
-		letter-spacing: 0.12em;
-		text-transform: uppercase;
-	}
-	[data-style='studio'] .scene-number {
-		min-width: 2rem;
-		padding: 0 0.25rem;
-		border: 1px solid var(--border);
-		border-radius: 3px;
-		text-align: center;
-	}
-	[data-style='studio'] .margin-number {
-		display: block;
-	}
-	[data-style='studio'] .dot {
-		box-shadow: 0 0 0.5rem var(--accent);
-	}
-	[data-style='studio'] {
-		--radius: 4px;
-	}
-
-	/* ---------- Classic typewriter: serif, small caps, double rules, cream paper ---------- */
-	[data-style='typewriter'] {
-		--radius: 2px;
-		font-size: 1rem;
-	}
-	[data-style='typewriter'] :is(h1, h2) {
-		font-weight: 600;
-		letter-spacing: 0.02em;
-	}
-	[data-style='typewriter'] :is(.label, h3, .tabs button, .switcher-label) {
-		font-size: 0.875rem;
-		font-variant: small-caps;
-		font-weight: 600;
-		letter-spacing: 0.04em;
-		text-transform: lowercase;
-	}
-	[data-style='typewriter'] :is(.topbar, .tabs) {
-		border-bottom: 3px double var(--border);
-	}
-	[data-style='typewriter'] .scene-number,
-	[data-style='typewriter'] .draft {
-		font-style: italic;
-	}
-	[data-style='typewriter'] :is(.primary, .element-bar button, select) {
-		box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.18);
-	}
-	[data-style='typewriter'] .page {
-		box-shadow:
-			0 1px 1px rgb(60 40 20 / 0.25),
-			0 1rem 2.5rem rgb(40 25 10 / 0.3);
-	}
-
-	/* ---------- Quiet and minimal: hairlines, no fills, accent only where it matters ---------- */
-	[data-style='minimal'] {
-		--radius: 8px;
-	}
-	[data-style='minimal'] :is(.panel, .topbar, .switcher, .element-bar) {
-		background: var(--workspace);
-	}
-	[data-style='minimal'] .list a[aria-current='location'] {
-		box-shadow: none;
-	}
-	[data-style='minimal'] .list a[aria-current='location'] .scene-number {
-		color: var(--accent);
-		font-weight: 600;
-	}
-	[data-style='minimal'] .chips li,
-	[data-style='minimal'] .card {
-		background: transparent;
-	}
-	[data-style='minimal'] .page {
-		box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
-	}
-	[data-style='minimal'] .dot {
-		background: var(--muted);
 	}
 </style>

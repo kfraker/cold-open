@@ -2,6 +2,17 @@
 
 Key decisions behind Cold Open and why they were made. Newest first. The decisions from initial planning (2026-11-03) were made before any code was written.
 
+## A look changes colours only; every look shares one layout (2026-12-03)
+**Decision:** a look is a pair of palettes (light and dark) and nothing else. All seven share one layout, one interface font (the system font: Segoe UI on Windows), one set of shapes and the same placement for every button and panel. The shared layout uses each look's accent where it matters: a line across the top bar, the current scene, the active tab, the save light, the main button, and a faint wash behind the page. Page zoom (50–200% in steps, plus Fit width) is part of the shared top bar.
+**Why:** the owner's choice (2026-12-03), to avoid long-term support costs. With per-look shapes and fonts, every new component would need seven variants and every layout change seven checks. Colours only means each component is built and tested once, and a new look is one palette that the contrast test checks automatically.
+**How:** a browser test checks that every look puts the top bar, its buttons, the panels and the page in exactly the same place.
+**Alternatives:** per-look corners, label styles and fonts, as first mocked up. Rejected for the support cost.
+
+## Seven looks, Typewriter by default, choosable at launch (2026-12-03)
+**Decision:** after seeing the three mockups, the owner kept all three and asked for more. **Typewriter** is the default look. The others are **Studio**, **Minimalist** and four new drafts: **Library** (forest green, brass), **Midnight** (navy, moonlight cyan), **Noir** (black, white, one red accent) and **Golden hour** (dusty rose, plum, coral). Writers can choose any of them from launch (v0.1.0), not later. The short names replace "Film studio", "Classic typewriter" and "Quiet and minimal". This replaces the "one at launch, the others later" decision below.
+**Why:** the owner's choice (2026-12-03): they liked every direction. The colour roles were already shared by every look, so each extra look is a palette, and every palette is contrast-checked by a unit test.
+**Cost:** each screen can be drawn 14 ways (seven looks, light and dark). The new looks are drafts until the owner reviews them on the preview.
+
 ## Three looks to choose from: one at launch, the others later (2026-12-03)
 **Decision:** story 0.10 mocks up three looks rather than variations of one: **film studio** (warm charcoal, amber tally-light accent, slate-board labels), **classic typewriter** (cream paper, serif type, ribbon-red accent) and **quiet and minimal** (hairlines, muted greys, teal accent). Each has a light and a dark theme and its own accent. The owner picks one to launch with. The other two may come back later as styles a writer can choose from, so the design tokens are named by role (workspace, surface, accent, ink and so on) and each look is a full set of them, not a set of overrides.
 **Why:** the owner's choice (2026-12-03): choosing a style would be fun for writers, but building and testing three looks before launch isn't needed.
