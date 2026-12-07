@@ -2,6 +2,12 @@
 
 Key decisions behind Cold Open and why they were made. Newest first. The decisions from initial planning (2026-11-03) were made before any code was written.
 
+## Design tokens as CSS custom properties, generated from the palettes (2026-12-03)
+**Decision:** each look's colours live in `looks.ts`, and `npm run design:looks` writes them to a static `looks.css`, keyed by `data-look` and `data-theme`. Shared tokens (fonts, type sizes, corners, shadows) are written by hand in `base.css`. Four base components use only these tokens. A unit test fails on a colour written anywhere else.
+**Why:** one source for the palettes, so the contrast test checks exactly what's shipped, and a unit test fails if the CSS file falls behind. A static stylesheet is cached by the browser and needs no inline styles. A look can apply to any element, so the mockup shows each look inside a page that has the default.
+**Also:** the base rules use border-box sizing and remove the browser's default page margin. This fixed the mockup's page shape (it was shorter than US Letter) and a white edge round it.
+**Alternatives:** an inline `<style>` built on every request (the mockups' old way: not cached, and needs `{@html}`); a Vite plugin generating the CSS at build time (hidden magic for a 14-palette file); hand-written CSS parsed by the contrast test (two places to keep in step with the look names).
+
 ## A look changes colours only; every look shares one layout (2026-12-03)
 **Decision:** a look is a pair of palettes (light and dark) and nothing else. All seven share one layout, one interface font (the system font: Segoe UI on Windows), one set of shapes and the same placement for every button and panel. The shared layout uses each look's accent where it matters: a line across the top bar, the current scene, the active tab, the save light, the main button, and a faint wash behind the page. Page zoom (50–200% in steps, plus Fit width) is part of the shared top bar.
 **Why:** the owner's choice (2026-12-03), to avoid long-term support costs. With per-look shapes and fonts, every new component would need seven variants and every layout change seven checks. Colours only means each component is built and tested once, and a new look is one palette that the contrast test checks automatically.

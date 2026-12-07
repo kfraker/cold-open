@@ -83,6 +83,9 @@ For browser tests, install all three engines once: `npx playwright install chrom
 - Follow expand/contract ([releasing.md](docs/releasing.md#database-changes)): the previous release must still work on the new schema. Never edit a migration that's been merged; fix it with a new one.
 - Apply it to the sandbox with `npm run db:migrate`. CI also applies every migration to a throwaway database on every push.
 
+## Styling
+- Build pages from the [base components](docs/design.md#base-components) and style them with the [design tokens](docs/design.md#design-tokens). Never write a colour into a page or component: a unit test fails on a hex value or a colour function such as `rgb()`. It doesn't catch named colours like `white`, so code review watches for those. A new colour role goes into every look's palettes in `src/lib/design/looks.ts`, followed by `npm run design:looks`.
+
 ## Writing tests
 - Import `test` and `expect` from `e2e/fixtures.ts`, not from `@playwright/test`. A test then fails on any JavaScript error, console error, failed request or error response, and on any WCAG 2.2 AA violation when it ends. Requests the browser cancels, for example by navigating away, don't count.
 - If a test expects one of those problems, such as a 403 on a refused sign-in, list it narrowly: `test.use({ expectedProblems: [/^HTTP 403: /] })`.

@@ -26,4 +26,9 @@ What changed in each version, in plain language, one line per change. The [chang
 - Switching looks never moves anything on the screen, at any window width.
 - Screen readers announce the zoom level only when you change it.
 - On phones, the list of looks fades at the edge to show you can swipe for more.
+- The seven looks are now the app's shared colour settings: every page uses the Typewriter look and follows the device's light or dark setting.
+- Added the app's basic building blocks (buttons, icon buttons and toggles), and rebuilt the mockup from them. They work in every look and theme.
+- A test now stops any colour being written into a page outside the seven looks, and another checks every look's colours stay readable.
+- The script page in the mockup is now the true shape of a US Letter sheet. It was too short before.
+- The mockup no longer has a thin white edge around it.
 - The "page not found" page now has a proper title, so screen readers and browser tabs can name it.

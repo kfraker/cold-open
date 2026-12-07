@@ -1,0 +1,38 @@
+<script lang="ts" module>
+	// The interface's icons: 24-unit line drawings in the text colour. Each is a list of paths.
+	const FRAME = 'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z';
+	export const ICONS = {
+		navigator: [FRAME, 'M9 4v16'],
+		details: [FRAME, 'M15 4v16'],
+		'zoom-out': ['M5 12h14'],
+		'zoom-in': ['M5 12h14M12 5v14'],
+		sun: [
+			'M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
+			'M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4'
+		],
+		moon: ['M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z']
+	} as const;
+	export type IconName = keyof typeof ICONS;
+</script>
+
+<script lang="ts">
+	// Decorative: the button or link around an icon gives it its name.
+	let { name }: { name: IconName } = $props();
+</script>
+
+<svg viewBox="0 0 24 24" aria-hidden="true" data-icon={name}>
+	{#each ICONS[name] as d (d)}<path {d} />{/each}
+</svg>
+
+<style>
+	svg {
+		display: block;
+		width: 1.25rem;
+		height: 1.25rem;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 1.75;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+</style>

@@ -6,20 +6,21 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { pageTitle } from '#lib';
-	import { MOCKUP_STYLES, paletteCss } from '#lib/design/mockup-styles.ts';
+	import { Button, IconButton, ToggleGroup } from '#lib/components/index.ts';
+	import { LOOKS } from '#lib/design/looks.ts';
 	import type { ResolvedPathname } from '$app/types';
 	import type { PageProps } from './$types';
 
 	// A static mockup of the editor for story 0.10: nothing here saves or edits. It shows the three
 	// panes, the script page and the phone drawers in one look, so the owner can compare looks.
-	// Every look shares this one layout; a look only changes the colours.
+	// Every look shares this one layout and the base components; a look only changes the colours.
 
 	let { data }: PageProps = $props();
 	const style = $derived(data.style);
 
 	// The theme is the one in ?theme= if there is one, otherwise the device's. The page is drawn
-	// on the server before the device setting is known, so the head style below follows the device
-	// in CSS: the first paint is right, and only an explicit choice is set inline.
+	// on the server before the device setting is known, so until it runs looks.css follows the
+	// device: the first paint is right.
 	type Theme = 'light' | 'dark';
 	const asTheme = (value: string | null): Theme | null =>
 		value === 'light' || value === 'dark' ? value : null;
@@ -28,10 +29,6 @@
 	const chosen = $derived(asTheme(page.url.searchParams.get('theme')));
 	let device = $state<Theme>('dark');
 	const theme = $derived(chosen ?? device);
-	const deviceCss = $derived(
-		`<style>.app[data-style='${style.id}']{${paletteCss(style.dark)}}` +
-			`@media (prefers-color-scheme: light){.app[data-style='${style.id}']{${paletteCss(style.light)}}}</style>`
-	);
 
 	// Wide: all three panes. Medium: the details panel becomes a drawer. Narrow (phones): both do.
 	// Until the page runs, CSS hides the panels at the narrower sizes so phones don't flash the
@@ -221,25 +218,21 @@
 
 <svelte:head>
 	<title>{pageTitle(`Mockup: ${style.name}`)}</title>
-	<!-- Built only from the palettes in mockup-styles.ts, never from user input. -->
-	<!-- eslint-disable-next-line svelte/no-at-html-tags -->
-	{@html deviceCss}
 </svelte:head>
 
 <svelte:window onkeydown={(e) => e.key === 'Escape' && closeDrawers()} />
 
 <div
 	class="app"
-	data-style={style.id}
+	data-look={style.id}
 	class:ready
 	data-theme={chosen ?? (ready ? device : undefined)}
 	data-testid="mockup"
-	style={chosen ? paletteCss(style[chosen]) : undefined}
 >
 	<nav class="switcher" aria-label="Mockups" inert={drawerOpen}>
 		<span class="switcher-label">Design mockup</span>
 		<ul>
-			{#each MOCKUP_STYLES as other (other.id)}
+			{#each LOOKS as other (other.id)}
 				<li>
 					<a
 						href="{resolve('/mockups/[style]', { style: other.id })}{themeQuery}"
@@ -252,18 +245,13 @@
 	</nav>
 
 	<header class="topbar">
-		<button
-			class="icon-button"
-			type="button"
-			aria-label="Navigator"
+		<IconButton
+			label="Navigator"
+			icon="navigator"
 			aria-expanded={navShown}
 			aria-controls="navigator"
 			onclick={toggleNav}
-		>
-			<svg viewBox="0 0 24 24" aria-hidden="true"
-				><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /></svg
-			>
-		</button>
+		/>
 		<div class="title">
 			<span class="brand">Cold Open</span>
 			<h1>Low Tide</h1>
@@ -272,75 +260,54 @@
 		<p class="status" data-testid="save-status"><span class="dot"></span>Saved</p>
 		<!-- While a drawer is open only the two panel buttons stay usable up here. -->
 		<label class="element-picker" inert={drawerOpen}>
-			<span class="label">Element</span>
+			<span class="eyebrow">Element</span>
 			<select bind:value={element}>
 				{#each ELEMENTS as name (name)}<option>{name}</option>{/each}
 			</select>
 		</label>
 		<div class="zoom" role="group" aria-label="Zoom" inert={drawerOpen}>
-			<button
-				class="icon-button"
-				type="button"
-				aria-label="Zoom out"
+			<IconButton
+				label="Zoom out"
+				icon="zoom-out"
+				size="sm"
 				disabled={zoomOutTo === undefined}
 				onclick={() => setZoom(zoomOutTo ?? zoom)}
-			>
-				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg>
-			</button>
+			/>
 			<output class="zoom-level" data-testid="zoom-level">{shownZoom}%</output>
 			<span class="visually-hidden" aria-live="polite">{zoomAnnouncement}</span>
-			<button
-				class="icon-button"
-				type="button"
-				aria-label="Zoom in"
+			<IconButton
+				label="Zoom in"
+				icon="zoom-in"
+				size="sm"
 				disabled={zoomInTo === undefined}
 				onclick={() => setZoom(zoomInTo ?? zoom)}
-			>
-				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14" /></svg>
-			</button>
-			<button
-				class="fit"
-				type="button"
-				aria-pressed={zoom === 'fit'}
-				onclick={() => setZoom(zoom === 'fit' ? null : 'fit')}>Fit width</button
-			>
+			/>
+			<span class="fit">
+				<Button
+					size="sm"
+					pressed={zoom === 'fit'}
+					onclick={() => setZoom(zoom === 'fit' ? null : 'fit')}>Fit width</Button
+				>
+			</span>
 		</div>
-		<button
-			class="icon-button"
-			type="button"
-			aria-label={!chosen && !ready
+		<IconButton
+			label={!chosen && !ready
 				? 'Switch theme'
 				: theme === 'dark'
 					? 'Switch to light theme'
 					: 'Switch to dark theme'}
+			icon={theme === 'dark' ? 'sun' : 'moon'}
 			data-testid="theme-toggle"
 			inert={drawerOpen}
 			onclick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-		>
-			{#if theme === 'dark'}
-				<svg viewBox="0 0 24 24" aria-hidden="true"
-					><circle cx="12" cy="12" r="4" /><path
-						d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"
-					/></svg
-				>
-			{:else}
-				<svg viewBox="0 0 24 24" aria-hidden="true"
-					><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z" /></svg
-				>
-			{/if}
-		</button>
-		<button
-			class="icon-button"
-			type="button"
-			aria-label="Details"
+		/>
+		<IconButton
+			label="Details"
+			icon="details"
 			aria-expanded={detailsShown}
 			aria-controls="details"
 			onclick={toggleDetails}
-		>
-			<svg viewBox="0 0 24 24" aria-hidden="true"
-				><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M15 4v16" /></svg
-			>
-		</button>
+		/>
 	</header>
 
 	<div class="body">
@@ -354,12 +321,8 @@
 			bind:this={navPanel}
 			aria-label="Navigator"
 		>
-			<div class="tabs" role="group" aria-label="Show">
-				{#each TABS as name (name)}
-					<button type="button" aria-pressed={tab === name} onclick={() => (tab = name)}
-						>{name}</button
-					>
-				{/each}
+			<div class="tabs">
+				<ToggleGroup label="Show" options={TABS} bind:value={tab} />
 			</div>
 			{#if tab === 'Scenes'}
 				<ol class="list">
@@ -438,25 +401,27 @@
 			<h2>Scene 14</h2>
 			<p class="meta">Page 12 · 1⅛ pages · Night</p>
 			<section>
-				<h3>Synopsis</h3>
+				<h3 class="eyebrow">Synopsis</h3>
 				<p>Maren confronts Teddy about the false all-clear. The north beacon goes dark.</p>
 			</section>
 			<section>
-				<h3>In this scene</h3>
+				<h3 class="eyebrow">In this scene</h3>
 				<ul class="chips">
 					<li>Maren Okafor</li>
 					<li>Teddy Voss</li>
 				</ul>
 			</section>
 			<section>
-				<h3>Location</h3>
+				<h3 class="eyebrow">Location</h3>
 				<p>Harbor master's office</p>
 			</section>
 			<section>
-				<h3>Note</h3>
+				<h3 class="eyebrow">Note</h3>
 				<p class="card">{NOTES[0]}</p>
 			</section>
-			<button class="primary" type="button">Add note</button>
+			<div class="add-note">
+				<Button variant="primary">Add note</Button>
+			</div>
 		</aside>
 
 		{#if drawerOpen}
@@ -465,22 +430,17 @@
 		{/if}
 	</div>
 
-	<div class="element-bar" role="group" aria-label="Element" inert={drawerOpen}>
-		{#each ELEMENTS as name (name)}
-			<button type="button" aria-pressed={element === name} onclick={() => (element = name)}
-				>{name}</button
-			>
-		{/each}
+	<div class="element-bar" inert={drawerOpen}>
+		<ToggleGroup label="Element" options={ELEMENTS} variant="pills" bind:value={element} />
 	</div>
 </div>
 
 <style>
 	/* ---------- Shared structure ---------- */
-	/* One layout for every look: the system font, 6px corners, and the accent kept for the things
-	   that matter (the current scene, the active tab, the save light, the main button), so each
-	   look's colour carries it without changing any shapes. */
+	/* One layout for every look, built from the base components and the shared tokens (base.css).
+	   The accent is kept for the things that matter (the current scene, the active tab, the save
+	   light, the main button), so each look's colour carries it without changing any shapes. */
 	.app {
-		--radius: 6px;
 		display: flex;
 		flex-direction: column;
 		/* The app fills the window and the workspace scrolls inside it, so drawers and the phone
@@ -488,21 +448,6 @@
 		height: 100dvh;
 		background: var(--workspace);
 		color: var(--text);
-		font:
-			0.9375rem/1.45 system-ui,
-			-apple-system,
-			'Segoe UI',
-			Roboto,
-			sans-serif;
-	}
-	.app :global(:focus-visible) {
-		outline: 2px solid var(--focus);
-		outline-offset: 2px;
-	}
-	button,
-	select {
-		font: inherit;
-		color: inherit;
 	}
 	ul,
 	ol {
@@ -519,7 +464,7 @@
 		padding: 0.375rem 1rem;
 		background: var(--raised);
 		border-bottom: 1px solid var(--border);
-		font-size: 0.8125rem;
+		font-size: var(--text-sm);
 	}
 	.switcher-label {
 		flex: none;
@@ -575,14 +520,14 @@
 	}
 	.title h1 {
 		margin: 0;
-		font-size: 1.0625rem;
+		font-size: var(--text-lg);
 		font-weight: 650;
 		white-space: nowrap;
 	}
 	.brand,
 	.draft {
 		color: var(--muted);
-		font-size: 0.8125rem;
+		font-size: var(--text-sm);
 		white-space: nowrap;
 	}
 	.status {
@@ -591,7 +536,7 @@
 		gap: 0.375rem;
 		margin: 0;
 		color: var(--muted);
-		font-size: 0.8125rem;
+		font-size: var(--text-sm);
 	}
 	.dot {
 		width: 0.5rem;
@@ -600,98 +545,25 @@
 		background: var(--accent);
 		box-shadow: 0 0 0.375rem var(--accent);
 	}
-	.icon-button {
-		display: grid;
-		place-items: center;
-		width: 2.5rem;
-		height: 2.5rem;
-		border: 1px solid transparent;
-		border-radius: var(--radius);
-		background: transparent;
-		cursor: pointer;
-	}
-	.icon-button:hover {
-		background: var(--raised);
-	}
-	.icon-button[aria-expanded='true'] {
-		border-color: var(--border);
-		color: var(--accent);
-	}
-	.icon-button:disabled {
-		opacity: 0.4;
-		cursor: default;
-	}
-	.icon-button:disabled:hover {
-		background: transparent;
+	.element-picker {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
 	}
 	.zoom {
 		display: flex;
 		align-items: center;
 		gap: 0.125rem;
 	}
-	.zoom .icon-button {
-		width: 2rem;
-	}
-	.visually-hidden {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-		clip-path: inset(50%);
-		white-space: nowrap;
-	}
 	.zoom-level {
 		min-width: 3rem;
 		color: var(--muted);
-		font-size: 0.8125rem;
+		font-size: var(--text-sm);
 		font-variant-numeric: tabular-nums;
 		text-align: center;
 	}
 	.fit {
 		margin-left: 0.25rem;
-		white-space: nowrap;
-		padding: 0.375rem 0.625rem;
-		border: 1px solid var(--border);
-		border-radius: var(--radius);
-		background: transparent;
-		font-size: 0.8125rem;
-		cursor: pointer;
-	}
-	.fit:hover {
-		background: var(--raised);
-	}
-	.fit[aria-pressed='true'] {
-		border-color: var(--accent);
-		background: var(--accent);
-		color: var(--on-accent);
-	}
-	svg {
-		width: 1.25rem;
-		height: 1.25rem;
-		fill: none;
-		stroke: currentColor;
-		stroke-width: 1.75;
-		stroke-linecap: round;
-		stroke-linejoin: round;
-	}
-	.element-picker {
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-	}
-	.label,
-	h3 {
-		color: var(--muted);
-		font-size: 0.6875rem;
-		font-weight: 600;
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-	}
-	select {
-		padding: 0.375rem 0.5rem;
-		border: 1px solid var(--border);
-		border-radius: var(--radius);
-		background: var(--raised);
 	}
 
 	.body {
@@ -722,7 +594,7 @@
 			display: none;
 		}
 		/* Hidden from sight, still the select's name for screen readers. */
-		.element-picker .label {
+		.element-picker .eyebrow {
 			position: absolute;
 			width: 1px;
 			height: 1px;
@@ -751,7 +623,7 @@
 		bottom: 0;
 		z-index: 2;
 		width: min(20rem, 85vw);
-		box-shadow: 0 0 2rem rgb(0 0 0 / 0.35);
+		box-shadow: var(--shadow-drawer);
 	}
 	.navigator.drawer {
 		left: 0;
@@ -764,28 +636,12 @@
 		inset: 0;
 		z-index: 1;
 		border: 0;
-		background: rgb(0 0 0 / 0.4);
+		background: var(--backdrop);
 	}
 
 	.tabs {
-		display: flex;
-		gap: 0.25rem;
 		padding: 0.625rem;
 		border-bottom: 1px solid var(--border);
-	}
-	.tabs button {
-		flex: 1;
-		padding: 0.375rem;
-		border: 0;
-		border-radius: var(--radius);
-		background: transparent;
-		color: var(--muted);
-		cursor: pointer;
-	}
-	.tabs button[aria-pressed='true'] {
-		background: var(--raised);
-		box-shadow: inset 0 -2px 0 var(--accent);
-		color: var(--text);
 	}
 	.list {
 		padding: 0.375rem;
@@ -823,21 +679,21 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-		font-size: 0.8125rem;
+		font-size: var(--text-sm);
 	}
 	.note {
 		white-space: normal;
-		font-size: 0.875rem;
+		font-size: var(--text-base);
 	}
 	.count {
 		flex: none;
 		color: var(--muted);
-		font-size: 0.75rem;
+		font-size: var(--text-xs);
 	}
 
 	.details h2 {
 		margin: 0;
-		font-size: 1.125rem;
+		font-size: var(--text-xl);
 	}
 	.details section {
 		margin-top: 1.125rem;
@@ -850,7 +706,7 @@
 	}
 	.meta {
 		color: var(--muted);
-		font-size: 0.8125rem;
+		font-size: var(--text-sm);
 	}
 	.chips {
 		display: flex;
@@ -860,9 +716,9 @@
 	.chips li {
 		padding: 0.125rem 0.625rem;
 		border: 1px solid var(--border);
-		border-radius: 999px;
+		border-radius: var(--radius-pill);
 		background: var(--raised);
-		font-size: 0.8125rem;
+		font-size: var(--text-sm);
 	}
 	.card {
 		padding: 0.625rem 0.75rem;
@@ -870,15 +726,8 @@
 		border-radius: var(--radius);
 		background: var(--raised);
 	}
-	.primary {
+	.add-note {
 		margin-top: 1.25rem;
-		padding: 0.5rem 1rem;
-		border: 0;
-		border-radius: var(--radius);
-		background: var(--accent);
-		color: var(--on-accent);
-		font-weight: 600;
-		cursor: pointer;
 	}
 
 	/* ---------- The script page: US Letter, 12pt Courier Prime, 6 lines to the inch ---------- */
@@ -916,10 +765,8 @@
 		padding: var(--in) var(--in) var(--in) calc(var(--in) * 1.5);
 		background: var(--page);
 		color: var(--ink);
-		box-shadow:
-			0 1px 2px rgb(0 0 0 / 0.2),
-			0 0.75rem 2.5rem rgb(0 0 0 / 0.25);
-		font-family: 'Courier Prime', 'Courier New', Courier, monospace;
+		box-shadow: var(--shadow-page);
+		font-family: var(--font-script);
 		font-size: var(--line);
 		line-height: var(--line);
 	}
@@ -986,20 +833,6 @@
 		padding: 0.5rem 0.75rem calc(0.5rem + env(safe-area-inset-bottom));
 		background: var(--surface);
 		border-top: 1px solid var(--border);
-	}
-	.element-bar button {
-		flex: none;
-		padding: 0.5rem 0.75rem;
-		border: 1px solid var(--border);
-		border-radius: 999px;
-		background: var(--raised);
-		font-size: 0.8125rem;
-		cursor: pointer;
-	}
-	.element-bar button[aria-pressed='true'] {
-		border-color: var(--accent);
-		background: var(--accent);
-		color: var(--on-accent);
 	}
 	@media (max-width: 49.99rem) {
 		/* Seven looks don't fit on one line: they scroll sideways, fading at the edge to show there

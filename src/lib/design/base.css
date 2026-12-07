@@ -1,0 +1,87 @@
+/* The design tokens every look shares, and the base rules every page starts from. A look changes
+   only the colours (looks.css); fonts, sizes, corners and shadows are the same in all of them
+   (decision log, 2026-12-03). Components use these tokens, never their own colours: a unit test
+   (stray-colours.spec.ts) fails on a hex or rgb()-style colour written anywhere else. */
+
+:root {
+	/* Fonts. The interface uses the device's own font; the script is always Courier Prime. */
+	--font-ui: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+	--font-script: 'Courier Prime', 'Courier New', Courier, monospace;
+
+	/* Type sizes, smallest first. Body text is --text-md. */
+	--text-2xs: 0.6875rem;
+	--text-xs: 0.75rem;
+	--text-sm: 0.8125rem;
+	--text-base: 0.875rem;
+	--text-md: 0.9375rem;
+	--text-lg: 1.0625rem;
+	--text-xl: 1.125rem;
+
+	/* Corners. */
+	--radius: 6px;
+	--radius-pill: 999px;
+
+	/* Shadows and the dimming behind a drawer: black at a set strength, so they read in every look. */
+	--shadow-drawer: 0 0 2rem rgb(0 0 0 / 0.35);
+	--shadow-page: 0 1px 2px rgb(0 0 0 / 0.2), 0 0.75rem 2.5rem rgb(0 0 0 / 0.25);
+	--backdrop: rgb(0 0 0 / 0.4);
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+body {
+	margin: 0;
+	background: var(--workspace);
+	color: var(--text);
+	font: var(--text-md) / 1.45 var(--font-ui);
+}
+
+/* Links take the text colour around them and stay underlined, so they pass contrast on any
+   background a look has. */
+a {
+	color: inherit;
+}
+
+button,
+input,
+select,
+textarea {
+	font: inherit;
+	color: inherit;
+}
+
+:focus-visible {
+	outline: 2px solid var(--focus);
+	outline-offset: 2px;
+}
+
+/* Drop-down lists use the browser's own control, in the look's colours. */
+select {
+	padding: 0.375rem 0.5rem;
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+	background: var(--raised);
+}
+
+/* Hidden from sight, still read by screen readers. */
+.visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+/* A small capitalised caption: a field's label, or a heading over a short section. */
+.eyebrow {
+	color: var(--muted);
+	font-size: var(--text-2xs);
+	font-weight: 600;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
