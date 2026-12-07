@@ -91,6 +91,7 @@ For browser tests, install all three engines once: `npx playwright install chrom
 - If a test expects one of those problems, such as a 403 on a refused sign-in, list it narrowly: `test.use({ expectedProblems: [/^HTTP 403: /] })`.
 - Tag the user flows a test proves: `test('...', { tag: '@F05' }, async ({ page }) => ...)`. New flows go in `e2e/flows.json` first. After a full run, `npm run flows:update` records the new coverage.
 - Tests aren't retried. If a test fails some of the time, find the cause.
+- Visual snapshots (`e2e/visual.e2e.ts`) are compared only on the CI runner, because screenshots differ between operating systems. After an intended visual change, run the CI workflow by hand on your branch with "Update visual snapshots" ticked, download the `visual-snapshots` artifact, check each image by eye, and commit them. A new snapshot test's first run fails and uploads its image the same way.
 - Shared code in `src/lib` needs unit tests. Coverage can't drop below the floor in `vite.config.ts`, and lowering the floor is a visible change that needs a reason.
 
 ## Tools and versions

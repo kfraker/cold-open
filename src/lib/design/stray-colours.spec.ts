@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -13,7 +13,6 @@ const SRC = fileURLToPath(new URL('../../', import.meta.url));
 const ALLOWED = new Map([
 	['lib/design/looks.css', 'the looks themselves, generated from looks.ts'],
 	['lib/design/base.css', 'the shared shadow and backdrop tokens'],
-	['routes/+layout.svelte', 'the SANDBOX badge is yellow in every look until story 1.1'],
 	['routes/bench/typing/+page.svelte', 'a test page for the typing benchmark, not part of the app']
 ]);
 
@@ -43,6 +42,11 @@ describe('colours', () => {
 			);
 		});
 		expect(stray).toEqual([]);
+	});
+
+	it('allows only files that still exist', () => {
+		const missing = [...ALLOWED.keys()].filter((file) => !existsSync(join(SRC, file)));
+		expect(missing).toEqual([]);
 	});
 
 	it('the check finds a written colour', () => {

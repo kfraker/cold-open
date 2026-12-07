@@ -32,3 +32,9 @@ What changed in each version, in plain language, one line per change. The [chang
 - The script page in the mockup is now the true shape of a US Letter sheet. It was too short before.
 - The mockup no longer has a thin white edge around it.
 - The "page not found" page now has a proper title, so screen readers and browser tabs can name it.
+- A new Settings menu in the top bar lets you choose any of the seven looks, and a light, dark or automatic theme. Changes apply straight away.
+- Your look, theme and side panels are remembered on your device, and every page opens in them with no flash of the default look.
+- The app's frame (top bar, side panels and phone drawers) is now one shared piece, ready for the editor and project list.
+- The SANDBOX banner's colours are now checked for readability like the rest of the app.
+- Screenshots of the app in light and dark, on a desktop and two phone sizes, are now compared on every change to catch unintended visual changes.
+- Planned how you'll choose a look: first in Settings, then on a welcome screen the first time you sign in, saved to your account.

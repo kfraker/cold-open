@@ -276,6 +276,12 @@ export const LOOKS: Look[] = [
 ];
 
 /** The look a page has until the writer chooses another. */
+/**
+ * The SANDBOX badge: the same yellow in every look and theme, so the sandbox can never be mistaken
+ * for the live site.
+ */
+export const SANDBOX = { background: '#ffd23f', text: '#1a1a1a' };
+
 export const DEFAULT_LOOK = 'typewriter';
 
 /** The look with this id, or undefined. */
@@ -308,5 +314,6 @@ export function looksCss(): string {
 			`${look}[data-theme='light'] {\n\tcolor-scheme: light;\n${declarations(light, '\t')}\n}`
 		];
 	});
-	return `/* Generated from looks.ts by npm run design:looks. Don't edit by hand. */\n\n${blocks.join('\n\n')}\n`;
+	const shared = `:root {\n\t--sandbox: ${SANDBOX.background};\n\t--on-sandbox: ${SANDBOX.text};\n}`;
+	return `/* Generated from looks.ts by npm run design:looks. Don't edit by hand. */\n\n${[shared, ...blocks].join('\n\n')}\n`;
 }

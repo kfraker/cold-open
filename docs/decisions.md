@@ -2,6 +2,18 @@
 
 Key decisions behind Cold Open and why they were made. Newest first. The decisions from initial planning (2026-11-03) were made before any code was written.
 
+## Preferences in cookies, not local storage (2026-12-07)
+**Decision:** the look, theme and side-panel state are kept in four small cookies. The server reads them and writes the look and theme onto `<html>` before the page is sent, and draws collapsed panels collapsed.
+**Why:** the first paint is already right. With local storage, the server can't see the choice, so every page would flash Typewriter (or the open panels) until its script ran, or need an inline script, which the content security policy would have to allow. Cookies also give story 1.3 a natural place to fall back to when no one is signed in.
+**Also:** the cookies hold no personal data, so they aren't `HttpOnly`: the page sets them itself when a choice is made. They're `SameSite=Lax`, and `Secure` over HTTPS.
+**Alternatives:** local storage with an inline script in `app.html` (a CSP exception, and the panels would still flash); the address (`?theme=`, as the mockups had), which every link would have to carry.
+
+## Choosing a look: at first sign-in, then from Settings, saved to the account (2026-12-07)
+**Decision:** a writer chooses a look on a welcome screen the first time they sign in, and can change it at any time from a Settings menu in the top bar, which also holds the theme. The look is saved to the account, so it's the same on every device. Story 1.1 builds the Settings menu alongside the app shell, remembering the choice on the device; a new story 1.3, straight after sign-in (1.2), moves it to the account and adds the welcome screen. Stories 1.3–1.7 become 1.4–1.8.
+**Why:** the owner's choice (2026-12-07). The look and theme share one menu and one way of remembering a choice, so they're built together with the shell. Saving to the account needs sign-in and a user record, so that part has to follow 1.2.
+**Also:** the theme stays per device, because by default it follows each device's own light or dark setting. Signed out and in the demo, the look is remembered on the device.
+**Alternatives:** a separate Settings page (takes the writer away from the script); a section in the details panel (hidden while the panel is closed); remembering the look only on each device (no database work, but each new device starts in Typewriter).
+
 ## Design tokens as CSS custom properties, generated from the palettes (2026-12-03)
 **Decision:** each look's colours live in `looks.ts`, and `npm run design:looks` writes them to a static `looks.css`, keyed by `data-look` and `data-theme`. Shared tokens (fonts, type sizes, corners, shadows) are written by hand in `base.css`. Four base components use only these tokens. A unit test fails on a colour written anywhere else.
 **Why:** one source for the palettes, so the contrast test checks exactly what's shipped, and a unit test fails if the CSS file falls behind. A static stylesheet is cached by the browser and needs no inline styles. A look can apply to any element, so the mockup shows each look inside a page that has the default.

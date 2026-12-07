@@ -10,7 +10,12 @@
 			'M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
 			'M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4'
 		],
-		moon: ['M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z']
+		moon: ['M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z'],
+		// Two sliders.
+		settings: [
+			'M4 7h9M17 7h3M4 17h3M11 17h9',
+			'M17 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM11 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z'
+		]
 	} as const;
 	export type IconName = keyof typeof ICONS;
 </script>

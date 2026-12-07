@@ -6,6 +6,7 @@
 | Scripts, notes, title pages and revisions | Neon (`main`); a copy in the writer's own browser (IndexedDB) | **High.** Unpublished creative work. |
 | Google account id, email, name | Neon `users` | Personal data |
 | Session cookie | Browser | Grants account access |
+| Preference cookies (look, theme, which side panels are open) | Browser | Low. No personal data; not `HttpOnly`, because the page changes them. |
 | Demo workspaces | Separate demo database, deleted after 24 hours | Low. Visitors are warned not to enter anything private. |
 | Backups | Encrypted files (see [releasing.md](releasing.md)) | Same as the scripts they contain |
 

@@ -1,5 +1,10 @@
 /* Generated from looks.ts by npm run design:looks. Don't edit by hand. */
 
+:root {
+	--sandbox: #ffd23f;
+	--on-sandbox: #1a1a1a;
+}
+
 [data-look='typewriter'] {
 	color-scheme: dark;
 	--workspace: #181b20;

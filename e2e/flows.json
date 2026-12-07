@@ -29,37 +29,43 @@
           "id": "F04",
           "name": "See my projects, newest first, or a welcome when there are none",
           "devices": ["desktop", "phone"],
-          "stories": "1.4"
+          "stories": "1.5"
         },
         {
           "id": "F05",
           "name": "Create a project with a title and script type, and start writing",
           "devices": ["desktop", "phone"],
-          "stories": "1.5"
+          "stories": "1.6"
         },
         {
           "id": "F06",
           "name": "Rename a project",
           "devices": ["desktop", "phone"],
-          "stories": "1.6"
+          "stories": "1.7"
         },
         {
           "id": "F07",
           "name": "Duplicate a project",
           "devices": ["desktop", "phone"],
-          "stories": "1.6"
+          "stories": "1.7"
         },
         {
           "id": "F08",
           "name": "Delete a project, then restore it from Recently deleted",
           "devices": ["desktop", "phone"],
-          "stories": "1.7"
+          "stories": "1.8"
         },
         {
           "id": "F36",
           "name": "Switch theme and collapse or open the side panels, and find them as I left them",
           "devices": ["desktop", "phone"],
           "stories": "1.1"
+        },
+        {
+          "id": "F37",
+          "name": "Choose a look when I first sign in, change it from Settings, and see it on my other devices",
+          "devices": ["desktop", "phone"],
+          "stories": "1.1, 1.3"
         }
       ],
       "notes": []
