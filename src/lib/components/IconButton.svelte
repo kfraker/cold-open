@@ -9,10 +9,10 @@
 		icon: IconName;
 		size?: 'sm' | 'md';
 	};
-	let { label, icon, size = 'md', type = 'button', ...rest }: Props = $props();
+	let { label, icon, size = 'md', type = 'button', class: className, ...rest }: Props = $props();
 </script>
 
-<button {type} class={['icon-button', size]} aria-label={label} {...rest}>
+<button {type} class={['icon-button', size, className]} aria-label={label} {...rest}>
 	<Icon name={icon} />
 </button>
 

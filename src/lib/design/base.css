@@ -1,7 +1,7 @@
 /* The design tokens every look shares, and the base rules every page starts from. A look changes
    only the colours (looks.css); fonts, sizes, corners and shadows are the same in all of them
    (decision log, 2026-12-03). Components use these tokens, never their own colours: a unit test
-   (stray-colours.spec.ts) fails on a colour written anywhere else. */
+   (stray-colours.spec.ts) fails on a hex or rgb()-style colour written anywhere else. */
 
 :root {
 	/* Fonts. The interface uses the device's own font; the script is always Courier Prime. */

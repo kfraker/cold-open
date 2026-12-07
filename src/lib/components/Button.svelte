@@ -16,11 +16,12 @@
 		pressed,
 		type = 'button',
 		children,
+		class: className,
 		...rest
 	}: Props = $props();
 </script>
 
-<button {type} class={['button', variant, size]} aria-pressed={pressed} {...rest}>
+<button {type} class={['button', variant, size, className]} aria-pressed={pressed} {...rest}>
 	{@render children()}
 </button>
 

@@ -92,7 +92,7 @@ Each component has unit tests in a real browser (`components.svelte.spec.ts`). C
 |---|---|
 | Every colour pair meets WCAG 2.2 AA in all 14 palettes: 4.5:1 for text, 3:1 for the focus ring | `looks.spec.ts` (unit test) |
 | `looks.css` matches the palettes | `looks.spec.ts`: run `npm run design:looks` after changing a palette |
-| No colour is written outside the tokens. The yellow SANDBOX badge and the typing benchmark page are the listed exceptions. | `stray-colours.spec.ts` |
+| No hex colour or colour function (`rgb()`, `hsl()` and the like) is written outside the tokens. Named colours such as `white` aren't caught, so code review checks for them. The yellow SANDBOX badge and the typing benchmark page are the listed exceptions. | `stray-colours.spec.ts` |
 | Every look puts every button, panel and the page in the same place | `e2e/mockups.e2e.ts`, at five widths |
 | Every look passes axe in both themes, and so do real pages in the default look | `e2e/mockups.e2e.ts`, `e2e/looks.e2e.ts`, on all five browsers and devices |
 

@@ -16,3 +16,10 @@
 	<h1>{heading}</h1>
 	<p>Error {page.status}. <a href={resolve('/')}>Go to the home page</a></p>
 </main>
+
+<style>
+	/* base.css removes the browser's default body margin, so the page sets its own. */
+	main {
+		padding: 1.5rem;
+	}
+</style>

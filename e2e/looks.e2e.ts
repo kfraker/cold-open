@@ -28,5 +28,12 @@ for (const [name, path] of [
 				expect(await axeViolations(page), theme).toEqual([]);
 			}
 		});
+
+		// base.css removes the browser's default body margin, so each page sets its own.
+		test('keeps its text away from the edge of the window', async ({ page }) => {
+			await page.goto(path);
+			const heading = (await page.getByRole('heading', { level: 1 }).boundingBox())!;
+			expect(heading.x).toBeGreaterThanOrEqual(16);
+		});
 	});
 }

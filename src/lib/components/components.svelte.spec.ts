@@ -35,6 +35,19 @@ describe('Button', () => {
 	});
 });
 
+describe('a class passed to a button', () => {
+	it("adds to the button's own classes instead of replacing them", async () => {
+		render(Button, { children: text('Extra'), class: 'extra' });
+		const button = page.getByRole('button', { name: 'Extra' });
+		await expect.element(button).toHaveClass('extra');
+		await expect.element(button).toHaveClass('button');
+		render(IconButton, { label: 'Zoom in', icon: 'zoom-in', class: 'extra' });
+		const iconButton = page.getByRole('button', { name: 'Zoom in' });
+		await expect.element(iconButton).toHaveClass('extra');
+		await expect.element(iconButton).toHaveClass('icon-button');
+	});
+});
+
 describe('IconButton', () => {
 	it('is named by its label and shows its icon', async () => {
 		const onclick = vi.fn();
