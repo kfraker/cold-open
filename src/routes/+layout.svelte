@@ -1,4 +1,6 @@
 <script lang="ts">
+	import '#lib/design/base.css';
+	import '#lib/design/looks.css';
 	import favicon from '#lib/assets/favicon.svg';
 	import type { LayoutProps } from './$types';
 

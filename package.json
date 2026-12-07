@@ -21,6 +21,7 @@
     "test:unit": "vitest",
     "test:coverage": "vitest --run --coverage",
     "test:e2e": "playwright test",
+    "design:looks": "node scripts/build-looks-css.ts",
     "flows:report": "node scripts/flow-report.ts",
     "flows:update": "node scripts/flow-report.ts --update",
     "licenses": "node scripts/check-licenses.ts",

@@ -1,6 +1,6 @@
 // Story 0.10: the design mockups. Each look works in both themes on every browser and phone, passes
 // the accessibility check in both, and its side panels open and close (as drawers on phones).
-import { MOCKUP_STYLES, mockupStyle } from '../src/lib/design/mockup-styles.ts';
+import { LOOKS, findLook } from '../src/lib/design/looks.ts';
 import { axeViolations, expect, test } from './fixtures';
 import type { Page } from '@playwright/test';
 
@@ -12,7 +12,7 @@ async function openMockup(page: Page, url: string) {
 
 test('the mockup index links to every look', async ({ page }) => {
 	await page.goto('/mockups');
-	for (const style of MOCKUP_STYLES) {
+	for (const style of LOOKS) {
 		await expect(page.getByRole('link', { name: style.name, exact: true })).toBeVisible();
 	}
 });
@@ -23,10 +23,10 @@ test('on a phone, every look is one tap away in the switcher', async ({ page, is
 	const switcher = page.getByRole('navigation', { name: 'Mockups' });
 	// One line, not a stack of wrapped rows pushing the script down.
 	expect((await switcher.boundingBox())!.height).toBeLessThan(48);
-	const last = switcher.getByRole('link', { name: MOCKUP_STYLES.at(-1)!.name });
+	const last = switcher.getByRole('link', { name: LOOKS.at(-1)!.name });
 	await last.scrollIntoViewIfNeeded();
 	await last.click();
-	await expect(page).toHaveURL(new RegExp(`/mockups/${MOCKUP_STYLES.at(-1)!.id}$`));
+	await expect(page).toHaveURL(new RegExp(`/mockups/${LOOKS.at(-1)!.id}$`));
 });
 
 test('on a phone, the switcher shows there are more looks to swipe to', async ({
@@ -44,7 +44,7 @@ test('on a phone, the switcher shows there are more looks to swipe to', async ({
 	expect(mask).toContain('gradient');
 	// Scrolled to the end, the last look clears the fade.
 	await list.evaluate((ul) => (ul.scrollLeft = ul.scrollWidth));
-	const last = list.getByRole('link', { name: MOCKUP_STYLES.at(-1)!.name });
+	const last = list.getByRole('link', { name: LOOKS.at(-1)!.name });
 	const listBox = (await list.boundingBox())!;
 	const lastBox = (await last.boundingBox())!;
 	expect(lastBox.x + lastBox.width).toBeLessThanOrEqual(listBox.x + listBox.width - 16);
@@ -62,7 +62,7 @@ test.describe('an unknown look', () => {
 	});
 });
 
-for (const style of MOCKUP_STYLES) {
+for (const style of LOOKS) {
 	test(`${style.name}: both themes pass the accessibility check`, async ({ page }) => {
 		await openMockup(page, `/mockups/${style.id}?theme=dark`);
 		const mockup = page.getByTestId('mockup');
@@ -190,7 +190,7 @@ test.describe('on a device set to light', () => {
 
 		test('the first paint already has the right theme and layout', async ({ page, isMobile }) => {
 			await page.goto('/mockups/studio');
-			const workspace = mockupStyle('studio')!
+			const workspace = findLook('studio')!
 				.light.workspace.match(/\w\w/g)!
 				.map((h) => parseInt(h, 16));
 			await expect(page.getByTestId('mockup')).toHaveCSS(
@@ -296,7 +296,7 @@ test('every look has the same layout', async ({ page, isMobile }) => {
 	for (const width of widths) {
 		if (width) await page.setViewportSize({ width, height: 800 });
 		const typewriter = await layoutOf('typewriter');
-		for (const style of MOCKUP_STYLES.slice(1)) {
+		for (const style of LOOKS.slice(1)) {
 			expect(await layoutOf(style.id), `${style.name} at ${width ?? 'default'}px`).toEqual(
 				typewriter
 			);
@@ -446,4 +446,19 @@ test('the top bar fits on one line in a narrow window', async ({ page, isMobile 
 	expect(
 		(await page.getByRole('button', { name: 'Fit width' }).boundingBox())!.height
 	).toBeLessThan(40);
+});
+
+// Regression checks from story 0.10's tokens: the page was shorter than US Letter, because its
+// margins came out of its height, and the browser's default margin left a white edge round the app.
+test('the script page is US Letter shaped', async ({ page }) => {
+	await openMockup(page, '/mockups/typewriter?theme=dark');
+	const sheet = (await page.locator('article.page').boundingBox())!;
+	expect(sheet.height / sheet.width).toBeCloseTo(11 / 8.5, 2);
+});
+
+test('the app reaches the edges of the window', async ({ page }) => {
+	await openMockup(page, '/mockups/typewriter?theme=dark');
+	const app = (await page.getByTestId('mockup').boundingBox())!;
+	expect(app.x).toBe(0);
+	expect(app.width).toBe(page.viewportSize()!.width);
 });
