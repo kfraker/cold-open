@@ -133,7 +133,7 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
 - **2.2 Element nodes in the editor** (M).
   - Each paragraph is one element and shows that element's margins, caps and spacing.
   - The current element's name shows in the toolbar and the details panel.
-  - Pasting from other apps keeps only the text, plus bold, italic and underline (2.11). The pasted text becomes action, or dialogue if the cursor is in dialogue (threat T3).
+  - Pasting from other apps keeps only the text, plus bold, italic and underline (2.11), read from the pasted HTML through an allow-list; nothing else from it is kept (threat T3, with hostile styled-paste tests). The pasted text becomes action, or dialogue if the cursor is in dialogue (threat T3).
   - The browser's own spell check works in the editor, tested by checking that it's switched on.
 - **2.3 Enter and Tab move between elements** (M).
   - Enter and Tab follow the type definition. For example: Enter after a scene heading gives action, Enter after a character gives dialogue, and Tab on an empty action line gives a character.
@@ -143,14 +143,15 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
   - Keyboard shortcuts (`Ctrl`/`⌘` + 1–8) and a toolbar menu change the current element type.
   - A shortcut cheat sheet opens from the help menu and with `?`.
 - **2.5 Auto-complete** (M).
-  - In a character element, names already in the script are suggested, and after a name, the extensions (V.O.), (O.S.) and (CONT'D).
+  - In a character element, names already in the script are suggested, and after a name, the extensions (V.O.), (O.S.) and (CONT'D). An extension is stored as part of the character element, not as typed text (see 3.1 for (CONT'D)).
   - In a scene heading, `INT.`, `EXT.` and `INT./EXT.`, known locations and times of day (`DAY`, `NIGHT`, and so on) are suggested.
   - Suggestions are a proper listbox: arrow keys move, Enter or Tab accepts, Escape closes, and screen readers announce them.
 - **2.6 Autosave and save status** (M).
   - Changes are saved about 1 second after typing pauses, in the form chosen by spike 2.S.
   - The status reads "Saved," "Saving…" or "Offline – saved on this device," and screen readers announce it politely.
   - A failed save retries with back-off, and the status never says "Saved" until the server has confirmed it.
-  - If the sign-in expires while writing, changes stay on the device, the writer is asked to sign in again without leaving the script, and the changes then sync. Tested with a session that expires mid-edit.
+  - If the sign-in expires while writing, changes stay on the device and the writer is asked to sign in again. The device copy survives the Google sign-in redirect, the writer comes back to the same place in the script, and the changes then sync. Tested with a session that expires mid-edit.
+  - They sync only if the account still has access to the project. If the writer was removed or taken off the allow-list meanwhile, nothing is sent, and the device copy is handled as for a removed co-writer (threat T14).
 - **2.7 Browser copy, offline writing and recovery** (M).
   - Every change is written to IndexedDB before it's sent.
   - With the network cut, writing continues, and the changes sync when it's back.
@@ -176,7 +177,7 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
   - Screen readers announce the styles, and axe passes with styled text.
   - Undo and redo work on styles like any other change.
 - **2.12 Find and replace** (S).
-  - `Ctrl`/`⌘` + F opens find, and `Ctrl`/`⌘` + H opens find and replace. Matches are highlighted, with a count ("3 of 12"), and next and previous move between them.
+  - `Ctrl`/`⌘` + F, a toolbar button and a button in the phone toolbar (2.9) open find. A Replace button in the find bar, and `Ctrl` + H on Windows and Linux, add replace. (`⌘` + H isn't used: on a Mac it hides the browser.) Matches are highlighted, with a count ("3 of 12"), and next and previous move between them.
   - Options: match case and whole words.
   - Replace changes the current match; Replace all changes every match and is undone in one step. It merges correctly with the co-writer's typing.
   - Works by keyboard and screen reader, and on phone sizes.
@@ -192,14 +193,15 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
     - dialogue that splits across pages breaks at a sentence where possible, with (MORE) at the bottom and "NAME (CONT'D)" at the top;
     - transitions don't start a page if avoidable;
     - a forced page break (2.1) starts a new page.
-  - When the same character speaks again after only action, their name gets "(CONT'D)" automatically. It's on by default and can be turned off per project, and it's never stored in the script text.
+  - When the same character speaks again after only action, their name gets "(CONT'D)" automatically. It's on by default and can be turned off per project.
+  - A (CONT'D) chosen from auto-complete (2.5) or found in an imported file is stored as the character's extension, never as text. With automatic (CONT'D) on, it's shown only where the rule above puts it; with it off, a chosen one is kept. (CONT'D) is never printed twice.
   - Reference scripts written for the project have expected page breaks, checked by unit tests.
 - **3.2 Page view** (M).
   - The editor shows page edges and page numbers (top right, from page 2), matching the layout engine exactly.
   - Bold, italic and underline show as written. They don't move page breaks, because every character on the grid has the same width.
   - Page breaks are recalculated about 150 ms after typing pauses, and move along with the text in between.
   - Every break, including one that splits a speech, spans the full page width.
-  - Arrow keys, selection and copying work across page breaks. Copied text never includes (MORE), (CONT'D) or page numbers.
+  - Arrow keys, selection and copying work across page breaks. Copied text never includes (MORE), the (CONT'D) added at a page break, or page numbers.
   - Writing in page view still meets the typing target.
   - On phone sizes the page view scales to fit, or a reflowed draft view is offered.
   - Zoom from the top bar, in steps from 50% to 200%, plus Fit width, as in the 0.10 mockup. The size shown is the real one on screen, and the choice is remembered on that device.
@@ -218,7 +220,8 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
 - **3.7 Basic Fountain import** (M).
   - A `.fountain` screenplay becomes a new project owned by the person importing it. Its title becomes the project title, and its other title-page fields are kept for the title page (6.1).
   - Bold, italic and underline, forced page breaks and centred text are kept.
-  - Fountain notes (`[[ ]]`), commented-out text (`/* */`), sections (`#`) and synopses (`=`) never become printed script. They're left out, and listed with their text in the import summary, which can be copied. (From 8.3 they're kept as notes.)
+  - A (CONT'D) after a character's name is kept as its extension (3.1).
+  - Fountain notes (`[[ ]]`), commented-out text (`/* */`), sections (`#`) and synopses (`=`) never become printed script. They're left out, and listed with their text in the import summary, which can be copied. (From 8.3, notes, sections and synopses are kept as notes.)
   - Anything else unrecognised becomes action, and a summary lists what was changed.
   - Files over the size limit are refused with a message.
   - Hostile files are tested, and text never becomes HTML (threat T3).
@@ -296,7 +299,7 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
   - The title page appears in the PDF and can be turned off.
 - **6.2 Characters** (M).
   - The navigator lists every character found in the script, with their number of scenes and first appearance. Selecting one shows their scenes and notes.
-  - Renaming a character updates every character element and every "(CONT'D)", with a preview of the number of changes, and it can be undone. It merges correctly with the co-writer's typing.
+  - Renaming a character updates every character element, with its extensions, with a preview of the number of changes, and it can be undone. It merges correctly with the co-writer's typing.
 - **6.3 Locations** (S).
   - Lists every location found in scene headings, with their scenes and notes.
 - **6.4 Scene outline** (M).
@@ -347,9 +350,10 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
   - An `.fdx` file becomes a new project, keeping bold, italic and underline. Other styles are dropped and listed in a summary.
   - XML entity tricks and oversized files are refused (threat T4).
 - **8.6 Round-trip tests** (S).
-  - Importing then exporting the sample scripts gives back the same text, elements and text styles, for Fountain and FDX.
+  - Importing then exporting the sample scripts gives back the same text, elements and text styles, for Fountain and FDX. Fountain's commented-out text, notes, sections and synopses are outside the round trip (3.7, 8.3), so the samples check them separately.
 - **8.7 Download all my scripts** (S).
-  - One button on the project list downloads a zip of every project the writer can open, each as Fountain and PDF, named after the project.
+  - One button on the project list downloads a zip of every project the writer can open, each as Fountain and PDF, named after the project. This includes projects shared with a co-writer, who can already export each one (1.4); the limit in threat T14 applies.
+  - In the demo, it downloads only that demo workspace's projects.
   - It's made in the browser and works for the largest allowed script (3.6). Trashed projects aren't included.
   - Desktop and phone sizes.
 
