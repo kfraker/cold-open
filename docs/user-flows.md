@@ -33,6 +33,8 @@ F36 on phones: the side panels are drawers that open over the page, and they alw
 | F14 | Keep writing with no connection, and have it sync when I'm back | D, P | 2.7 | Gap |
 | F15 | Reopen after a reload or crashed tab and find nothing lost | D, P | 2.7 | Gap |
 | F16 | Write offline while another tab or device changes the script, and find both merged | D, P | 2.7 | Gap |
+| F44 | Make text bold, italic or underlined | D, P | 2.11 | Gap |
+| F45 | Find text in the script and replace it, one match or all at once | D, P | 2.12 | Gap |
 
 ## Pages and PDF (Epic 3, Epic 8)
 | ID | Flow | Devices | Story | Coverage |
@@ -87,6 +89,7 @@ F29 is desktop only for v1.0.0, because a side-by-side comparison needs a wide s
 | F32 | Import a Final Draft (.fdx) script as a new project | D | 8.5 | Gap |
 | F33 | Export to Fountain | D, P | 8.2 | Gap |
 | F34 | Export to Final Draft (.fdx) | D, P | 8.4 | Gap |
+| F46 | Download all my scripts at once, as Fountain and PDF | D, P | 8.7 | Gap |
 
 Imports are desktop only for v1.0.0: script files are rarely on a phone, and phone file pickers vary by device. Phone import is a possible later story.
 
@@ -101,4 +104,4 @@ Imports are desktop only for v1.0.0: script files are rarely on a phone, and pho
 - `shell.e2e.ts › the theme and side panels are as I left them`
 
 ## Summary
-**2 of 82 flow-by-device pairs covered (2%).** 1 of 43 flows are covered on every device they need.
+**2 of 88 flow-by-device pairs covered (2%).** 1 of 46 flows are covered on every device they need.
