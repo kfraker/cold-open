@@ -43,11 +43,11 @@ flowchart LR
 |---|---|
 | `users` | Google account id, email, name |
 | `projects` | Title, script type, title page fields, timestamps |
-| `project_members` | Project, user, role (`owner`, or `co-writer`: at most one per project) |
-| `scripts` | Project, current document, and its change history in the form chosen by spike 2.S |
+| `project_members` | Project, user, role (`owner` or `co-writer`), and when they last opened the comments. A partial unique index allows only one co-writer per project. |
+| `scripts` | Project, current document, and its change history in the form chosen by spike 2.S, with the writer who made each change |
 | `comments` | Project, the text they're attached to, author, body (plain text), replies, resolved or not |
 | `script_types` | Custom type definitions (JSON), owner |
-| `revisions` | Project, compressed snapshot, name (optional), automatic or named, created at |
+| `revisions` | Project, compressed snapshot, name (optional), automatic, named or before a merge, created at. Started in 2.7. |
 | `notes`, `cards` | Project notes and beat board cards, with position and links to scenes |
 | `character_notes`, `location_notes` | Notes about names found in the script |
 

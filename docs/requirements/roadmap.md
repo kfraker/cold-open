@@ -2,7 +2,7 @@
 
 Planned work as epics and stories, in dependency order. Each story is done when its acceptance criteria are met and it meets the [Definition of Done](../../CONTRIBUTING.md#definition-of-done). Finished work moves to the [changelog](../../CHANGELOG.md), and the reasoning behind big choices is in the [decision log](../decisions.md).
 
-Sizes: **S** is about one sitting, **M** is a couple of sittings.
+Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three or more.
 
 ## Epic 0: Plan and foundation
 *Status: in progress.* Everything a project needs before feature code: the planning documents, a proof of concept of the riskiest part, and the pipeline that guards every later change.
@@ -58,7 +58,7 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings.
   - *Status: three looks mocked up in light and dark, on sandbox-only pages, each passing the contrast test and axe (2026-12-03). The owner kept all three and added four directions: seven looks, Typewriter by default, choosable from launch (decision log, 2026-12-03). Then looks became colours only, with one shared layout, and page zoom was added to the mockup (decision log, 2026-12-03). The owner approved the shared layout in all colours, and it was merged in #35 (2026-12-03). Then the tokens and base components: the looks became the app's colour tokens (`looks.css`, generated from `looks.ts`), with shared fonts, sizes, corners and shadows (`base.css`), and four base components (Button, IconButton, Icon, ToggleGroup). The mockup is rebuilt from them. Every page now has the default look; every palette passes the contrast test; a unit test blocks colours written outside the tokens. Described in `docs/design.md`.*
 
 ## Epic 1: Accounts and projects
-*Status: in progress.* Sign in, and manage the projects that hold each script, with your co-writer as a member. Flows: F01–F08, F36–F39.
+*Status: in progress.* Sign in, and manage the projects that hold each script, with your co-writer as a member. Flows: F01–F08, F36, F37. Story 1.4 builds the rules behind F38 and F39, proven by unit and API tests; the flows themselves are proven in 4.1, when their screens exist.
 
 - **1.1 App shell, themes and looks** (L).
   - Every page uses the design tokens and base components from 0.10.
@@ -90,9 +90,9 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings.
   - A database migration adds the look to the user record, following the expand/contract policy. An unknown saved look falls back to Typewriter.
 - **1.4 Project members, roles and access** (M).
   - A project has one **owner** and at most one **co-writer**, recorded in `project_members`. A migration adds the co-writer role, following the expand/contract policy.
-  - A co-writer can do everything with a project's contents: write, comment, export, save drafts and restore versions. Only the owner can add or remove the co-writer, and delete or restore the project.
+  - A co-writer can do everything with a project's contents: write, comment, export, save drafts and restore versions. Only the owner can add or remove the co-writer, duplicate the project, and delete or restore it. (Duplicating is owner-only so a co-writer can't keep a full copy on the server after being removed.)
   - Every project query goes through one module that checks the signed-in user's membership and role. A test fails if any route reads project tables directly.
-  - Only someone on the allow-list can be made a co-writer, and a second co-writer is refused. (The screens for adding and removing a co-writer come in 4.1; this story builds the rules, tested with a co-writer set up by the tests.)
+  - Only someone on the allow-list who has signed in at least once can be made a co-writer; otherwise the owner is told to ask them to sign in first. A second co-writer is refused, by the access layer and by a database constraint, so two requests at the same moment can't both succeed (tested). (The screens for adding and removing a co-writer come in 4.1; this story builds the rules, tested with a co-writer set up by the tests.)
   - As a signed-in user who isn't a member, every page, API and export URL for someone else's project returns "not found," the same as a project that doesn't exist (threat T1). As a co-writer, owner-only actions are refused.
   - Removing a member ends their access from their next request.
 - **1.5 Project list** (M).
@@ -106,7 +106,7 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings.
   - The creator becomes the project's owner in `project_members`.
 - **1.7 Rename and duplicate** (S).
   - A project can be renamed from the list or the editor.
-  - Duplicating one copies its script, title page, notes and cards (not its revisions or comments) into a new project called "<title> (copy)". Whoever duplicates it owns the copy; the co-writer isn't copied.
+  - Duplicating one copies its script, title page, notes and cards (not its revisions or comments) into a new project called "<title> (copy)". Only the owner can duplicate a project (1.4). The owner owns the copy, and the co-writer isn't added to it.
 - **1.8 Delete, with a 30-day trash** (S).
   - Only the owner can delete a project. Deleting asks for confirmation, then moves the project to Recently deleted, where the owner can restore it for 30 days. The co-writer loses access while it's deleted.
   - After 30 days, the daily cleanup job removes it permanently.
@@ -120,6 +120,7 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings.
   - Two browsers edit the same 150-page script at once. To pass: both copies always end up identical; a change appears in the other browser within 1 second at the 95th percentile; typing still meets the 50 ms target while changes arrive; page breaks still match the layout engine.
   - Both browsers write offline for at least 30 minutes, including in the same paragraph, then reconnect. Everything merges, nothing is lost, and no "which copy" dialog is needed.
   - Undo in one browser undoes only that browser's changes.
+  - The model records which writer made each change, so a compare can show it (7.3).
   - The live connection must fit the free plans already in use (Vercel Hobby and Neon Free), measured for two writers. If it can't, the write-up sets out the options and the owner decides: a new free service, or near-live syncing every few seconds (open item).
   - A write-up in `docs/spikes/` with a go/change decision by the owner, recorded in the decision log. The chosen model shapes 2.6, 2.7 and the data model.
 
@@ -150,7 +151,7 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings.
   - Every change is written to IndexedDB before it's sent.
   - With the network cut, writing continues, and the changes sync when it's back.
   - Reloading or crashing the tab, then reopening the project, shows every change, online or offline.
-  - If the browser copy and the server copy have both changed, for example after another tab or device was used, the changes are merged, with nothing lost and no dialog. A snapshot is saved before a large merge, so the result can be undone.
+  - If the browser copy and the server copy have both changed, for example after another tab or device was used, the changes are merged, with nothing lost and no dialog. Before merging changes made offline, the server copy is saved as a snapshot, so the merge can be undone. The `revisions` table starts here; automatic snapshots come in 7.1 and restoring in 7.4.
   - Browser tests cover going offline, reloading, a crashed tab, reconnecting, and merging changes made in two places.
 - **2.8 Undo and redo** (S).
   - Undo and redo work by shortcut and toolbar, including for element changes and auto-completed text.
@@ -231,12 +232,12 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings.
 - **4.4 Comments** (M).
   - Select text and add a comment. Comments can be replied to, resolved and reopened, and show who wrote them and when.
   - A comment stays attached to its text as the script changes. If that text is deleted, the comment is kept and marked as on deleted text.
-  - Comments are listed in the details panel, with a marker on ones you haven't seen.
+  - Comments are listed in the details panel, with a marker on ones added since you last opened the list, on any device.
   - Comments are plain text (threat T3) and never appear in a PDF or an export.
   - Work by keyboard and with screen readers.
 - **4.5 Write apart, merge later** (M).
   - Both writers write offline, for hours if need be, then reconnect. Everything merges with nothing lost, including changes to the same paragraph and comments made offline.
-  - A snapshot is saved before a large merge, so it can be undone.
+  - As in 2.7, the server copy is saved as a snapshot before offline changes are merged.
   - Tested with reloads, a crashed tab and a long time offline on each side.
 - **4.6 Co-writing safety and load check** (S).
   - `/security-review` of membership, roles and the live connection. Findings are fixed, or logged in the decision log with a reason.
