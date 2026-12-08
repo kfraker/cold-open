@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { contrast } from './contrast';
-import { DEFAULT_LOOK, LOOKS, findLook, looksCss, type Palette } from './looks';
+import { DEFAULT_LOOK, LOOKS, SANDBOX, findLook, looksCss, type Palette } from './looks';
 
 type Role = keyof Palette;
 
@@ -33,6 +33,10 @@ describe('looks', () => {
 		}
 	}
 
+	it('the SANDBOX badge meets WCAG 2.2 AA', () => {
+		expect(contrast(SANDBOX.text, SANDBOX.background)).toBeGreaterThanOrEqual(4.5);
+	});
+
 	it('lists the default, Typewriter, first', () => {
 		expect(DEFAULT_LOOK).toBe('typewriter');
 		expect(LOOKS[0]?.id).toBe(DEFAULT_LOOK);
@@ -62,6 +66,9 @@ describe('looks.css', () => {
 
 	it('names each colour as a CSS custom property, for both themes', () => {
 		const css = looksCss();
+		expect(css).toContain(
+			`:root {\n\t--sandbox: ${SANDBOX.background};\n\t--on-sandbox: ${SANDBOX.text};\n}`
+		);
 		expect(css).toContain("[data-look='studio'] {\n\tcolor-scheme: dark;\n\t--workspace: #151413;");
 		expect(css).toContain('\t--on-accent: #1a1408;');
 		expect(css).toContain('\t--page-muted: #6b655e;');

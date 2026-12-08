@@ -6,7 +6,18 @@ How Cold Open looks, and the rules every page follows. The decisions behind it a
 
 The white script page sits on a workspace, with a navigator on the left and a details panel on the right. Both panels collapse, and become drawers on narrower screens. A top bar holds the script's title, the save status, the element picker, page zoom, the theme toggle and the panel buttons. Phones swap the element picker for a bar of element buttons above the keyboard.
 
-The mockup on the sandbox (`/mockups/typewriter`, and one page per look) shows the whole layout. It's built from the same tokens and components as the app.
+The layout is one component, the [app shell](#the-app-shell). The mockup on the sandbox (`/mockups/typewriter`, and one page per look) is built on it, with a sample script page.
+
+## The app shell
+
+`src/lib/shell/AppShell.svelte` draws the frame every app page shares:
+- **Top bar:** the navigator button, the page's title, the page's own tools (such as zoom), Settings, the light/dark toggle and the details button. The look's accent runs along its top edge.
+- **Side panels:** on a desktop they collapse, and the writer finds them as they left them. Below 75rem wide the details panel is a drawer, and below 50rem both are. A drawer takes focus, closes with Escape, its button or the backdrop, and makes everything behind it unusable until it closes. Drawers always start closed, so the page is never covered when the app opens. On a phone the Settings menu lines up with the top bar's right edge, so it fits on the narrowest screens.
+- **Workspace:** scrolls on its own, with a faint wash of the accent at the top.
+
+**Settings** opens a menu with the seven looks, each with swatches of its own colours, and the theme: System (follow the device), Light or Dark. A choice applies at once, so arrowing through the looks previews each one. The toggle beside it switches between light and dark directly.
+
+The look, the theme and which panels are open are kept in cookies on the device (decision log, 2026-12-07). The server reads them and sends each page already in the writer's look and theme, with the panels as they were. Story 1.3 moves the look to the writer's account.
 
 ## Looks and themes
 
@@ -22,7 +33,7 @@ A look is a pair of palettes, light and dark, and nothing else. All seven share 
 | Noir | Black, white and one red accent, in high contrast |
 | Golden hour | Dusty rose, plum and a warm coral accent |
 
-The theme follows the device's light or dark setting unless the page says otherwise.
+The theme follows the device's light or dark setting unless the writer chooses Light or Dark in Settings or with the toggle.
 
 ## Design tokens
 
@@ -63,6 +74,7 @@ Defined in [`src/lib/design/base.css`](../src/lib/design/base.css).
 | `--text-2xs` … `--text-xl` | Type sizes: 11, 12, 13, 14, 15 (body), 17 and 18px |
 | `--radius`, `--radius-pill` | 6px corners, and fully round ends for pills and chips |
 | `--shadow-drawer`, `--shadow-page`, `--backdrop` | Black at a set strength, so they read in every look |
+| `--sandbox`, `--on-sandbox` | The SANDBOX badge's yellow and its text, generated from `looks.ts` |
 
 `base.css` also sets the base rules:
 - Border-box sizing.
@@ -83,18 +95,22 @@ In [`src/lib/components/`](../src/lib/components/). Use these instead of styling
 | `IconButton` | A button that shows only an icon. `label` is required, because it's the button's name for screen readers. It's outlined in the accent while `aria-expanded` is true. |
 | `Icon` | A decorative line icon: navigator, details, zoom out, zoom in, sun, moon. |
 | `ToggleGroup` | A named row of buttons where one is chosen, announced as pressed. `variant="tabs"` shares the row equally; `"pills"` sits side by side. |
+| `AppShell` | The app's frame (see [The app shell](#the-app-shell)). In `src/lib/shell/`. |
+| `SettingsMenu` | The look and theme menu in the top bar, as native radio buttons. Part of the shell. |
 
-Each component has unit tests in a real browser (`components.svelte.spec.ts`). Coverage of `src/lib` stays at 100%.
+Each component has unit tests in a real browser (`components.svelte.spec.ts`, `shell.svelte.spec.ts`). Coverage of `src/lib` stays at 100%.
 
 ## Rules, and what checks them
 
 | Rule | Checked by |
 |---|---|
-| Every colour pair meets WCAG 2.2 AA in all 14 palettes: 4.5:1 for text, 3:1 for the focus ring | `looks.spec.ts` (unit test) |
+| Every colour pair meets WCAG 2.2 AA in all 14 palettes, and the SANDBOX badge: 4.5:1 for text, 3:1 for the focus ring | `looks.spec.ts` (unit test) |
 | `looks.css` matches the palettes | `looks.spec.ts`: run `npm run design:looks` after changing a palette |
-| No hex colour or colour function (`rgb()`, `hsl()` and the like) is written outside the tokens. Named colours such as `white` aren't caught, so code review checks for them. The yellow SANDBOX badge and the typing benchmark page are the listed exceptions. | `stray-colours.spec.ts` |
+| No hex colour or colour function (`rgb()`, `hsl()` and the like) is written outside the tokens. Named colours such as `white` aren't caught, so code review checks for them. The typing benchmark page is the one listed exception. | `stray-colours.spec.ts` |
 | Every look puts every button, panel and the page in the same place | `e2e/mockups.e2e.ts`, at five widths |
 | Every look passes axe in both themes, and so do real pages in the default look | `e2e/mockups.e2e.ts`, `e2e/looks.e2e.ts`, on all five browsers and devices |
+| The shell looks as it did, in both themes, on a desktop and both phone sizes | `e2e/visual.e2e.ts`: screenshots compared on the CI runner |
+| A writer's look, theme and panels are remembered, and drawn right from the first paint | `e2e/shell.e2e.ts` |
 
 ## Adding a look
 

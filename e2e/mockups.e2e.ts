@@ -7,7 +7,12 @@ import type { Page } from '@playwright/test';
 /** Opens a mockup and waits until its script runs, so clicks and keys reach the page's code. */
 async function openMockup(page: Page, url: string) {
 	await page.goto(url);
-	await expect(page.getByTestId('mockup')).toHaveClass(/\bready\b/);
+	await expect(page.getByTestId('app-shell')).toHaveClass(/\bready\b/);
+}
+
+/** Saves a theme choice, as the toggle or Settings would, before the next page loads. */
+async function chooseTheme(page: Page, theme: string) {
+	await page.context().addCookies([{ name: 'theme', value: theme, url: 'http://127.0.0.1:4173' }]);
 }
 
 test('the mockup index links to every look', async ({ page }) => {
@@ -64,8 +69,9 @@ test.describe('an unknown look', () => {
 
 for (const style of LOOKS) {
 	test(`${style.name}: both themes pass the accessibility check`, async ({ page }) => {
-		await openMockup(page, `/mockups/${style.id}?theme=dark`);
-		const mockup = page.getByTestId('mockup');
+		await chooseTheme(page, 'dark');
+		await openMockup(page, `/mockups/${style.id}`);
+		const mockup = page.getByTestId('app-shell');
 		await expect(mockup).toHaveAttribute('data-theme', 'dark');
 		await expect(page.getByRole('heading', { level: 1, name: 'Low Tide' })).toBeVisible();
 		await expect(page.getByRole('article', { name: 'Script, page 12' })).toContainText(
@@ -80,10 +86,11 @@ for (const style of LOOKS) {
 }
 
 test('switching looks keeps the theme', async ({ page }) => {
-	await openMockup(page, '/mockups/studio?theme=light');
+	await chooseTheme(page, 'light');
+	await openMockup(page, '/mockups/studio');
 	await page.getByRole('link', { name: 'Minimalist' }).click();
-	await expect(page).toHaveURL(/\/mockups\/minimal\?theme=light$/);
-	await expect(page.getByTestId('mockup')).toHaveAttribute('data-theme', 'light');
+	await expect(page).toHaveURL(/\/mockups\/minimal$/);
+	await expect(page.getByTestId('app-shell')).toHaveAttribute('data-theme', 'light');
 });
 
 test('the side panels open and close', async ({ page, isMobile }) => {
@@ -128,55 +135,22 @@ test('the side panels open and close', async ({ page, isMobile }) => {
 	await expect(navigator).toContainText('Teddy Voss');
 });
 
-test('the theme survives a reload and the back button', async ({ page }) => {
-	await openMockup(page, '/mockups/studio?theme=dark');
-	const mockup = page.getByTestId('mockup');
-	await page.getByRole('link', { name: 'Minimalist' }).click();
-	await expect(page).toHaveURL(/\/mockups\/minimal\?theme=dark$/);
+test('the theme toggle keeps the scene in the address', async ({ page }) => {
+	await chooseTheme(page, 'dark');
+	await openMockup(page, '/mockups/studio#scene-15');
 	await page.getByRole('button', { name: 'Switch to light theme' }).click();
-	await expect(page).toHaveURL(/\/mockups\/minimal\?theme=light$/);
-	await page.reload();
-	await expect(mockup).toHaveClass(/\bready\b/);
-	await expect(mockup).toHaveAttribute('data-theme', 'light');
-	// Back to the first look, whose URL still says dark.
-	await page.goBack();
-	await expect(page).toHaveURL(/\/mockups\/studio\?theme=dark$/);
-	await expect(mockup).toHaveAttribute('data-theme', 'dark');
-});
-
-test('Back after the theme toggle shows the theme in the address', async ({ page, isMobile }) => {
-	const mockup = page.getByTestId('mockup');
-	// Toggle, go to another look, come back: no reload in between.
-	await openMockup(page, '/mockups/studio?theme=dark');
-	await page.getByRole('button', { name: 'Switch to light theme' }).click();
-	await expect(page).toHaveURL(/\/mockups\/studio\?theme=light$/);
-	await page.getByRole('link', { name: 'Minimalist' }).click();
-	await expect(page).toHaveURL(/\/mockups\/minimal\?theme=light$/);
-	await page.goBack();
-	await expect(page).toHaveURL(/\/mockups\/studio\?theme=light$/);
-	await expect(mockup).toHaveAttribute('data-theme', 'light');
-
-	// Jump to a scene, toggle, go back over the jump.
-	await openMockup(page, '/mockups/studio?theme=dark');
-	if (isMobile) await page.getByRole('button', { name: 'Navigator' }).click();
-	await page
-		.locator('#navigator')
-		.getByRole('link', { name: /EXT\. BREAKWATER/ })
-		.click();
-	await expect(page).toHaveURL(/\/mockups\/studio\?theme=dark#scene-15$/);
-	await page.getByRole('button', { name: 'Switch to light theme' }).click();
-	await expect(page).toHaveURL(/\/mockups\/studio\?theme=light#scene-15$/);
-	await page.goBack();
-	await expect(page).toHaveURL(/\/mockups\/studio\?theme=dark$/);
-	await expect(mockup).toHaveAttribute('data-theme', 'dark');
+	await expect(page.getByTestId('app-shell')).toHaveAttribute('data-theme', 'light');
+	await expect(page).toHaveURL(/\/mockups\/studio#scene-15$/);
 });
 
 test.describe('on a device set to light', () => {
 	test.use({ colorScheme: 'light' });
 
-	test('an unrecognised theme in the URL follows the device', async ({ page }) => {
-		await openMockup(page, '/mockups/minimal?theme=Light');
-		await expect(page.getByTestId('mockup')).toHaveAttribute('data-theme', 'light');
+	test('an unrecognised saved theme follows the device', async ({ page }) => {
+		await chooseTheme(page, 'Light');
+		await openMockup(page, '/mockups/minimal');
+		await expect(page.getByTestId('app-shell')).not.toHaveAttribute('data-theme');
+		await expect(page.getByTestId('theme-toggle')).toHaveAccessibleName('Switch to dark theme');
 	});
 
 	test.describe('before the page script runs', () => {
@@ -193,7 +167,7 @@ test.describe('on a device set to light', () => {
 			const workspace = findLook('studio')!
 				.light.workspace.match(/\w\w/g)!
 				.map((h) => parseInt(h, 16));
-			await expect(page.getByTestId('mockup')).toHaveCSS(
+			await expect(page.getByTestId('app-shell')).toHaveCSS(
 				'background-color',
 				`rgb(${workspace.join(', ')})`
 			);
@@ -205,7 +179,7 @@ test.describe('on a device set to light', () => {
 				else await expect(panel).toBeVisible();
 			}
 			// The device's theme isn't known here, so nothing claims one.
-			await expect(page.getByTestId('mockup')).not.toHaveAttribute('data-theme');
+			await expect(page.getByTestId('app-shell')).not.toHaveAttribute('data-theme');
 			await expect(page.getByTestId('theme-toggle')).toHaveAccessibleName('Switch theme');
 			await expect(page.getByRole('link', { name: 'Minimalist' })).toHaveAttribute(
 				'href',
@@ -227,11 +201,18 @@ test('phone drawers stay in view, take focus and give it back', async ({ page, i
 	await expect(navigator).toBeFocused();
 	await expect(navigator.getByRole('button', { name: 'Scenes' })).toBeInViewport();
 	// Everything behind the drawer is out of reach except the two panel buttons.
-	for (const behind of ['main', 'nav.switcher', '.element-picker', '[data-testid="theme-toggle"]'])
+	for (const behind of [
+		'main',
+		'nav.switcher',
+		'.element-picker',
+		'.zoom',
+		'[data-testid="theme-toggle"]',
+		'.contents:has([aria-label="Settings"])'
+	])
 		await expect(page.locator(behind)).toHaveAttribute('inert', '');
 	// The device switching theme (test browsers start light) leaves the drawer open.
 	await page.emulateMedia({ colorScheme: 'dark' });
-	await expect(page.getByTestId('mockup')).toHaveAttribute('data-theme', 'dark');
+	await expect(page.getByTestId('theme-toggle')).toHaveAccessibleName('Switch to light theme');
 	await expect(navigator).toBeVisible();
 	await page.keyboard.press('Escape');
 	await expect(navigator).toBeHidden();
@@ -263,12 +244,6 @@ test('a drawer opened from the keyboard shows where focus is', async ({ page, is
 	await expect(navigator).toHaveCSS('outline-style', 'solid');
 });
 
-test('the theme toggle keeps the scene in the address', async ({ page }) => {
-	await openMockup(page, '/mockups/studio?theme=dark#scene-15');
-	await page.getByRole('button', { name: 'Switch to light theme' }).click();
-	await expect(page).toHaveURL(/\/mockups\/studio\?theme=light#scene-15$/);
-});
-
 // A regression check: the summary line is hidden on short screens.
 test('a phone held sideways still has room for the script', async ({ page }) => {
 	await page.setViewportSize({ width: 740, height: 360 });
@@ -283,12 +258,14 @@ test('every look has the same layout', async ({ page, isMobile }) => {
 		'header.topbar',
 		'[aria-label="Navigator"]',
 		'[data-testid="theme-toggle"]',
+		'[aria-label="Settings"]',
 		'main',
 		'article.page',
 		'#scene-15'
 	];
+	await chooseTheme(page, 'dark');
 	const layoutOf = async (id: string) => {
-		await openMockup(page, `/mockups/${id}?theme=dark`);
+		await openMockup(page, `/mockups/${id}`);
 		return Promise.all(parts.map((part) => page.locator(part).first().boundingBox()));
 	};
 	// Also the in-between desktop widths, where a longer summary could wrap the switcher.
@@ -433,7 +410,14 @@ test('the top bar fits on one line in a narrow window', async ({ page, isMobile 
 	test.skip(isMobile, 'Phones hide the zoom control and element picker');
 	await page.setViewportSize({ width: 820, height: 900 });
 	await openMockup(page, '/mockups/typewriter');
-	const parts = ['.title', '.status', '.element-picker', '.zoom', '[data-testid="theme-toggle"]'];
+	const parts = [
+		'.title',
+		'.status',
+		'.element-picker',
+		'.zoom',
+		'[aria-label="Settings"]',
+		'[data-testid="theme-toggle"]'
+	];
 	const boxes = await Promise.all(parts.map((part) => page.locator(part).boundingBox()));
 	for (let i = 1; i < boxes.length; i++) {
 		expect(boxes[i]!.x, `${parts[i]} starts after ${parts[i - 1]} ends`).toBeGreaterThanOrEqual(
@@ -451,14 +435,14 @@ test('the top bar fits on one line in a narrow window', async ({ page, isMobile 
 // Regression checks from story 0.10's tokens: the page was shorter than US Letter, because its
 // margins came out of its height, and the browser's default margin left a white edge round the app.
 test('the script page is US Letter shaped', async ({ page }) => {
-	await openMockup(page, '/mockups/typewriter?theme=dark');
+	await openMockup(page, '/mockups/typewriter');
 	const sheet = (await page.locator('article.page').boundingBox())!;
 	expect(sheet.height / sheet.width).toBeCloseTo(11 / 8.5, 2);
 });
 
 test('the app reaches the edges of the window', async ({ page }) => {
-	await openMockup(page, '/mockups/typewriter?theme=dark');
-	const app = (await page.getByTestId('mockup').boundingBox())!;
+	await openMockup(page, '/mockups/typewriter');
+	const app = (await page.getByTestId('app-shell').boundingBox())!;
 	expect(app.x).toBe(0);
 	expect(app.width).toBe(page.viewportSize()!.width);
 });

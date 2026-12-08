@@ -12,12 +12,15 @@ Every goal a person can achieve in Cold Open, and the devices each one must be p
 | F01 | Sign in with an allowed Google account and land on my projects | D, P | 1.2 | Gap |
 | F02 | Be refused sign-in with an account that isn't on the allow-list | D, P | 1.2 | Gap |
 | F03 | Sign out | D, P | 1.2 | Gap |
-| F04 | See my projects, newest first, or a welcome when there are none | D, P | 1.4 | Gap |
-| F05 | Create a project with a title and script type, and start writing | D, P | 1.5 | Gap |
-| F06 | Rename a project | D, P | 1.6 | Gap |
-| F07 | Duplicate a project | D, P | 1.6 | Gap |
-| F08 | Delete a project, then restore it from Recently deleted | D, P | 1.7 | Gap |
-| F36 | Switch theme and collapse or open the side panels, and find them as I left them | D, P | 1.1 | Gap |
+| F04 | See my projects, newest first, or a welcome when there are none | D, P | 1.5 | Gap |
+| F05 | Create a project with a title and script type, and start writing | D, P | 1.6 | Gap |
+| F06 | Rename a project | D, P | 1.7 | Gap |
+| F07 | Duplicate a project | D, P | 1.7 | Gap |
+| F08 | Delete a project, then restore it from Recently deleted | D, P | 1.8 | Gap |
+| F36 | Switch theme and collapse or open the side panels, and find them as I left them | D, P | 1.1 | Covered |
+| F37 | Choose a look when I first sign in, change it from Settings, and see it on my other devices | D, P | 1.1, 1.3 | Gap |
+
+F36 on phones: the side panels are drawers that open over the page, and they always start closed instead of being remembered, so the page is never covered when the app opens. The phone test proves the theme is remembered, and that the drawers open and close by touch and start closed after a reload.
 
 ## Writing (Epic 2)
 | ID | Flow | Devices | Story | Coverage |
@@ -82,7 +85,8 @@ Imports are desktop only for v1.0.0: script files are rarely on a phone, and pho
 
 ## Tests behind each flow
 
-None yet.
+**F36** Switch theme and collapse or open the side panels, and find them as I left them
+- `shell.e2e.ts › the theme and side panels are as I left them`
 
 ## Summary
-**0 of 68 flow-by-device pairs covered (0%).** 0 of 36 flows are covered on every device they need.
+**2 of 70 flow-by-device pairs covered (3%).** 1 of 37 flows are covered on every device they need.

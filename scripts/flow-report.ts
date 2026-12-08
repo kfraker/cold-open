@@ -8,10 +8,10 @@
 // The flow list is e2e/flows.json. e2e/flow-reporter.ts records which tests proved which flows.
 // A flow is covered on a device only when it passes in every browser project for that device.
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { BASELINE, baselineText } from './flow-baseline.ts';
 
 const FLOWS = 'e2e/flows.json';
 const RESULTS = 'test-results/flows.json';
-const BASELINE = 'e2e/flow-baseline.json';
 const DOC = 'docs/user-flows.md';
 
 type Device = 'desktop' | 'phone';
@@ -142,7 +142,7 @@ if (lost.length) {
 	if (!(updating && process.argv.includes('--allow-drop'))) process.exit(1);
 }
 if (updating) {
-	writeFileSync(BASELINE, JSON.stringify({ covered }, null, 2) + '\n');
+	writeFileSync(BASELINE, await baselineText(covered));
 	writeFileSync(DOC, doc());
 	console.log(`\nUpdated ${BASELINE} and ${DOC}.`);
 } else {

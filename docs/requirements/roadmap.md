@@ -58,15 +58,20 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings.
   - *Status: three looks mocked up in light and dark, on sandbox-only pages, each passing the contrast test and axe (2026-12-03). The owner kept all three and added four directions: seven looks, Typewriter by default, choosable from launch (decision log, 2026-12-03). Then looks became colours only, with one shared layout, and page zoom was added to the mockup (decision log, 2026-12-03). The owner approved the shared layout in all colours, and it was merged in #35 (2026-12-03). Then the tokens and base components: the looks became the app's colour tokens (`looks.css`, generated from `looks.ts`), with shared fonts, sizes, corners and shadows (`base.css`), and four base components (Button, IconButton, Icon, ToggleGroup). The mockup is rebuilt from them. Every page now has the default look; every palette passes the contrast test; a unit test blocks colours written outside the tokens. Described in `docs/design.md`.*
 
 ## Epic 1: Accounts and projects
-*Status: planned.* Sign in, and manage the projects that hold each script. Flows: F01–F08, F36.
+*Status: planned.* Sign in, and manage the projects that hold each script. Flows: F01–F08, F36, F37.
 
-- **1.1 App shell and themes** (M).
+- **1.1 App shell, themes and looks** (L).
   - Every page uses the design tokens and base components from 0.10.
   - The three-pane layout's side panels collapse and expand by mouse, touch and keyboard. Their state is remembered on that device.
   - Below 768 px wide, the side panels become drawers that open over the page and close with Escape or a close button. No sideways scrolling.
   - The theme follows the device setting. A toggle overrides it, and the choice is remembered.
+  - A Settings button in the top bar opens a menu with **Look** (the seven looks, each with its name and swatches of its own colours) and **Theme** (System, Light, Dark). Choosing one changes the whole app at once, with no reload.
+  - The menu works by mouse, touch and keyboard (arrow keys move between the choices, choosing each as they go; Escape closes the menu and returns focus to its button), and screen readers announce the chosen look and theme.
+  - Until sign-in exists (1.2), the look and theme are remembered on this device. Opening the app again shows them before the first paint, with no flash of Typewriter.
+  - Each of the seven looks passes axe on the shell in both themes.
   - Local and the preview show the SANDBOX badge.
   - Checked on desktop and both phone sizes, in both themes, with visual snapshots.
+  - *Status: built (2026-12-07). The shell and Settings menu are in `src/lib/shell/`, and the mockup is rebuilt on them. Real app pages arrive with the project list (1.5) and the editor (Epic 2).*
 - **1.2 Sign in with Google, allow-list only** (M).
   - A Google OAuth client is registered for local, the `dev` preview and live.
   - Signing in with an email on `ALLOWED_EMAILS` opens the project list. Signing in with any other email shows "This account doesn't have access" and creates no account.
@@ -75,21 +80,28 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings.
   - Signing out ends the session on the server and returns to the sign-in page.
   - Session cookies are `Secure`, `HttpOnly` and `SameSite=Lax`.
   - CI uses a test session; a real Google sign-in is checked by hand on the preview.
-- **1.3 Project access layer** (S).
+- **1.3 Your look follows your account** (M).
+  - The first time an allowed writer signs in, a welcome screen asks them to choose a look. It shows the seven looks as cards, each drawn in its own colours, with Typewriter chosen. "Continue" saves the choice; it can be changed later from Settings.
+  - The welcome appears only once per account, not again on a new device or after signing out.
+  - When signed in, the look is saved to the account, so it's the same on every device. The theme stays per device, because it follows each device's light or dark setting.
+  - Signed out (the sign-in page) and in the demo, the look is still remembered on the device, as in 1.1.
+  - The account's look is applied on the server, so pages arrive in the right colours with no flash.
+  - A database migration adds the look to the user record, following the expand/contract policy. An unknown saved look falls back to Typewriter.
+- **1.4 Project access layer** (S).
   - Every project query goes through one module that checks the signed-in user's membership. A test fails if any route reads project tables directly.
   - As user B, every page, API and export URL for user A's project returns "not found," the same as a project that doesn't exist (threat T1).
-- **1.4 Project list** (M).
+- **1.5 Project list** (M).
   - Shows each project's title, script type, page count and when it was last edited, newest first.
   - With no projects, it shows a short welcome and a "New project" button.
   - Works by keyboard and on phone sizes.
-- **1.5 Create a project** (S).
+- **1.6 Create a project** (S).
   - "New project" asks for a title and a script type, offering only the types available so far. It then opens the editor on an empty script whose first element is the type's starting element (a scene heading for screenplays).
   - A blank title is refused with a message beside the field.
   - The creator becomes the project's owner in `project_members`.
-- **1.6 Rename and duplicate** (S).
+- **1.7 Rename and duplicate** (S).
   - A project can be renamed from the list or the editor.
   - Duplicating one copies its script, title page, notes and cards (not its revisions) into a new project called "<title> (copy)".
-- **1.7 Delete, with a 30-day trash** (S).
+- **1.8 Delete, with a 30-day trash** (S).
   - Deleting asks for confirmation, then moves the project to Recently deleted, where it can be restored for 30 days.
   - After 30 days, the daily cleanup job removes it permanently.
   - A deleted project's URLs return "not found."
@@ -295,4 +307,4 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings.
   - A Cold Open project page on kfraker.dev, written from [process.md](../process.md) at product-owner level. This is done in the kfraker.dev repo, under its own process.
 
 ## Later (not scheduled)
-- ~~**Choose a look.**~~ Moved before launch: writers can choose any of the seven looks from v0.1.0 (decision log, 2026-12-03). It gets its own story when 0.10 is finished.
+- ~~**Choose a look.**~~ Moved before launch: writers can choose any of the seven looks from v0.1.0 (decision log, 2026-12-03). Now in stories 1.1 and 1.3.

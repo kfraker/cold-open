@@ -6,6 +6,11 @@ name: CI
 on:
   push:
   workflow_dispatch:
+    inputs:
+      update-snapshots:
+        description: Update visual snapshots (e2e/visual.e2e.ts) and upload them to check and commit
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -114,10 +119,36 @@ jobs:
         run: npx playwright install --with-deps chromium firefox webkit
       - name: Browser tests with accessibility checks
         id: e2e
-        run: npx playwright test
+        # Normally a missing or different reference image fails its test. Run by hand with the box
+        # ticked, only the visual tests run and every image is rewritten instead of compared. That
+        # run always fails on purpose: it proves nothing, and Vercel's deploy gate reads this check.
+        env:
+          UPDATE_SNAPSHOTS: ${{ inputs.update-snapshots }}
+        run: |
+          if [ "$UPDATE_SNAPSHOTS" = "true" ]; then
+            npx playwright test --grep @visual --update-snapshots=all || true
+            echo "::error::Visual snapshots were rewritten, not compared, so this run fails on purpose. Check the visual-snapshots artifact by eye, commit the images, and push."
+            exit 1
+          fi
+          npx playwright test
+      # Reference images to check by eye and commit: new ones (a missing image fails its test but is
+      # still written), rewritten ones, and for a mismatch the actual and diff images Playwright
+      # leaves in test-results/.
+      - name: Visual snapshots
+        if: ${{ !cancelled() && steps.e2e.outcome == 'failure' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: visual-snapshots
+          path: |
+            e2e/*-snapshots/
+            test-results/**/*-actual.png
+            test-results/**/*-diff.png
+          if-no-files-found: ignore
+          retention-days: 14
       - name: User flow coverage (fails if a covered flow loses its test)
-        # Runs when the tests ran, even if some failed, but not after an earlier step failed.
-        if: ${{ !cancelled() && (steps.e2e.outcome == 'success' || steps.e2e.outcome == 'failure') }}
+        # Runs when the tests ran, even if some failed, but not after an earlier step failed, or after
+        # a snapshot update, which runs only the visual tests.
+        if: ${{ !cancelled() && !inputs.update-snapshots && (steps.e2e.outcome == 'success' || steps.e2e.outcome == 'failure') }}
         run: npm run flows:report
       - name: Performance budget (typing speed and page load; fails if over budget)
         # After the browser tests, one test at a time, so the timings have the runner to themselves.

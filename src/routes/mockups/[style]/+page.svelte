@@ -1,130 +1,41 @@
 <script lang="ts">
 	import '@fontsource/courier-prime/400.css';
 	import '@fontsource/courier-prime/700.css';
-	import { onMount, tick } from 'svelte';
+	import { tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { page } from '$app/state';
 	import { pageTitle } from '#lib';
 	import { Button, IconButton, ToggleGroup } from '#lib/components/index.ts';
 	import { LOOKS } from '#lib/design/looks.ts';
-	import type { ResolvedPathname } from '$app/types';
+	import AppShell, { type Layout } from '#lib/shell/AppShell.svelte';
 	import type { PageProps } from './$types';
 
-	// A static mockup of the editor for story 0.10: nothing here saves or edits. It shows the three
-	// panes, the script page and the phone drawers in one look, so the owner can compare looks.
-	// Every look shares this one layout and the base components; a look only changes the colours.
+	// A static mockup of the editor for story 0.10: nothing here saves or edits. It shows the app
+	// shell (story 1.1) around a script page in one look, so the owner can compare looks. Every look
+	// shares this one layout and the base components; a look only changes the colours.
 
 	let { data }: PageProps = $props();
 	const style = $derived(data.style);
 
-	// The theme is the one in ?theme= if there is one, otherwise the device's. The page is drawn
-	// on the server before the device setting is known, so until it runs looks.css follows the
-	// device: the first paint is right.
-	type Theme = 'light' | 'dark';
-	const asTheme = (value: string | null): Theme | null =>
-		value === 'light' || value === 'dark' ? value : null;
-	// Read from the address every time, so Back and Forward (including over a #scene) always draw
-	// the theme the address shows.
-	const chosen = $derived(asTheme(page.url.searchParams.get('theme')));
-	let device = $state<Theme>('dark');
-	const theme = $derived(chosen ?? device);
+	// Each mockup page shows its own look. Choosing a look in Settings saves it, as anywhere, and
+	// moves to that look's mockup, keeping focus in the menu so the arrow keys can go on to the next.
+	// It replaces the history entry, so previewing every look doesn't take as many Backs to leave.
+	const showLook = (id: string) =>
+		goto(resolve('/mockups/[style]', { style: id }), { reset: false, replaceState: true });
 
-	// Wide: all three panes. Medium: the details panel becomes a drawer. Narrow (phones): both do.
-	// Until the page runs, CSS hides the panels at the narrower sizes so phones don't flash the
-	// desktop layout.
-	type Layout = 'wide' | 'medium' | 'narrow';
-	let ready = $state(false);
-	let layout = $state<Layout>('wide');
-	let navCollapsed = $state(false);
-	let detailsCollapsed = $state(false);
-	let navDrawer = $state(false);
-	let detailsDrawer = $state(false);
-
-	const navIsDrawer = $derived(layout === 'narrow');
-	const detailsIsDrawer = $derived(layout !== 'wide');
-	const navShown = $derived(navIsDrawer ? navDrawer : !navCollapsed);
-	const detailsShown = $derived(detailsIsDrawer ? detailsDrawer : !detailsCollapsed);
-	const drawerOpen = $derived((navIsDrawer && navDrawer) || (detailsIsDrawer && detailsDrawer));
-
-	let navPanel = $state<HTMLElement>();
-	let detailsPanel = $state<HTMLElement>();
-	let opener: HTMLElement | null = null;
-
-	onMount(() => {
-		const light = matchMedia('(prefers-color-scheme: light)');
-		const medium = matchMedia('(max-width: 74.99rem)');
-		const narrow = matchMedia('(max-width: 49.99rem)');
-		// A theme change leaves the drawers alone; a layout change closes them.
-		const updateTheme = () => (device = light.matches ? 'light' : 'dark');
-		const updateLayout = () => {
-			closeDrawers();
-			layout = narrow.matches ? 'narrow' : medium.matches ? 'medium' : 'wide';
-			// Phones hide the zoom control, so a zoom set in a wider window can't stay stuck on.
-			if (layout === 'narrow') zoom = null;
-		};
-		updateTheme();
-		updateLayout();
-		ready = true;
-		light.addEventListener('change', updateTheme);
-		for (const query of [medium, narrow]) query.addEventListener('change', updateLayout);
-		return () => {
-			light.removeEventListener('change', updateTheme);
-			for (const query of [medium, narrow]) query.removeEventListener('change', updateLayout);
-		};
-	});
-
-	// A drawer takes focus when it opens and gives it back to its button when it closes; the page
-	// behind it is inert meanwhile.
-	async function openDrawer(panel: 'nav' | 'details') {
-		// The panel's own toggle (Safari doesn't focus a button when it's clicked).
-		opener = document.querySelector(
-			`[aria-controls="${panel === 'nav' ? 'navigator' : 'details'}"]`
-		);
-		navDrawer = panel === 'nav';
-		detailsDrawer = panel === 'details';
-		await tick();
-		(panel === 'nav' ? navPanel : detailsPanel)?.focus();
-	}
-	function closeDrawers({ returnFocus = true } = {}) {
-		if (!drawerOpen) return;
-		navDrawer = false;
-		detailsDrawer = false;
-		if (returnFocus) opener?.focus();
-		opener = null;
-	}
 	// A scene link moves focus to the scene, not back to the Navigator button. A click that opens
 	// the link in a new tab or window leaves this one alone.
-	async function goToScene(event: MouseEvent, n: number) {
+	async function goToScene(
+		event: MouseEvent,
+		n: number,
+		closeDrawers: (options?: { returnFocus?: boolean }) => void
+	) {
 		if (event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0) return;
 		closeDrawers({ returnFocus: false });
 		await tick();
 		const scene = document.getElementById(`scene-${n}`);
 		scene?.setAttribute('tabindex', '-1');
 		scene?.focus();
-	}
-	function toggleNav() {
-		if (!navIsDrawer) navCollapsed = !navCollapsed;
-		else if (navDrawer) closeDrawers();
-		else openDrawer('nav');
-	}
-	function toggleDetails() {
-		if (!detailsIsDrawer) detailsCollapsed = !detailsCollapsed;
-		else if (detailsDrawer) closeDrawers();
-		else openDrawer('details');
-	}
-
-	// The theme goes in the URL, so a reload keeps it, and the look links carry it too. Only an
-	// explicit choice is carried: before the page runs, the device's theme isn't known here.
-	const themeQuery = $derived(chosen ? `?theme=${chosen}` : '');
-	// A real navigation that replaces this history entry, so the address, the page and Back agree.
-	function setTheme(next: Theme) {
-		// The path comes from resolve(); the lint rule can't see that through the query and hash.
-		const path = resolve('/mockups/[style]', { style: style.id });
-		goto(`${path}?theme=${next}${page.url.hash}` as ResolvedPathname, {
-			replace: true,
-			reset: false
-		});
 	}
 
 	// Page zoom. Unset, the page is actual size (8.5in is 816 CSS pixels) or smaller if there isn't
@@ -144,6 +55,12 @@
 		zoomAnnouncement =
 			typeof next === 'number' ? `Zoom ${next}%` : next ? 'Zoom: fit width' : 'Zoom: actual size';
 	}
+
+	// Phones hide the zoom control, so a zoom set in a wider window can't stay stuck on.
+	let layout = $state<Layout>('wide');
+	$effect(() => {
+		if (layout === 'narrow') zoom = null;
+	});
 
 	const ELEMENTS = [
 		'Scene heading',
@@ -220,45 +137,32 @@
 	<title>{pageTitle(`Mockup: ${style.name}`)}</title>
 </svelte:head>
 
-<svelte:window onkeydown={(e) => e.key === 'Escape' && closeDrawers()} />
+<AppShell look={style.id} onlookchange={showLook} bind:layout>
+	{#snippet banner(drawerOpen)}
+		<nav class="switcher" aria-label="Mockups" inert={drawerOpen}>
+			<span class="switcher-label">Design mockup</span>
+			<ul>
+				{#each LOOKS as other (other.id)}
+					<li>
+						<a
+							href={resolve('/mockups/[style]', { style: other.id })}
+							aria-current={other.id === style.id ? 'page' : undefined}>{other.name}</a
+						>
+					</li>
+				{/each}
+			</ul>
+			<p class="switcher-summary">{style.summary}</p>
+		</nav>
+	{/snippet}
 
-<div
-	class="app"
-	data-look={style.id}
-	class:ready
-	data-theme={chosen ?? (ready ? device : undefined)}
-	data-testid="mockup"
->
-	<nav class="switcher" aria-label="Mockups" inert={drawerOpen}>
-		<span class="switcher-label">Design mockup</span>
-		<ul>
-			{#each LOOKS as other (other.id)}
-				<li>
-					<a
-						href="{resolve('/mockups/[style]', { style: other.id })}{themeQuery}"
-						aria-current={other.id === style.id ? 'page' : undefined}>{other.name}</a
-					>
-				</li>
-			{/each}
-		</ul>
-		<p class="switcher-summary">{style.summary}</p>
-	</nav>
+	{#snippet title()}
+		<span class="brand">Cold Open</span>
+		<h1 class="script-title">Low Tide</h1>
+		<span class="draft">Second draft</span>
+	{/snippet}
 
-	<header class="topbar">
-		<IconButton
-			label="Navigator"
-			icon="navigator"
-			aria-expanded={navShown}
-			aria-controls="navigator"
-			onclick={toggleNav}
-		/>
-		<div class="title">
-			<span class="brand">Cold Open</span>
-			<h1>Low Tide</h1>
-			<span class="draft">Second draft</span>
-		</div>
+	{#snippet tools(drawerOpen)}
 		<p class="status" data-testid="save-status"><span class="dot"></span>Saved</p>
-		<!-- While a drawer is open only the two panel buttons stay usable up here. -->
 		<label class="element-picker" inert={drawerOpen}>
 			<span class="eyebrow">Element</span>
 			<select bind:value={element}>
@@ -290,114 +194,57 @@
 				>
 			</span>
 		</div>
-		<IconButton
-			label={!chosen && !ready
-				? 'Switch theme'
-				: theme === 'dark'
-					? 'Switch to light theme'
-					: 'Switch to dark theme'}
-			icon={theme === 'dark' ? 'sun' : 'moon'}
-			data-testid="theme-toggle"
-			inert={drawerOpen}
-			onclick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-		/>
-		<IconButton
-			label="Details"
-			icon="details"
-			aria-expanded={detailsShown}
-			aria-controls="details"
-			onclick={toggleDetails}
-		/>
-	</header>
+	{/snippet}
 
-	<div class="body">
-		<aside
-			id="navigator"
-			class="panel navigator"
-			class:drawer={navIsDrawer}
-			hidden={!navShown}
-			inert={drawerOpen && !navDrawer}
-			tabindex="-1"
-			bind:this={navPanel}
-			aria-label="Navigator"
-		>
-			<div class="tabs">
-				<ToggleGroup label="Show" options={TABS} bind:value={tab} />
-			</div>
-			{#if tab === 'Scenes'}
-				<ol class="list">
-					{#each SCENES as scene (scene.n)}
-						<li>
-							{#if ON_PAGE.has(scene.n)}
-								<a
-									href="#scene-{scene.n}"
-									aria-current={scene.n === 14 ? 'location' : undefined}
-									onclick={(event) => goToScene(event, scene.n)}
-								>
-									<span class="scene-number">{scene.n}</span>
-									<span class="scene-heading">{scene.heading}</span>
-									<span class="count">p. {scene.page}</span>
-								</a>
-							{:else}
-								<!-- Only page 12 is in the mockup, so other scenes aren't links. -->
-								<span class="item">
-									<span class="scene-number">{scene.n}</span>
-									<span class="scene-heading">{scene.heading}</span>
-									<span class="count">p. {scene.page}</span>
-								</span>
-							{/if}
-						</li>
-					{/each}
-				</ol>
-			{:else if tab === 'Characters'}
-				<ul class="list">
-					{#each CHARACTERS as character (character.name)}
-						<li>
+	{#snippet navigator(closeDrawers)}
+		<div class="tabs">
+			<ToggleGroup label="Show" options={TABS} bind:value={tab} />
+		</div>
+		{#if tab === 'Scenes'}
+			<ol class="list">
+				{#each SCENES as scene (scene.n)}
+					<li>
+						{#if ON_PAGE.has(scene.n)}
+							<a
+								href="#scene-{scene.n}"
+								aria-current={scene.n === 14 ? 'location' : undefined}
+								onclick={(event) => goToScene(event, scene.n, closeDrawers)}
+							>
+								<span class="scene-number">{scene.n}</span>
+								<span class="scene-heading">{scene.heading}</span>
+								<span class="count">p. {scene.page}</span>
+							</a>
+						{:else}
+							<!-- Only page 12 is in the mockup, so other scenes aren't links. -->
 							<span class="item">
-								<span class="scene-heading">{character.name}</span>
-								<span class="count">{character.scenes} scenes</span>
+								<span class="scene-number">{scene.n}</span>
+								<span class="scene-heading">{scene.heading}</span>
+								<span class="count">p. {scene.page}</span>
 							</span>
-						</li>
-					{/each}
-				</ul>
-			{:else}
-				<ul class="list">
-					{#each NOTES as note (note)}<li><span class="item note">{note}</span></li>{/each}
-				</ul>
-			{/if}
-		</aside>
+						{/if}
+					</li>
+				{/each}
+			</ol>
+		{:else if tab === 'Characters'}
+			<ul class="list">
+				{#each CHARACTERS as character (character.name)}
+					<li>
+						<span class="item">
+							<span class="scene-heading">{character.name}</span>
+							<span class="count">{character.scenes} scenes</span>
+						</span>
+					</li>
+				{/each}
+			</ul>
+		{:else}
+			<ul class="list">
+				{#each NOTES as note (note)}<li><span class="item note">{note}</span></li>{/each}
+			</ul>
+		{/if}
+	{/snippet}
 
-		<!-- The workspace scrolls on its own, so keyboard users need to be able to focus it to scroll
-		     (WCAG 2.1.1). In the real editor the script itself takes focus. -->
-		<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-		<main class="workspace" inert={drawerOpen} tabindex="0">
-			<div
-				class="page-frame"
-				data-zoom={zoom ?? undefined}
-				style:width={typeof zoom === 'number' ? `${(PAGE_WIDTH * zoom) / 100}px` : undefined}
-				bind:clientWidth={frameWidth}
-			>
-				<article class="page" aria-label="Script, page 12">
-					<span class="page-number">12.</span>
-					{#each SCRIPT as line, i (i)}
-						<p class="line {line.type}" id={line.scene ? `scene-${line.scene}` : undefined}>
-							{line.text}{#if line.caret}<span class="caret" aria-hidden="true"></span>{/if}
-						</p>
-					{/each}
-				</article>
-			</div>
-		</main>
-
-		<aside
-			id="details"
-			class="panel details"
-			class:drawer={detailsIsDrawer}
-			hidden={!detailsShown}
-			inert={drawerOpen && !detailsDrawer}
-			tabindex="-1"
-			bind:this={detailsPanel}
-			aria-label="Details"
-		>
+	{#snippet details()}
+		<div class="details-body">
 			<h2>Scene 14</h2>
 			<p class="meta">Page 12 · 1⅛ pages · Night</p>
 			<section>
@@ -422,33 +269,37 @@
 			<div class="add-note">
 				<Button variant="primary">Add note</Button>
 			</div>
-		</aside>
+		</div>
+	{/snippet}
 
-		{#if drawerOpen}
-			<button class="backdrop" type="button" aria-label="Close panel" onclick={() => closeDrawers()}
-			></button>
-		{/if}
+	<div
+		class="page-frame"
+		data-zoom={zoom ?? undefined}
+		style:width={typeof zoom === 'number' ? `${(PAGE_WIDTH * zoom) / 100}px` : undefined}
+		bind:clientWidth={frameWidth}
+	>
+		<article class="page" aria-label="Script, page 12">
+			<span class="page-number">12.</span>
+			{#each SCRIPT as line, i (i)}
+				<p class="line {line.type}" id={line.scene ? `scene-${line.scene}` : undefined}>
+					{line.text}{#if line.caret}<span class="caret" aria-hidden="true"></span>{/if}
+				</p>
+			{/each}
+		</article>
 	</div>
 
-	<div class="element-bar" inert={drawerOpen}>
-		<ToggleGroup label="Element" options={ELEMENTS} variant="pills" bind:value={element} />
-	</div>
-</div>
+	{#snippet bottom(drawerOpen)}
+		<div class="element-bar" inert={drawerOpen}>
+			<ToggleGroup label="Element" options={ELEMENTS} variant="pills" bind:value={element} />
+		</div>
+	{/snippet}
+</AppShell>
 
 <style>
 	/* ---------- Shared structure ---------- */
-	/* One layout for every look, built from the base components and the shared tokens (base.css).
-	   The accent is kept for the things that matter (the current scene, the active tab, the save
-	   light, the main button), so each look's colour carries it without changing any shapes. */
-	.app {
-		display: flex;
-		flex-direction: column;
-		/* The app fills the window and the workspace scrolls inside it, so drawers and the phone
-		   element bar stay in view however far down the script you are. */
-		height: 100dvh;
-		background: var(--workspace);
-		color: var(--text);
-	}
+	/* The shell (AppShell) draws the frame; these are the mockup's own parts. The accent is kept for
+	   the things that matter (the current scene, the active tab, the save light, the main button),
+	   so each look's colour carries it without changing any shapes. */
 	ul,
 	ol {
 		margin: 0;
@@ -502,23 +353,7 @@
 		white-space: nowrap;
 	}
 
-	.topbar {
-		display: flex;
-		align-items: center;
-		gap: 0.75rem;
-		padding: 0.5rem 0.75rem;
-		background: var(--surface);
-		border-bottom: 1px solid var(--border);
-		box-shadow: inset 0 3px 0 var(--accent);
-	}
-	.title {
-		display: flex;
-		align-items: baseline;
-		gap: 0.625rem;
-		min-width: 0;
-		margin-right: auto;
-	}
-	.title h1 {
+	.script-title {
 		margin: 0;
 		font-size: var(--text-lg);
 		font-weight: 650;
@@ -566,28 +401,10 @@
 		margin-left: 0.25rem;
 	}
 
-	.body {
-		position: relative;
-		display: flex;
-		flex: 1;
-		min-height: 0;
-	}
-	.panel {
-		flex: none;
-		overflow-y: auto;
-		background: var(--surface);
-	}
-	.panel[hidden] {
-		display: none;
-	}
-	.panel:focus:not(:focus-visible),
 	.line:focus:not(:focus-visible) {
 		outline: none;
 	}
 	@media (max-width: 74.99rem) {
-		.app:not(.ready) .details {
-			display: none;
-		}
 		/* Room for the zoom control in a narrower window: just the script's title, no labels. */
 		.brand,
 		.draft {
@@ -603,42 +420,6 @@
 			white-space: nowrap;
 		}
 	}
-	@media (max-width: 49.99rem) {
-		.app:not(.ready) .navigator {
-			display: none;
-		}
-	}
-	.navigator {
-		width: 17rem;
-		border-right: 1px solid var(--border);
-	}
-	.details {
-		width: 19rem;
-		padding: 1rem;
-		border-left: 1px solid var(--border);
-	}
-	.drawer {
-		position: absolute;
-		top: 0;
-		bottom: 0;
-		z-index: 2;
-		width: min(20rem, 85vw);
-		box-shadow: var(--shadow-drawer);
-	}
-	.navigator.drawer {
-		left: 0;
-	}
-	.details.drawer {
-		right: 0;
-	}
-	.backdrop {
-		position: absolute;
-		inset: 0;
-		z-index: 1;
-		border: 0;
-		background: var(--backdrop);
-	}
-
 	.tabs {
 		padding: 0.625rem;
 		border-bottom: 1px solid var(--border);
@@ -691,17 +472,17 @@
 		font-size: var(--text-xs);
 	}
 
-	.details h2 {
+	.details-body h2 {
 		margin: 0;
 		font-size: var(--text-xl);
 	}
-	.details section {
+	.details-body section {
 		margin-top: 1.125rem;
 	}
-	.details h3 {
+	.details-body h3 {
 		margin: 0 0 0.25rem;
 	}
-	.details p {
+	.details-body p {
 		margin: 0;
 	}
 	.meta {
@@ -731,20 +512,6 @@
 	}
 
 	/* ---------- The script page: US Letter, 12pt Courier Prime, 6 lines to the inch ---------- */
-	.workspace {
-		flex: 1;
-		min-width: 0;
-		overflow: auto;
-		/* A faint wash of the accent behind the page. */
-		background:
-			radial-gradient(
-				ellipse 80% 22rem at 50% 0,
-				color-mix(in srgb, var(--accent) 9%, transparent),
-				transparent
-			),
-			var(--workspace);
-		padding: 2rem 1.5rem 3rem;
-	}
 	.page-frame {
 		container-type: inline-size;
 		width: min(100%, 816px);
@@ -854,9 +621,6 @@
 			display: flex;
 			position: sticky;
 			bottom: 0;
-		}
-		.workspace {
-			padding: 1rem 0.5rem 1.5rem;
 		}
 	}
 
