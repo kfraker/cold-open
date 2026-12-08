@@ -5,7 +5,7 @@ A professional script-writing web app. Write feature screenplays, TV scripts, st
 > **Status: foundation.** Planning is done, and the app skeleton exists: a placeholder page, formatting, lint and type checks, and the first tests. No features yet. This project is being planned and built to a written set of standards from the first commit, and the planning itself is part of the repo. See [What's here so far](#whats-here-so-far).
 
 ## Live link
-[cold-open-bay.vercel.app](https://cold-open-bay.vercel.app) is live, showing a placeholder page for now. A demo you can try without signing up is planned (Epic 8), and the planned address is `coldopen.kfraker.dev`.
+[cold-open-bay.vercel.app](https://cold-open-bay.vercel.app) is live, showing a placeholder page for now. A demo you can try without signing up is planned (Epic 9), and the planned address is `coldopen.kfraker.dev`.
 
 ## Screenshots
 None yet. They'll be added when there's something to show.
@@ -60,7 +60,7 @@ This section only describes what's actually running.
 - [Changelog](CHANGELOG.md) (technical) and [release notes](RELEASE_NOTES.md) (plain language).
 
 ## What's next
-Epic 0 sets up the planning documents and the foundation: requirements, a proof of concept of the page layout, CI, security scanning, previews and the database sandbox. The first usable version, v0.1.0, comes after Epic 3, and will let you write a feature screenplay and export it as a PDF.
+Epic 0 sets up the planning documents and the foundation: requirements, a proof of concept of the page layout, CI, security scanning, previews and the database sandbox. The first usable version, v0.1.0, comes after Epic 3, and will let you write a feature screenplay, import one from Fountain, and export it as a PDF. Epic 4 then adds writing together with a co-writer: at the same time with live cursors and comments, or apart, with offline work merged.
 
 ## License
 [MIT](LICENSE)

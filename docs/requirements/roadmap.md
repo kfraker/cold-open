@@ -2,7 +2,7 @@
 
 Planned work as epics and stories, in dependency order. Each story is done when its acceptance criteria are met and it meets the [Definition of Done](../../CONTRIBUTING.md#definition-of-done). Finished work moves to the [changelog](../../CHANGELOG.md), and the reasoning behind big choices is in the [decision log](../decisions.md).
 
-Sizes: **S** is about one sitting, **M** is a couple of sittings.
+Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three or more.
 
 ## Epic 0: Plan and foundation
 *Status: in progress.* Everything a project needs before feature code: the planning documents, a proof of concept of the riskiest part, and the pipeline that guards every later change.
@@ -58,7 +58,7 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings.
   - *Status: three looks mocked up in light and dark, on sandbox-only pages, each passing the contrast test and axe (2026-12-03). The owner kept all three and added four directions: seven looks, Typewriter by default, choosable from launch (decision log, 2026-12-03). Then looks became colours only, with one shared layout, and page zoom was added to the mockup (decision log, 2026-12-03). The owner approved the shared layout in all colours, and it was merged in #35 (2026-12-03). Then the tokens and base components: the looks became the app's colour tokens (`looks.css`, generated from `looks.ts`), with shared fonts, sizes, corners and shadows (`base.css`), and four base components (Button, IconButton, Icon, ToggleGroup). The mockup is rebuilt from them. Every page now has the default look; every palette passes the contrast test; a unit test blocks colours written outside the tokens. Described in `docs/design.md`.*
 
 ## Epic 1: Accounts and projects
-*Status: planned.* Sign in, and manage the projects that hold each script. Flows: F01–F08, F36, F37.
+*Status: in progress.* Sign in, and manage the projects that hold each script, with your co-writer as a member. Flows: F01–F08, F36, F37. Story 1.4 builds the rules behind F38 and F39, proven by unit and API tests; the flows themselves are proven in 4.1, when their screens exist.
 
 - **1.1 App shell, themes and looks** (L).
   - Every page uses the design tokens and base components from 0.10.
@@ -71,9 +71,10 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings.
   - Each of the seven looks passes axe on the shell in both themes.
   - Local and the preview show the SANDBOX badge.
   - Checked on desktop and both phone sizes, in both themes, with visual snapshots.
-  - *Status: built (2026-12-07). The shell and Settings menu are in `src/lib/shell/`, and the mockup is rebuilt on them. Real app pages arrive with the project list (1.5) and the editor (Epic 2).*
+  - *Status: merged to `dev` in #38 (2026-12-07); waiting for the owner's check on the preview. The shell and Settings menu are in `src/lib/shell/`, and the mockup is rebuilt on them. Real app pages arrive with the project list (1.5) and the editor (Epic 2).*
 - **1.2 Sign in with Google, allow-list only** (M).
   - A Google OAuth client is registered for local, the `dev` preview and live.
+  - `ALLOWED_EMAILS` holds the owner and their writing partner. It's set in Vercel and the local `.env`, never in Git.
   - Signing in with an email on `ALLOWED_EMAILS` opens the project list. Signing in with any other email shows "This account doesn't have access" and creates no account.
   - If `ALLOWED_EMAILS` is missing or empty, nobody can sign in.
   - Visiting any app page while signed out goes to the sign-in page, then back to that page after signing in.
@@ -87,11 +88,16 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings.
   - Signed out (the sign-in page) and in the demo, the look is still remembered on the device, as in 1.1.
   - The account's look is applied on the server, so pages arrive in the right colours with no flash.
   - A database migration adds the look to the user record, following the expand/contract policy. An unknown saved look falls back to Typewriter.
-- **1.4 Project access layer** (S).
-  - Every project query goes through one module that checks the signed-in user's membership. A test fails if any route reads project tables directly.
-  - As user B, every page, API and export URL for user A's project returns "not found," the same as a project that doesn't exist (threat T1).
+- **1.4 Project members, roles and access** (M).
+  - A project has one **owner** and at most one **co-writer**, recorded in `project_members`. A migration adds the co-writer role, following the expand/contract policy.
+  - A co-writer can do everything with a project's contents: write, comment, export, save drafts and restore versions. Only the owner can add or remove the co-writer, duplicate the project, and delete or restore it. (Duplicating is owner-only so a co-writer can't keep a full copy on the server after being removed.)
+  - Every project query goes through one module that checks the signed-in user's membership and role. A test fails if any route reads project tables directly.
+  - Only someone on the allow-list who has signed in at least once can be made a co-writer; otherwise the owner is told to ask them to sign in first. A second co-writer is refused, by the access layer and by a database constraint, so two requests at the same moment can't both succeed (tested). (The screens for adding and removing a co-writer come in 4.1; this story builds the rules, tested with a co-writer set up by the tests.)
+  - As a signed-in user who isn't a member, every page, API and export URL for someone else's project returns "not found," the same as a project that doesn't exist (threat T1). As a co-writer, owner-only actions are refused.
+  - Removing a member ends their access from their next request.
 - **1.5 Project list** (M).
   - Shows each project's title, script type, page count and when it was last edited, newest first.
+  - Projects shared with you appear too, marked with the owner's name.
   - With no projects, it shows a short welcome and a "New project" button.
   - Works by keyboard and on phone sizes.
 - **1.6 Create a project** (S).
@@ -100,14 +106,23 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings.
   - The creator becomes the project's owner in `project_members`.
 - **1.7 Rename and duplicate** (S).
   - A project can be renamed from the list or the editor.
-  - Duplicating one copies its script, title page, notes and cards (not its revisions) into a new project called "<title> (copy)".
+  - Duplicating one copies its script, title page, notes and cards (not its revisions or comments) into a new project called "<title> (copy)". Only the owner can duplicate a project (1.4). The owner owns the copy, and the co-writer isn't added to it.
 - **1.8 Delete, with a 30-day trash** (S).
-  - Deleting asks for confirmation, then moves the project to Recently deleted, where it can be restored for 30 days.
+  - Only the owner can delete a project. Deleting asks for confirmation, then moves the project to Recently deleted, where the owner can restore it for 30 days. The co-writer loses access while it's deleted.
   - After 30 days, the daily cleanup job removes it permanently.
   - A deleted project's URLs return "not found."
 
 ## Epic 2: Editor core (feature screenplay)
-*Status: planned. Depends on the spike's outcome.* Write a screenplay with formatting applied as you type. Flows: F09–F16.
+*Status: planned. Depends on spike 2.S.* Write a screenplay with formatting applied as you type, saved in a form that merges changes from two writers or two devices. Flows: F09–F16.
+
+- **2.S Co-editing spike** (M, timeboxed to 3 sittings, throwaway code). Chooses the document model for writing together and for merging offline changes, before the editor is built on it.
+  - Compares ProseMirror's own collaboration (the server puts everyone's steps in order, and each browser adjusts its own to fit) with Yjs (copies that can always be merged; used by TipTap's free Collaboration extension). Only free, open-source parts, with their licences checked.
+  - Two browsers edit the same 150-page script at once. To pass: both copies always end up identical; a change appears in the other browser within 1 second at the 95th percentile; typing still meets the 50 ms target while changes arrive; page breaks still match the layout engine.
+  - Both browsers write offline for at least 30 minutes, including in the same paragraph, then reconnect. Everything merges, nothing is lost, and no "which copy" dialog is needed.
+  - Undo in one browser undoes only that browser's changes.
+  - The model records which writer made each change, so a compare can show it (7.3).
+  - The live connection must fit the free plans already in use (Vercel Hobby and Neon Free), measured for two writers. If it can't, the write-up sets out the options and the owner decides: a new free service, or near-live syncing every few seconds (open item).
+  - A write-up in `docs/spikes/` with a go/change decision by the owner, recorded in the decision log. The chosen model shapes 2.6, 2.7 and the data model.
 
 - **2.1 Screenplay type definition** (M).
   - The feature screenplay is defined in the script-type format from the [decision log](../decisions.md): scene heading, action, character, parenthetical, dialogue, transition, shot and general. Each element has its margins, caps, spacing and alignment.
@@ -129,17 +144,18 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings.
   - In a scene heading, `INT.`, `EXT.` and `INT./EXT.`, known locations and times of day (`DAY`, `NIGHT`, and so on) are suggested.
   - Suggestions are a proper listbox: arrow keys move, Enter or Tab accepts, Escape closes, and screen readers announce them.
 - **2.6 Autosave and save status** (M).
-  - Changes are saved about 1 second after typing pauses, as editor steps with the version they apply to.
+  - Changes are saved about 1 second after typing pauses, in the form chosen by spike 2.S.
   - The status reads "Saved," "Saving…" or "Offline – saved on this device," and screen readers announce it politely.
   - A failed save retries with back-off, and the status never says "Saved" until the server has confirmed it.
 - **2.7 Browser copy, offline writing and recovery** (M).
   - Every change is written to IndexedDB before it's sent.
   - With the network cut, writing continues, and the changes sync when it's back.
   - Reloading or crashing the tab, then reopening the project, shows every change, online or offline.
-  - If the browser copy and the server copy have both changed, for example after another tab or device was used, a dialog shows both and asks which to keep. The other copy is kept as a revision, so nothing is silently lost.
-  - Browser tests cover going offline, reloading, a crashed tab, reconnecting, and the conflict dialog.
+  - If the browser copy and the server copy have both changed, for example after another tab or device was used, the changes are merged, with nothing lost and no dialog. Before merging changes made offline, the server copy is saved as a snapshot, so the merge can be undone. The `revisions` table starts here; automatic snapshots come in 7.1 and restoring in 7.4.
+  - Browser tests cover going offline, reloading, a crashed tab, reconnecting, and merging changes made in two places.
 - **2.8 Undo and redo** (S).
   - Undo and redo work by shortcut and toolbar, including for element changes and auto-completed text.
+  - Undo only undoes your own changes, never changes that arrived from another tab, device or your co-writer.
 - **2.9 Writing on phones** (M).
   - On phone sizes, a toolbar above the keyboard offers an element picker and "next element" in place of Tab.
   - The cursor stays visible above the on-screen keyboard.
@@ -151,7 +167,7 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings.
   - NVDA spot check by hand.
 
 ## Epic 3: Layout engine, page view and screenplay PDF
-*Status: planned.* What you see is what prints. Flows: F17, F18. Ends with **v0.1.0, first real use**.
+*Status: planned.* What you see is what prints, and existing scripts can come in. Flows: F17, F18, F31. Ends with **v0.1.0, first real use**.
 
 - **3.1 Layout engine** (M).
   - A pure TypeScript function turns a script and its type definition into pages of lines. It uses a fixed grid: 12pt Courier Prime, 10 characters per inch, 6 lines per inch, US Letter, and the type's margins.
@@ -180,130 +196,170 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings.
   - It works offline.
 - **3.6 Large scripts** (S).
   - A generated 300-page script opens, scrolls, accepts typing within the target, paginates and exports in CI.
-- **3.7 Safety net before real data** (M).
+- **3.7 Basic Fountain import** (M).
+  - A `.fountain` screenplay becomes a new project owned by the person importing it. Its title becomes the project title, and its other title-page fields are kept for the title page (6.1).
+  - Anything unrecognised becomes action, and a summary lists what was changed.
+  - Files over the size limit are refused with a message.
+  - Hostile files are tested, and text never becomes HTML (threat T3).
+  - Other script types come with them in Epic 5, and FDX import in Epic 8.
+- **3.8 Safety net before real data** (M).
   - Sentry reports errors from the browser and the server, with script text scrubbed (threat T7). A test error reaches the owner.
   - UptimeRobot checks the live site every 5 minutes, and a test outage reaches the owner.
   - The daily encrypted backup runs (threat T10).
   - A restore drill is done and timed, with the result recorded in [releasing.md](../releasing.md).
   - `coldopen.kfraker.dev` points at the live site over HTTPS, through a DNS record on kfraker.dev, and it's the address registered with Google OAuth.
-- **3.8 Release v0.1.0** (S).
+- **3.9 Release v0.1.0** (S).
   - A release pull request with the changelog, release notes and version goes from `dev` to `main`. The owner merges it.
   - The tag and GitHub Release are created, and the owner signs in and writes on the live site.
 
-## Epic 4: Script type system
+## Epic 4: Writing together
+*Status: planned. Depends on spike 2.S.* Write with your partner, at the same time or apart, with nothing lost. A project has one owner and at most one co-writer (decision log, 2026-12-07). Every flow here is tested with two browsers at once, one per writer. Flows: F38–F43.
+
+- **4.1 Add and remove your co-writer** (S).
+  - From a project, the owner adds their co-writer by email. Only an email on the allow-list can be added, and only one co-writer per project.
+  - The project appears in the co-writer's list straight away, marked with the owner's name. No email is sent.
+  - The owner can remove the co-writer, and the co-writer can leave. Either way, an open editor shows a message and closes the project, and the copy in that browser is deleted.
+- **4.2 Write at the same time** (L).
+  - Two writers in the same script see each other's changes within 1 second at the 95th percentile on a normal connection.
+  - Typing still meets the 50 ms target while changes arrive, and page breaks update for both. The typing benchmark adds a run with changes arriving.
+  - Large changes, such as pasting or deleting many lines, merge correctly with the other writer's typing.
+  - If the connection drops, writing carries on as offline writing (2.7), and the save status says so.
+  - Tested with two browsers at once on desktop and phone sizes.
+- **4.3 See who's here** (M).
+  - When both writers are in the same project, each sees the other's name and where their cursor and selection are. The cursor carries a name label, so colour is never the only sign.
+  - Screen readers politely announce when the co-writer joins or leaves.
+  - Showing cursors doesn't change the layout or slow typing below the target.
+- **4.4 Comments** (M).
+  - Select text and add a comment. Comments can be replied to, resolved and reopened, and show who wrote them and when.
+  - A comment stays attached to its text as the script changes. If that text is deleted, the comment is kept and marked as on deleted text.
+  - Comments are listed in the details panel, with a marker on ones added since you last opened the list, on any device.
+  - Comments are plain text (threat T3) and never appear in a PDF or an export.
+  - Work by keyboard and with screen readers.
+- **4.5 Write apart, merge later** (M).
+  - Both writers write offline, for hours if need be, then reconnect. Everything merges with nothing lost, including changes to the same paragraph and comments made offline.
+  - As in 2.7, the server copy is saved as a snapshot before offline changes are merged.
+  - Tested with reloads, a crashed tab and a long time offline on each side.
+- **4.6 Co-writing safety and load check** (S).
+  - `/security-review` of membership, roles and the live connection. Findings are fixed, or logged in the decision log with a reason.
+  - Two writers on a 300-page script stay within the speed targets, and the measured use for a month of writing fits the free-tier budget in [services.md](../services.md).
+
+## Epic 5: Script type system
 *Status: planned.* Write in every format, including your own. Flows: F19–F21.
 
-- **4.1 TV single-camera** (M).
+- **5.1 TV single-camera** (M).
   - Adds teaser or cold open, act headings and end-of-act lines. Each act starts on a new page.
   - It's defined, tested and has a cited guide, like the screenplay.
-- **4.2 TV multi-camera** (M). *May move to just after v1.0.0 (open item).*
+- **5.2 TV multi-camera** (M). *May move to just after v1.0.0 (open item).*
   - Adds caps action, double-spaced dialogue, scene letters, act and scene headings on new pages, and entrances and exits underlined.
-- **4.3 Stage play** (M).
+- **5.3 Stage play** (M).
   - Adds act and scene headings, centred character cues, indented stage directions in parentheses, and a cast list on the title page.
-- **4.4 Audio drama** (M).
+- **5.4 Audio drama** (M).
   - Adds `SFX:` and `MUSIC:` cues, and character cues with numbered speeches or cues.
-- **4.5 Create a custom type** (M).
+- **5.5 Create a custom type** (M).
   - A new type starts as a copy of a built-in type or blank.
   - Each element's name, margins, caps, spacing, alignment and its Enter and Tab rules can be edited, with a live preview.
   - Invalid settings, such as margins that leave no room on the page or Enter rules pointing to an element that doesn't exist, are refused with a message beside the setting.
-- **4.6 Use and manage custom types** (S).
+- **5.6 Use and manage custom types** (S).
   - Custom types appear when creating a project.
   - Editing a type updates every project that uses it.
   - A type in use can't be deleted. The message lists the projects using it.
-- **4.7 Change a project's script type** (S).
+- **5.7 Change a project's script type** (S).
   - Elements are mapped to the new type by name, or to the closest element. The writer sees the mapping and confirms it before anything changes.
   - A revision is saved first.
 
-## Epic 5: Project contents
-*Status: planned.* Everything about the script, in one project. Flows: F22–F27.
+## Epic 6: Project contents
+*Status: planned.* Everything about the script, in one project, shared with your co-writer. Every feature here syncs between writers as in Epic 4: changes appear for both, and changes made at the same time merge. Flows: F22–F27.
 
-- **5.1 Title page** (S).
+- **6.1 Title page** (S).
   - Fields: title, credit, author(s), source, contact, draft date and notes. Each is formatted per the script type.
   - The title page appears in the PDF and can be turned off.
-- **5.2 Characters** (M).
+- **6.2 Characters** (M).
   - The navigator lists every character found in the script, with their number of scenes and first appearance. Selecting one shows their scenes and notes.
-  - Renaming a character updates every character element and every "(CONT'D)", with a preview of the number of changes, and it can be undone.
-- **5.3 Locations** (S).
+  - Renaming a character updates every character element and every "(CONT'D)", with a preview of the number of changes, and it can be undone. It merges correctly with the co-writer's typing.
+- **6.3 Locations** (S).
   - Lists every location found in scene headings, with their scenes and notes.
-- **5.4 Scene outline** (M).
+- **6.4 Scene outline** (M).
   - The navigator lists scenes from the scene headings, with page numbers. Selecting a scene jumps to it.
-  - Scenes can be reordered by drag, or by keyboard ("move up" and "move down"), which moves the scene's content in the script, and it can be undone.
-- **5.5 Notes** (S).
+  - Scenes can be reordered by drag, or by keyboard ("move up" and "move down"), which moves the scene's content in the script, and it can be undone. A reorder merges correctly with the co-writer's typing in that scene.
+- **6.5 Notes** (S).
   - Project notes, and notes attached to a scene, which show in the details panel when the cursor is in that scene.
   - Notes are never printed.
-- **5.6 Beat board** (M).
+- **6.6 Beat board** (M).
   - Index cards with a title, text, colour and an optional linked scene, arranged freely on a board.
   - Cards can be moved by mouse, touch and keyboard. Colour is never the only way to tell cards apart.
+  - When both writers move cards at once, both see the same board and no card is lost.
   - On phones the board shows as an ordered list.
 
-## Epic 6: Drafts and revisions
+## Epic 7: Drafts and revisions
 *Status: planned.* Go back to any earlier version. Flows: F28–F30.
 
-- **6.1 Automatic snapshots** (M).
+- **7.1 Automatic snapshots** (M).
   - While writing, a compressed snapshot is saved every 10 minutes and when the project is closed.
   - They're thinned out over time: all of them for a day, then one per day for 30 days, then one per week.
   - Named drafts are never thinned. Tested with fake clocks.
-- **6.2 Named drafts** (S).
+- **7.2 Named drafts** (S).
   - "Save draft" stores a named snapshot ("Second draft," "Notes from the table read") with its date. They're listed in the details panel.
-- **6.3 Compare two versions** (M).
-  - Any two versions can be compared element by element.
+- **7.3 Compare two versions** (M).
+  - Any two versions can be compared element by element, showing which writer made each change.
   - Additions and removals are marked by text styles and labels as well as colour, so the difference is clear without colour and to screen readers.
-- **6.4 Restore** (S).
+- **7.4 Restore** (S).
   - Restoring a version first saves the current script as a snapshot, so a restore can always be undone.
-- **6.5 Storage check** (S).
+  - The co-writer's open editor moves to the restored version, with a message saying who restored it.
+- **7.5 Storage check** (S).
   - A test confirms a 120-page script with a year of simulated revisions stays within the storage budget in [services.md](../services.md).
 
-## Epic 7: Import and export
+## Epic 8: Import and export
 *Status: planned.* Scripts come in and go out in standard formats. Flows: F18, F31–F34.
 
-- **7.1 PDF for every script type** (S).
+- **8.1 PDF for every script type** (S).
   - Each built-in type and a sample custom type export to PDF, with page breaks matching the page view.
-- **7.2 Fountain export** (S).
+- **8.2 Fountain export** (S).
   - Exports to the [Fountain](https://fountain.io/) syntax, including the title page, and opens in other Fountain apps.
-- **7.3 Fountain import** (M).
-  - A `.fountain` file becomes a new project with its title page and elements. Anything unrecognised becomes action and is reported.
+- **8.3 Fountain import for every type** (M).
+  - Extends 3.7: a `.fountain` file in any built-in type becomes a new project with its title page and elements. Anything unrecognised becomes action and is reported.
   - Files over the size limit are refused.
   - Hostile files are tested, and text never becomes HTML (threat T3).
-- **7.4 FDX export** (M).
+- **8.4 FDX export** (M).
   - Exports to Final Draft's `.fdx` with elements and title page. It opens in Final Draft's free trial or a free FDX reader, with any gaps listed as known limitations.
-- **7.5 FDX import** (M).
+- **8.5 FDX import** (M).
   - An `.fdx` file becomes a new project.
   - XML entity tricks and oversized files are refused (threat T4).
-- **7.6 Round-trip tests** (S).
+- **8.6 Round-trip tests** (S).
   - Importing then exporting the sample scripts gives back the same text and elements, for Fountain and FDX.
 
-## Epic 8: Demo mode
+## Epic 9: Demo mode
 *Status: planned.* Anyone can try Cold Open in under a minute, without signing up. Flow: F35.
 
-- **8.1 Separate demo database** (M).
+- **9.1 Separate demo database** (M).
   - The demo uses its own Neon database with no connection to real accounts.
   - A demo session can't reach any real-account URL or data (tested).
-- **8.2 "Try it"** (M).
+- **9.2 "Try it"** (M).
   - The sign-in page has a "Try it – no sign-up" button. It creates a temporary workspace with sample projects in each built-in type and opens one.
   - A banner says it's a demo and that work is deleted after 24 hours.
+  - The demo has no co-writing (owner's decision, 2026-12-07).
   - A timed browser test shows a formatted sample script in under 1 minute from landing on the site, on desktop and phone.
-- **8.3 Demo limits** (S).
+- **9.3 Demo limits** (S).
   - Caps on script size, number of projects and request rate. Each limit shows a clear message and has a test (threat T6).
-- **8.4 Daily cleanup** (S).
+- **9.4 Daily cleanup** (S).
   - A scheduled job, at most once a day, deletes demo workspaces older than 24 hours and permanently removes trash older than 30 days. It reports what it removed.
-- **8.5 Security review** (S).
+- **9.5 Security review** (S).
   - `/security-review` runs before the demo goes public. Findings are fixed, or logged in the decision log with a reason.
 
-## Epic 9: Production readiness and v1.0.0
+## Epic 10: Production readiness and v1.0.0
 *Status: planned.*
 
-- **9.1 Alerts and rollback tested** (S).
+- **10.1 Alerts and rollback tested** (S).
   - A test error, a test outage and a failed backup each reach the owner.
   - A Vercel Instant Rollback is done and undone, with the steps checked in [releasing.md](../releasing.md).
-- **9.2 Second restore drill** (S).
+- **10.2 Second restore drill** (S).
   - Timed against the 1-hour target and recorded.
-- **9.3 Standards audit** (S).
+- **10.3 Standards audit** (S).
   - A `project-standards` audit finds every standard met or N/A, with evidence. Any gaps are fixed first.
-- **9.4 README for reviewers** (S).
+- **10.4 README for reviewers** (S).
   - Screenshots in light and dark, on desktop and phone; the live and demo links; how it's built and tested, with real numbers; and what's next. Every claim is backed by the repo.
-- **9.5 Release v1.0.0** (S).
+- **10.5 Release v1.0.0** (S).
   - Release pull request merged by the owner, then the tag and GitHub Release.
-- **9.6 Case study** (S).
+- **10.6 Case study** (S).
   - A Cold Open project page on kfraker.dev, written from [process.md](../process.md) at product-owner level. This is done in the kfraker.dev repo, under its own process.
 
 ## Later (not scheduled)

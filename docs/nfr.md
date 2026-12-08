@@ -12,11 +12,13 @@ Measurable quality targets. Each one names how it's proven. Checks marked **CI**
 | Contrast | All design tokens meet AA contrast in light and dark themes | Token contrast unit test (CI) | 0.10 |
 | Browsers | Last 2 versions of Chrome, Edge, Firefox and Safari; iOS Safari; Android Chrome | Playwright on Chromium, Firefox and WebKit, plus Pixel 7 and iPhone 14 sizes (CI); real phone check on the preview before releases (manual) | 0.5 |
 | Phone sizes | No sideways scrolling, tap targets at least 24×24 px (WCAG 2.5.8), panels reachable as drawers | Playwright phone tests (CI) | 0.5 |
+| Co-editing speed | A change appears for the other writer within **1 second at the 95th percentile** on a normal connection, and typing stays within the typing target while changes arrive | Two-browser test and typing benchmark with incoming changes (CI) | 2.S, 4.2 |
+| Merging | Both writers' copies always end up identical. Offline work on both sides merges with **nothing lost** | Two-browser convergence and offline tests (CI) | 2.S, 2.7, 4.5 |
 | Lost typing | **None.** Changes are in the browser copy before the save request is sent | Offline, reload and tab-crash browser tests (CI) | 2.x |
 | Server data loss (RPO) | At most **24 hours**, from daily backups | Backup job's success alert; restore drill (manual) | before v0.1.0 |
 | Restore time (RTO) | Under **1 hour**, following `docs/releasing.md` | Restore drill timed and recorded (manual) | before v0.1.0 |
 | Availability | Problems are noticed before a visitor reports them | UptimeRobot check every 5 minutes, plus Sentry error alerts, both tested (manual) | before v0.1.0 |
-| Format accuracy | Page breaks and margins match each type's cited formatting guide | Layout engine tests against reference pages (CI) | 3.x, 4.x |
-| Cost | **$0 a month** | Free-tier limits tracked in `docs/services.md` | ongoing |
+| Format accuracy | Page breaks and margins match each type's cited formatting guide | Layout engine tests against reference pages (CI) | 3.x, 5.x |
+| Cost | **$0 a month**, including the live connection for two writers (spike 2.S checks it fits) | Free-tier limits tracked in `docs/services.md` | ongoing |
 
 Targets can be tightened when measurements show room, and loosened only with a decision log entry explaining why.

@@ -5,6 +5,7 @@
 |---|---|---|
 | Scripts, notes, title pages and revisions | Neon (`main`); a copy in the writer's own browser (IndexedDB) | **High.** Unpublished creative work. |
 | Google account id, email, name | Neon `users` | Personal data |
+| Comments, and who belongs to each project | Neon | **High** for comments (they're about the script); personal data for membership |
 | Session cookie | Browser | Grants account access |
 | Preference cookies (look, theme, which side panels are open) | Browser | Low. No personal data; not `HttpOnly`, because the page changes them. |
 | Demo workspaces | Separate demo database, deleted after 24 hours | Low. Visitors are warned not to enter anything private. |
@@ -15,13 +16,15 @@
 ## Threat model
 | # | Threat | Protection | Proven by |
 |---|---|---|---|
-| T1 | Another signed-in user reads or changes your project | Every query goes through one access layer that checks project membership. Missing or not-yours both return "not found." | Tests as user B on user A's project pages, API and exports, expecting "not found" (CI) |
+| T1 | Another signed-in user reads or changes your project, or a co-writer does something only the owner may | Every query goes through one access layer that checks project membership and role. Missing or not-yours both return "not found." | Tests as a non-member on another's project pages, API and exports, expecting "not found"; tests of each owner-only action as the co-writer (CI) |
+| T13 | The live connection is used without membership, or a removed co-writer keeps receiving changes | Membership is checked when the connection opens and on every change. Removing a member closes their connection. | Two-browser tests: a non-member can't connect; a removed co-writer stops receiving changes at once (CI) |
+| T14 | A removed co-writer keeps a copy of the script | Their browser copy is deleted when they're removed or next open the app. Only the owner can duplicate a project, so a co-writer can't keep a copy on the server. **Limit:** anything they already saved or exported can't be taken back. | Browser test that the copy is gone after removal (CI); the limit is stated here |
 | T2 | Someone outside the allow-list signs in | `ALLOWED_EMAILS` is checked on every sign-in. A missing setting allows **no one**. | Tests: unlisted account refused; missing setting refuses everyone (CI) |
-| T3 | Harmful content arrives through an imported file or a paste (cross-site scripting) | The editor accepts only known script node types and plain text, never raw HTML. Imports are converted to those nodes. A strict Content Security Policy is set. | Unit tests with hostile Fountain, FDX and pasted HTML; CSP header test (CI) |
+| T3 | Harmful content arrives through an imported file or a paste (cross-site scripting) | The editor accepts only known script node types and plain text, never raw HTML. Imports are converted to those nodes. A strict Content Security Policy is set. | Unit tests with hostile Fountain, FDX, comments and pasted HTML; CSP header test (CI) |
 | T4 | An FDX file tries XML attacks (entity expansion, external entities) or is huge | Parsed with the browser's `DOMParser`, which doesn't load external entities. Import is refused above a size and node-count limit. | Tests with an entity-bomb file and an oversized file (CI) |
 | T5 | Cross-site request forgery or a stolen session | SvelteKit's origin check on form and API posts. Session cookies are `Secure`, `HttpOnly` and `SameSite=Lax`. Security headers are set (HSTS, `X-Content-Type-Options`, `Referrer-Policy`, frame blocking). | Header and cookie checks in browser tests; cross-origin post refused (CI) |
 | T6 | Demo misuse (spam, storage abuse, reaching real data) | Separate demo database with no route to real accounts. Caps on script size, projects and request rate. 24-hour cleanup. | Browser tests of each limit and of the cleanup job (CI) |
-| T7 | Script text leaks through logs or error reports | Sentry's `beforeSend` scrubs request bodies and editor content. Server logs record ids, not content. | Unit test of the scrubber with a sample script (CI) |
+| T7 | Script or comment text leaks through logs or error reports | Sentry's `beforeSend` scrubs request bodies, editor content, comment text and live-connection messages. Server logs record ids, not content. | Unit tests of the scrubber with a sample script, a comment and a live-connection message (CI) |
 | T8 | Secrets leak | Push protection and secret scanning on the repo. Secrets live only in Vercel and the local `.env`. Connection strings are entered from the clipboard by a script that never displays them. | GitHub secret scanning (CI); `.gitignore` check |
 | T9 | A compromised or vulnerable dependency | Lockfile committed; Dependabot updates aimed at `dev`; `npm audit` and a license check in CI; CodeQL. | CI |
 | T10 | Backups expose scripts | Backups are encrypted before they leave the CI runner. Nothing unencrypted is uploaded, because artifacts on a public repo can be downloaded by any signed-in GitHub user. | Backup job test: the uploaded file can't be read without the key (CI) |
@@ -30,4 +33,4 @@
 
 ## Reviews
 - Each pull request gets an automated code review before the owner reviews it.
-- A full security review (`/security-review`) runs before anything goes public: the demo (Epic 8) and v1.0.0. Findings are fixed or logged with a reason.
+- A full security review (`/security-review`) runs before co-writing ships (4.6), and before anything goes public: the demo (Epic 9) and v1.0.0. Findings are fixed or logged with a reason.

@@ -40,3 +40,5 @@ What changed in each version, in plain language, one line per change. The [chang
 - Planned how you'll choose a look: first in Settings, then on a welcome screen the first time you sign in, saved to your account.
 - The Settings menu now fits on the narrowest phones instead of running off the left edge.
 - Previewing looks in Settings no longer fills the browser's history, so one Back leaves the page.
+- Changed the plan so you can write with a partner: at the same time with live cursors and comments, or apart, with offline work merged. It comes straight after the first real release.
+- Planned Fountain import for the first real release, so existing scripts can come in.

@@ -32,56 +32,68 @@ F36 on phones: the side panels are drawers that open over the page, and they alw
 | F13 | See my work saved automatically, with the save status | D, P | 2.6 | Gap |
 | F14 | Keep writing with no connection, and have it sync when I'm back | D, P | 2.7 | Gap |
 | F15 | Reopen after a reload or crashed tab and find nothing lost | D, P | 2.7 | Gap |
-| F16 | Choose which copy to keep when two copies conflict | D, P | 2.7 | Gap |
+| F16 | Write offline while another tab or device changes the script, and find both merged | D, P | 2.7 | Gap |
 
-## Pages and PDF (Epic 3, Epic 7)
+## Pages and PDF (Epic 3, Epic 8)
 | ID | Flow | Devices | Story | Coverage |
 |---|---|---|---|---|
 | F17 | Read and write in the page view, with page numbers and (MORE)/(CONT'D) | D, P | 3.2 | Gap |
-| F18 | Export a script to PDF that matches the page view | D, P | 3.5, 7.1 | Gap |
+| F18 | Export a script to PDF that matches the page view | D, P | 3.5, 8.1 | Gap |
 
-## Script types (Epic 4)
+## Writing together (Epic 4)
 | ID | Flow | Devices | Story | Coverage |
 |---|---|---|---|---|
-| F19 | Write in TV, stage play or audio drama format | D, P | 4.1–4.4 | Gap |
-| F20 | Create a custom script type and use it in a project | D | 4.5, 4.6 | Gap |
-| F21 | Change a project's script type | D, P | 4.7 | Gap |
+| F38 | Add my co-writer to a project, and see it appear in their project list | D, P | 1.4, 4.1 | Gap |
+| F39 | Remove my co-writer, or leave a project, and lose access straight away | D, P | 1.4, 4.1 | Gap |
+| F40 | Write in the same script at the same time and see each other's changes | D, P | 4.2 | Gap |
+| F41 | See who's in the script, and where my co-writer's cursor is | D, P | 4.3 | Gap |
+| F42 | Comment on a line, reply, and resolve the comment | D, P | 4.4 | Gap |
+| F43 | Both write offline, reconnect, and find both sets of changes merged | D, P | 4.5 | Gap |
+
+Each flow here is tested with two browsers at once, one for each writer, on the device named.
+
+## Script types (Epic 5)
+| ID | Flow | Devices | Story | Coverage |
+|---|---|---|---|---|
+| F19 | Write in TV, stage play or audio drama format | D, P | 5.1–5.4 | Gap |
+| F20 | Create a custom script type and use it in a project | D | 5.5, 5.6 | Gap |
+| F21 | Change a project's script type | D, P | 5.7 | Gap |
 
 F20 is desktop only: editing a type's margins and rules needs a wide screen. On phones, custom types can be used but not edited. That's logged in the decision log when the story is done.
 
-## Project contents (Epic 5)
+## Project contents (Epic 6)
 | ID | Flow | Devices | Story | Coverage |
 |---|---|---|---|---|
-| F22 | Fill in the title page and see it in the PDF | D, P | 5.1 | Gap |
-| F23 | Browse characters, add notes, and rename a character across the script | D, P | 5.2 | Gap |
-| F24 | Browse locations and their scenes | D, P | 5.3 | Gap |
-| F25 | Jump to a scene from the outline, and reorder scenes | D, P | 5.4 | Gap |
-| F26 | Write project notes and scene notes | D, P | 5.5 | Gap |
-| F27 | Arrange index cards on the beat board | D, P | 5.6 | Gap |
+| F22 | Fill in the title page and see it in the PDF | D, P | 6.1 | Gap |
+| F23 | Browse characters, add notes, and rename a character across the script | D, P | 6.2 | Gap |
+| F24 | Browse locations and their scenes | D, P | 6.3 | Gap |
+| F25 | Jump to a scene from the outline, and reorder scenes | D, P | 6.4 | Gap |
+| F26 | Write project notes and scene notes | D, P | 6.5 | Gap |
+| F27 | Arrange index cards on the beat board | D, P | 6.6 | Gap |
 
-## Drafts and revisions (Epic 6)
+## Drafts and revisions (Epic 7)
 | ID | Flow | Devices | Story | Coverage |
 |---|---|---|---|---|
-| F28 | Save a named draft | D, P | 6.2 | Gap |
-| F29 | Compare two versions | D | 6.3 | Gap |
-| F30 | Restore an earlier version | D, P | 6.4 | Gap |
+| F28 | Save a named draft | D, P | 7.2 | Gap |
+| F29 | Compare two versions | D | 7.3 | Gap |
+| F30 | Restore an earlier version | D, P | 7.4 | Gap |
 
 F29 is desktop only for v1.0.0, because a side-by-side comparison needs a wide screen. A phone layout for comparisons is a possible later story.
 
-## Import and export (Epic 7)
+## Import and export (Epic 8)
 | ID | Flow | Devices | Story | Coverage |
 |---|---|---|---|---|
-| F31 | Import a Fountain script as a new project | D | 7.3 | Gap |
-| F32 | Import a Final Draft (.fdx) script as a new project | D | 7.5 | Gap |
-| F33 | Export to Fountain | D, P | 7.2 | Gap |
-| F34 | Export to Final Draft (.fdx) | D, P | 7.4 | Gap |
+| F31 | Import a Fountain script as a new project | D | 3.7, 8.3 | Gap |
+| F32 | Import a Final Draft (.fdx) script as a new project | D | 8.5 | Gap |
+| F33 | Export to Fountain | D, P | 8.2 | Gap |
+| F34 | Export to Final Draft (.fdx) | D, P | 8.4 | Gap |
 
 Imports are desktop only for v1.0.0: script files are rarely on a phone, and phone file pickers vary by device. Phone import is a possible later story.
 
-## Demo (Epic 8)
+## Demo (Epic 9)
 | ID | Flow | Devices | Story | Coverage |
 |---|---|---|---|---|
-| F35 | Try Cold Open without signing up, and see a formatted sample script in under a minute | D, P | 8.2 | Gap |
+| F35 | Try Cold Open without signing up, and see a formatted sample script in under a minute | D, P | 9.2 | Gap |
 
 ## Tests behind each flow
 
@@ -89,4 +101,4 @@ Imports are desktop only for v1.0.0: script files are rarely on a phone, and pho
 - `shell.e2e.ts › the theme and side panels are as I left them`
 
 ## Summary
-**2 of 70 flow-by-device pairs covered (3%).** 1 of 37 flows are covered on every device they need.
+**2 of 82 flow-by-device pairs covered (2%).** 1 of 43 flows are covered on every device they need.
