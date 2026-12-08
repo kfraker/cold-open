@@ -42,3 +42,10 @@ What changed in each version, in plain language, one line per change. The [chang
 - Previewing looks in Settings no longer fills the browser's history, so one Back leaves the page.
 - Changed the plan so you can write with a partner: at the same time with live cursors and comments, or apart, with offline work merged. It comes straight after the first real release.
 - Planned Fountain import for the first real release, so existing scripts can come in.
+- Planned bold, italic and underline in scripts.
+- Planned find and replace.
+- Planned automatic (CONT'D) when a character keeps talking after action.
+- Planned that spell check works while you write.
+- Planned a one-click download of all your scripts.
+- Planned that Fountain import never prints your private notes.
+- Planned that an expired sign-in never loses what you've written.

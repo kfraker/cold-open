@@ -122,6 +122,18 @@
           "name": "Write offline while another tab or device changes the script, and find both merged",
           "devices": ["desktop", "phone"],
           "stories": "2.7"
+        },
+        {
+          "id": "F44",
+          "name": "Make text bold, italic or underlined",
+          "devices": ["desktop", "phone"],
+          "stories": "2.11"
+        },
+        {
+          "id": "F45",
+          "name": "Find text in the script and replace it, one match or all at once",
+          "devices": ["desktop", "phone"],
+          "stories": "2.12"
         }
       ],
       "notes": []
@@ -308,6 +320,12 @@
           "name": "Export to Final Draft (.fdx)",
           "devices": ["desktop", "phone"],
           "stories": "8.4"
+        },
+        {
+          "id": "F46",
+          "name": "Download all my scripts at once, as Fountain and PDF",
+          "devices": ["desktop", "phone"],
+          "stories": "8.7"
         }
       ],
       "notes": [

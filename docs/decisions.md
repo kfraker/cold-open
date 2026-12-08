@@ -2,6 +2,20 @@
 
 Key decisions behind Cold Open and why they were made. Newest first. The decisions from initial planning (2026-11-03) were made before any code was written.
 
+## Writing essentials added before the editor is built (2026-12-07)
+**Decision:** a gap check of the plan against what writers expect found seven missing features, and the owner added all of them:
+- **Bold, italic and underline (2.11),** and only those: no fonts, sizes, colours or strikethrough. Kept through the page view, PDF, Fountain and FDX. Spike 2.S tests them.
+- **Find and replace (2.12).**
+- **An expired sign-in never loses work (2.6):** changes stay on the device until the writer signs in again.
+- **Automatic (CONT'D)** when the same character speaks again after action (3.1), on by default and switchable per project, plus (V.O.), (O.S.) and (CONT'D) in auto-complete (2.5).
+- **Fountain import keeps private notes private (3.7):** notes, commented-out text, sections and synopses never become printed action. Forced page breaks and centred text exist in the editor (2.1, 3.1).
+- **Spell check** works in the editor (2.2).
+- **Download all my scripts (8.7)** as Fountain and PDF.
+
+**Why:** the owner's choice (2026-12-07). Writers use emphasis, and Fountain and FDX carry it, so leaving it out would drop text styling on import. Adding styles to the document model now is small; adding them after saving and co-editing exist would change both. The other items are what writers expect from any script app, and the download means the writer's work never depends on a free hosting plan.
+**Also:** production revisions (coloured pages, revision marks, locked pages), focus mode and script statistics go under Later. Revisions belong to scripts in production, a v1 non-goal.
+**Alternatives:** rich formatting with fonts and colours (breaks the standard script format); leave styles until import and export (would change the saved format after real scripts exist).
+
 ## Co-writing with one partner is a core goal (2026-12-07)
 **Decision:** the owner writes with a partner, so writing together moves from a non-goal to a goal of v1.0.0. A project has one owner and at most one **co-writer**; there are no other roles. The co-writer is on the allow-list. The plan changes in four ways:
 - **Spike 2.S, before the editor:** chooses a document model that merges changes from two writers and from offline work, tested with two browsers. It compares ProseMirror's own collaboration with Yjs.

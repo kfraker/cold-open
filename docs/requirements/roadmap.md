@@ -113,25 +113,28 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
   - A deleted project's URLs return "not found."
 
 ## Epic 2: Editor core (feature screenplay)
-*Status: planned. Depends on spike 2.S.* Write a screenplay with formatting applied as you type, saved in a form that merges changes from two writers or two devices. Flows: F09–F16.
+*Status: planned. Depends on spike 2.S.* Write a screenplay with formatting applied as you type, saved in a form that merges changes from two writers or two devices. Flows: F09–F16, F44, F45.
 
 - **2.S Co-editing spike** (M, timeboxed to 3 sittings, throwaway code). Chooses the document model for writing together and for merging offline changes, before the editor is built on it.
   - Compares ProseMirror's own collaboration (the server puts everyone's steps in order, and each browser adjusts its own to fit) with Yjs (copies that can always be merged; used by TipTap's free Collaboration extension). Only free, open-source parts, with their licences checked.
   - Two browsers edit the same 150-page script at once. To pass: both copies always end up identical; a change appears in the other browser within 1 second at the 95th percentile; typing still meets the 50 ms target while changes arrive; page breaks still match the layout engine.
   - Both browsers write offline for at least 30 minutes, including in the same paragraph, then reconnect. Everything merges, nothing is lost, and no "which copy" dialog is needed.
   - Undo in one browser undoes only that browser's changes.
+  - Bold, italic and underline (2.11) are included: both writers styling and typing in the same line merge correctly.
   - The model records which writer made each change, so a compare can show it (7.3).
   - The live connection must fit the free plans already in use (Vercel Hobby and Neon Free), measured for two writers. If it can't, the write-up sets out the options and the owner decides: a new free service, or near-live syncing every few seconds (open item).
   - A write-up in `docs/spikes/` with a go/change decision by the owner, recorded in the decision log. The chosen model shapes 2.6, 2.7 and the data model.
 
 - **2.1 Screenplay type definition** (M).
   - The feature screenplay is defined in the script-type format from the [decision log](../decisions.md): scene heading, action, character, parenthetical, dialogue, transition, shot and general. Each element has its margins, caps, spacing and alignment.
+  - It also has a forced page break and centred text, which Fountain scripts use (3.7).
   - Its source formatting guide is cited in the definition.
   - The definition passes the schema check, and a broken definition fails with a clear error.
 - **2.2 Element nodes in the editor** (M).
   - Each paragraph is one element and shows that element's margins, caps and spacing.
   - The current element's name shows in the toolbar and the details panel.
-  - Pasting from other apps keeps only the text. The pasted text becomes action, or dialogue if the cursor is in dialogue (threat T3).
+  - Pasting from other apps keeps only the text, plus bold, italic and underline (2.11), read from the pasted HTML through an allow-list; nothing else from it is kept (threat T3, with hostile styled-paste tests). The pasted text becomes action, or dialogue if the cursor is in dialogue (threat T3).
+  - The browser's own spell check works in the editor, tested by checking that it's switched on.
 - **2.3 Enter and Tab move between elements** (M).
   - Enter and Tab follow the type definition. For example: Enter after a scene heading gives action, Enter after a character gives dialogue, and Tab on an empty action line gives a character.
   - Every rule in the definition is covered by a test generated from the definition itself.
@@ -140,13 +143,15 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
   - Keyboard shortcuts (`Ctrl`/`⌘` + 1–8) and a toolbar menu change the current element type.
   - A shortcut cheat sheet opens from the help menu and with `?`.
 - **2.5 Auto-complete** (M).
-  - In a character element, names already in the script are suggested.
+  - In a character element, names already in the script are suggested, and after a name, the extensions (V.O.), (O.S.) and (CONT'D). An extension is stored as part of the character element, not as typed text (see 3.1 for (CONT'D)).
   - In a scene heading, `INT.`, `EXT.` and `INT./EXT.`, known locations and times of day (`DAY`, `NIGHT`, and so on) are suggested.
   - Suggestions are a proper listbox: arrow keys move, Enter or Tab accepts, Escape closes, and screen readers announce them.
 - **2.6 Autosave and save status** (M).
   - Changes are saved about 1 second after typing pauses, in the form chosen by spike 2.S.
   - The status reads "Saved," "Saving…" or "Offline – saved on this device," and screen readers announce it politely.
   - A failed save retries with back-off, and the status never says "Saved" until the server has confirmed it.
+  - If the sign-in expires while writing, changes stay on the device and the writer is asked to sign in again. The device copy survives the Google sign-in redirect, the writer comes back to the same place in the script, and the changes then sync. Tested with a session that expires mid-edit.
+  - They sync only if the account still has access to the project. If the writer was removed or taken off the allow-list meanwhile, nothing is sent, and the device copy is handled as for a removed co-writer (threat T14).
 - **2.7 Browser copy, offline writing and recovery** (M).
   - Every change is written to IndexedDB before it's sent.
   - With the network cut, writing continues, and the changes sync when it's back.
@@ -165,6 +170,17 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
   - Moving into an element announces its type ("Character," "Dialogue").
   - All editor features work by keyboard alone, and axe passes in the editor's states (empty, writing, suggestions open, dialogs open).
   - NVDA spot check by hand.
+- **2.11 Bold, italic and underline** (S).
+  - `Ctrl`/`⌘` + B, I and U, toolbar buttons, and buttons in the phone toolbar (2.9) style the selected text, or the text typed next.
+  - Any element can be styled. A style never runs past the end of its element.
+  - These are the only text styles: no fonts, sizes, colours or strikethrough, so every script keeps the standard format (decision log, 2026-12-07).
+  - Screen readers announce the styles, and axe passes with styled text.
+  - Undo and redo work on styles like any other change.
+- **2.12 Find and replace** (S).
+  - `Ctrl`/`⌘` + F, a toolbar button and a button in the phone toolbar (2.9) open find. A Replace button in the find bar, and `Ctrl` + H on Windows and Linux, add replace. (`⌘` + H isn't used: on a Mac it hides the browser.) Matches are highlighted, with a count ("3 of 12"), and next and previous move between them.
+  - Options: match case and whole words.
+  - Replace changes the current match; Replace all changes every match and is undone in one step. It merges correctly with the co-writer's typing.
+  - Works by keyboard and screen reader, and on phone sizes.
 
 ## Epic 3: Layout engine, page view and screenplay PDF
 *Status: planned.* What you see is what prints, and existing scripts can come in. Flows: F17, F18, F31. Ends with **v0.1.0, first real use**.
@@ -175,13 +191,17 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
     - a scene heading isn't left alone at the bottom of a page;
     - a character name stays with its dialogue;
     - dialogue that splits across pages breaks at a sentence where possible, with (MORE) at the bottom and "NAME (CONT'D)" at the top;
-    - transitions don't start a page if avoidable.
+    - transitions don't start a page if avoidable;
+    - a forced page break (2.1) starts a new page.
+  - When the same character speaks again after only action, their name gets "(CONT'D)" automatically. It's on by default and can be turned off per project.
+  - A (CONT'D) chosen from auto-complete (2.5) or found in an imported file is stored as the character's extension, never as text. With automatic (CONT'D) on, it's shown only where the rule above puts it; with it off, a chosen one is kept. (CONT'D) is never printed twice.
   - Reference scripts written for the project have expected page breaks, checked by unit tests.
 - **3.2 Page view** (M).
   - The editor shows page edges and page numbers (top right, from page 2), matching the layout engine exactly.
+  - Bold, italic and underline show as written. They don't move page breaks, because every character on the grid has the same width.
   - Page breaks are recalculated about 150 ms after typing pauses, and move along with the text in between.
   - Every break, including one that splits a speech, spans the full page width.
-  - Arrow keys, selection and copying work across page breaks. Copied text never includes (MORE), (CONT'D) or page numbers.
+  - Arrow keys, selection and copying work across page breaks. Copied text never includes (MORE), the (CONT'D) added at a page break, or page numbers.
   - Writing in page view still meets the typing target.
   - On phone sizes the page view scales to fit, or a reflowed draft view is offered.
   - Zoom from the top bar, in steps from 50% to 200%, plus Fit width, as in the 0.10 mockup. The size shown is the real one on screen, and the choice is remembered on that device.
@@ -191,14 +211,18 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
   - Scene numbers can be turned on per project. They show in both margins, in the page view and the PDF.
 - **3.5 Screenplay PDF export** (M).
   - Export makes the PDF in the browser.
-  - It has embedded Courier Prime and selectable text, and it's named after the project.
+  - It has embedded Courier Prime (regular, bold, italic and bold italic) and selectable text, and it's named after the project.
+  - Bold, italic and underline print as written.
   - It has the same page count and page breaks as the page view (tested by comparing the layout engine's output with the PDF's text per page).
   - It works offline.
 - **3.6 Large scripts** (S).
   - A generated 300-page script opens, scrolls, accepts typing within the target, paginates and exports in CI.
 - **3.7 Basic Fountain import** (M).
   - A `.fountain` screenplay becomes a new project owned by the person importing it. Its title becomes the project title, and its other title-page fields are kept for the title page (6.1).
-  - Anything unrecognised becomes action, and a summary lists what was changed.
+  - Bold, italic and underline, forced page breaks and centred text are kept.
+  - A (CONT'D) after a character's name is kept as its extension (3.1).
+  - Fountain notes (`[[ ]]`), commented-out text (`/* */`), sections (`#`) and synopses (`=`) never become printed script. They're left out, and listed with their text in the import summary, which can be copied. (From 8.3, notes, sections and synopses are kept as notes.)
+  - Anything else unrecognised becomes action, and a summary lists what was changed.
   - Files over the size limit are refused with a message.
   - Hostile files are tested, and text never becomes HTML (threat T3).
   - Other script types come with them in Epic 5, and FDX import in Epic 8.
@@ -275,7 +299,7 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
   - The title page appears in the PDF and can be turned off.
 - **6.2 Characters** (M).
   - The navigator lists every character found in the script, with their number of scenes and first appearance. Selecting one shows their scenes and notes.
-  - Renaming a character updates every character element and every "(CONT'D)", with a preview of the number of changes, and it can be undone. It merges correctly with the co-writer's typing.
+  - Renaming a character updates every character element, with its extensions, with a preview of the number of changes, and it can be undone. It merges correctly with the co-writer's typing.
 - **6.3 Locations** (S).
   - Lists every location found in scene headings, with their scenes and notes.
 - **6.4 Scene outline** (M).
@@ -309,23 +333,29 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
   - A test confirms a 120-page script with a year of simulated revisions stays within the storage budget in [services.md](../services.md).
 
 ## Epic 8: Import and export
-*Status: planned.* Scripts come in and go out in standard formats. Flows: F18, F31–F34.
+*Status: planned.* Scripts come in and go out in standard formats. Flows: F18, F31–F34, F46.
 
 - **8.1 PDF for every script type** (S).
   - Each built-in type and a sample custom type export to PDF, with page breaks matching the page view.
 - **8.2 Fountain export** (S).
-  - Exports to the [Fountain](https://fountain.io/) syntax, including the title page, and opens in other Fountain apps.
+  - Exports to the [Fountain](https://fountain.io/) syntax, including the title page, bold, italic, underline, forced page breaks and centred text, and opens in other Fountain apps.
 - **8.3 Fountain import for every type** (M).
   - Extends 3.7: a `.fountain` file in any built-in type becomes a new project with its title page and elements. Anything unrecognised becomes action and is reported.
+  - Fountain notes become notes on their scene (6.5), and sections and synopses become project notes. Commented-out text is still only listed in the summary.
   - Files over the size limit are refused.
   - Hostile files are tested, and text never becomes HTML (threat T3).
 - **8.4 FDX export** (M).
-  - Exports to Final Draft's `.fdx` with elements and title page. It opens in Final Draft's free trial or a free FDX reader, with any gaps listed as known limitations.
+  - Exports to Final Draft's `.fdx` with elements, title page and text styles. It opens in Final Draft's free trial or a free FDX reader, with any gaps listed as known limitations.
 - **8.5 FDX import** (M).
-  - An `.fdx` file becomes a new project.
+  - An `.fdx` file becomes a new project, keeping bold, italic and underline. Other styles are dropped and listed in a summary.
   - XML entity tricks and oversized files are refused (threat T4).
 - **8.6 Round-trip tests** (S).
-  - Importing then exporting the sample scripts gives back the same text and elements, for Fountain and FDX.
+  - Importing then exporting the sample scripts gives back the same text, elements and text styles, for Fountain and FDX. Fountain's commented-out text, notes, sections and synopses are outside the round trip (3.7, 8.3), so the samples check them separately.
+- **8.7 Download all my scripts** (S).
+  - One button on the project list downloads a zip of every project the writer can open, each as Fountain and PDF, named after the project. This includes projects shared with a co-writer, who can already export each one (1.4); the limit in threat T14 applies.
+  - In the demo, it downloads only that demo workspace's projects.
+  - It's made in the browser and works for the largest allowed script (3.6). Trashed projects aren't included.
+  - Desktop and phone sizes.
 
 ## Epic 9: Demo mode
 *Status: planned.* Anyone can try Cold Open in under a minute, without signing up. Flow: F35.
@@ -363,4 +393,7 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
   - A Cold Open project page on kfraker.dev, written from [process.md](../process.md) at product-owner level. This is done in the kfraker.dev repo, under its own process.
 
 ## Later (not scheduled)
+- **Production revisions:** coloured revision pages, revision marks (asterisks) and locked pages. These are for scripts in production, a non-goal for v1 (decision log, 2026-12-07).
+- **Focus mode,** hiding everything but the page.
+- **Script statistics:** word, scene and character counts, and an estimated running time.
 - ~~**Choose a look.**~~ Moved before launch: writers can choose any of the seven looks from v0.1.0 (decision log, 2026-12-03). Now in stories 1.1 and 1.3.
