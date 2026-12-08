@@ -20,6 +20,8 @@ Every goal a person can achieve in Cold Open, and the devices each one must be p
 | F36 | Switch theme and collapse or open the side panels, and find them as I left them | D, P | 1.1 | Covered |
 | F37 | Choose a look when I first sign in, change it from Settings, and see it on my other devices | D, P | 1.1, 1.3 | Gap |
 
+F36 on phones: the side panels are drawers that open over the page, and they always start closed instead of being remembered, so the page is never covered when the app opens. The phone test proves the theme is remembered, and that the drawers open and close by touch and start closed after a reload.
+
 ## Writing (Epic 2)
 | ID | Flow | Devices | Story | Coverage |
 |---|---|---|---|---|

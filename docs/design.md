@@ -12,7 +12,7 @@ The layout is one component, the [app shell](#the-app-shell). The mockup on the 
 
 `src/lib/shell/AppShell.svelte` draws the frame every app page shares:
 - **Top bar:** the navigator button, the page's title, the page's own tools (such as zoom), Settings, the light/dark toggle and the details button. The look's accent runs along its top edge.
-- **Side panels:** on a desktop they collapse, and the writer finds them as they left them. Below 75rem wide the details panel is a drawer, and below 50rem both are. A drawer takes focus, closes with Escape, its button or the backdrop, and makes everything behind it unusable until it closes.
+- **Side panels:** on a desktop they collapse, and the writer finds them as they left them. Below 75rem wide the details panel is a drawer, and below 50rem both are. A drawer takes focus, closes with Escape, its button or the backdrop, and makes everything behind it unusable until it closes. Drawers always start closed, so the page is never covered when the app opens. On a phone the Settings menu lines up with the top bar's right edge, so it fits on the narrowest screens.
 - **Workspace:** scrolls on its own, with a faint wash of the accent at the top.
 
 **Settings** opens a menu with the seven looks, each with swatches of its own colours, and the theme: System (follow the device), Light or Dark. A choice applies at once, so arrowing through the looks previews each one. The toggle beside it switches between light and dark directly.

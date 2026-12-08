@@ -8,5 +8,6 @@ export const BASELINE = 'e2e/flow-baseline.json';
 /** The baseline file's text for these covered flow-device pairs. */
 export async function baselineText(covered: string[]): Promise<string> {
 	const options = { ...(await resolveConfig(BASELINE)), filepath: BASELINE };
-	return format(JSON.stringify({ covered }), options);
+	// Indented input keeps the object open on its own lines; Prettier then decides the list.
+	return format(JSON.stringify({ covered }, null, 2), options);
 }

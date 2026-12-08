@@ -38,3 +38,5 @@ What changed in each version, in plain language, one line per change. The [chang
 - The SANDBOX banner's colours are now checked for readability like the rest of the app.
 - Screenshots of the app in light and dark, on a desktop and two phone sizes, are now compared on every change to catch unintended visual changes.
 - Planned how you'll choose a look: first in Settings, then on a welcome screen the first time you sign in, saved to your account.
+- The Settings menu now fits on the narrowest phones instead of running off the left edge.
+- Previewing looks in Settings no longer fills the browser's history, so one Back leaves the page.

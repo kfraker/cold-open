@@ -125,6 +125,16 @@
 	.menu[hidden] {
 		display: none;
 	}
+	/* On a phone, buttons to the right of Settings would push the menu off the left edge, so it
+	   lines up with the right edge of the nearest positioned box instead: AppShell's top bar. */
+	@media (max-width: 49.99rem) {
+		.settings {
+			position: static;
+		}
+		.menu {
+			right: 0.75rem;
+		}
+	}
 	.menu:focus:not(:focus-visible) {
 		outline: none;
 	}

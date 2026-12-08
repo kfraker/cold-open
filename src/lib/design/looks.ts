@@ -275,13 +275,13 @@ export const LOOKS: Look[] = [
 	}
 ];
 
-/** The look a page has until the writer chooses another. */
 /**
  * The SANDBOX badge: the same yellow in every look and theme, so the sandbox can never be mistaken
  * for the live site.
  */
 export const SANDBOX = { background: '#ffd23f', text: '#1a1a1a' };
 
+/** The look a page has until the writer chooses another. */
 export const DEFAULT_LOOK = 'typewriter';
 
 /** The look with this id, or undefined. */

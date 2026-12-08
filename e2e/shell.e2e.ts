@@ -29,7 +29,21 @@ test(
 		// Test browsers start light. The toggle switches to dark, and that sticks.
 		await page.getByRole('button', { name: 'Switch to dark theme' }).click();
 		await expect(shell).toHaveAttribute('data-theme', 'dark');
-		if (!isMobile) {
+		if (isMobile) {
+			// On a phone the panels are drawers: each opens over the page by touch and closes again.
+			for (const [name, panel] of [
+				['Navigator', navigator],
+				['Details', details]
+			] as const) {
+				await page.getByRole('button', { name }).tap();
+				await expect(panel).toBeVisible();
+				await page.keyboard.press('Escape');
+				await expect(panel).toBeHidden();
+			}
+			// Left open, a drawer doesn't come back after a reload: the page is never covered.
+			await page.getByRole('button', { name: 'Navigator' }).tap();
+			await expect(navigator).toBeVisible();
+		} else {
 			await page.getByRole('button', { name: 'Navigator' }).click();
 			await page.getByRole('button', { name: 'Details' }).click();
 			await expect(navigator).toBeHidden();
@@ -40,12 +54,10 @@ test(
 		await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 		await expect(shell).toHaveClass(/\bready\b/);
 		await expect(page.getByTestId('theme-toggle')).toHaveAccessibleName('Switch to light theme');
-		if (!isMobile) {
-			await expect(navigator).toBeHidden();
-			await expect(details).toBeHidden();
-			await page.getByRole('button', { name: 'Navigator' }).click();
-			await expect(navigator).toBeVisible();
-		}
+		await expect(navigator).toBeHidden();
+		await expect(details).toBeHidden();
+		await page.getByRole('button', { name: 'Navigator' }).click();
+		await expect(navigator).toBeVisible();
 	}
 );
 
@@ -102,6 +114,34 @@ test('the Settings menu fits on a phone screen', async ({ page, isMobile }) => {
 	await expect(menu).toBeInViewport({ ratio: 1 });
 	await page.getByRole('radio', { name: 'Golden hour' }).click();
 	await expect(page).toHaveURL(/\/mockups\/golden-hour$/);
+});
+
+// It used to line up with the Settings button's right edge, so on phones narrower than the test
+// devices its left side ran off the screen.
+for (const width of [320, 375]) {
+	test(`the Settings menu fits on a ${width}px phone screen`, async ({ page, isMobile }) => {
+		test.skip(isMobile, 'Phone projects have their own widths; this sets narrower ones');
+		await page.setViewportSize({ width, height: 640 });
+		await openShell(page);
+		await page.getByRole('button', { name: 'Settings' }).click();
+		await expect(page.locator('.menu')).toBeInViewport({ ratio: 1 });
+	});
+}
+
+// Each look used to add a history entry, so leaving after previewing them took one Back per look.
+test('previewing looks takes one Back to leave', async ({ page }) => {
+	await page.goto('/');
+	// Starting up, the page also preloads the error page's files. Leaving while they load makes
+	// WebKit report "Unable to preload CSS", so let them finish first.
+	await page.waitForLoadState('networkidle');
+	await openShell(page);
+	await page.getByRole('button', { name: 'Settings' }).click();
+	await page.getByRole('radio', { name: 'Studio' }).click();
+	await expect(page).toHaveURL(/\/mockups\/studio$/);
+	await page.getByRole('radio', { name: 'Library' }).click();
+	await expect(page).toHaveURL(/\/mockups\/library$/);
+	await page.goBack();
+	await expect(page).toHaveURL(/:\d+\/$/);
 });
 
 test.describe('before the page script runs', () => {

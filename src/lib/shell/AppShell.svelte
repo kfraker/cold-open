@@ -237,6 +237,8 @@
 	}
 
 	.topbar {
+		/* The Settings menu lines up with this box's right edge on phones. */
+		position: relative;
 		display: flex;
 		align-items: center;
 		gap: 0.75rem;

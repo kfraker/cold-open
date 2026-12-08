@@ -19,4 +19,10 @@ describe('baselineText', () => {
 	it('keeps every pair', async () => {
 		expect(JSON.parse(await baselineText(lists.long))).toEqual({ covered: lists.long });
 	});
+
+	it('keeps the object on its own lines', async () => {
+		expect(await baselineText(lists.short)).toBe(
+			'{\n  "covered": ["F36/desktop", "F36/phone"]\n}\n'
+		);
+	});
 });

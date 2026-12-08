@@ -68,7 +68,9 @@
           "stories": "1.1, 1.3"
         }
       ],
-      "notes": []
+      "notes": [
+        "F36 on phones: the side panels are drawers that open over the page, and they always start closed instead of being remembered, so the page is never covered when the app opens. The phone test proves the theme is remembered, and that the drawers open and close by touch and start closed after a reload."
+      ]
     },
     {
       "name": "Writing (Epic 2)",

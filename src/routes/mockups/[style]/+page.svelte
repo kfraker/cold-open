@@ -19,8 +19,9 @@
 
 	// Each mockup page shows its own look. Choosing a look in Settings saves it, as anywhere, and
 	// moves to that look's mockup, keeping focus in the menu so the arrow keys can go on to the next.
+	// It replaces the history entry, so previewing every look doesn't take as many Backs to leave.
 	const showLook = (id: string) =>
-		goto(resolve('/mockups/[style]', { style: id }), { reset: false });
+		goto(resolve('/mockups/[style]', { style: id }), { reset: false, replaceState: true });
 
 	// A scene link moves focus to the scene, not back to the Navigator button. A click that opens
 	// the link in a new tab or window leaves this one alone.
