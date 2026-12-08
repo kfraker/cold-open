@@ -59,9 +59,12 @@ Work is done with Claude Code as the build partner. The owner acts as product ow
 
   The code review found nine issues, and eight were fixed. Among them: the license check could pass a package that required GPL, and Firefox and WebKit report a request cancelled by navigation as a failure. Repeating the new tests found three more bugs in the tests themselves before they were committed.
 
+- **Re-plan for co-writing (2026-12-07):** before Epic 2, the owner had the 60-plus stories checked for real-time collaboration, because they write with a partner. It was missing: the plan had made co-writing a non-goal. The owner chose to make it core: a spike to choose a document model that merges changes (2.S), members and roles in 1.4, a Writing together epic after v0.1.0, and basic Fountain import before v0.1.0. Former Epics 4–9 became 5–10.
+
 ## Lessons
 - Ask about design and naming. Don't fill them in. The first draft assumed a look, and the owner caught it.
 - A page-load budget doesn't measure what matters most in an editor. Typing latency needed its own target and test.
 - Repeat new tests many times under load before trusting them. Two timing bugs only showed up in parallel runs.
 - Prove each check fails before trusting that it passes. The pre-commit hook was tested with a deliberate formatting error, lint error and type error.
 - Artifacts on a public repo can be downloaded by any signed-in GitHub user, so backups must be encrypted before they're uploaded.
+- Check the non-goals against how the owner really works. Co-writing was ruled out early, but the owner writes with a partner. It was caught before the editor existed, while changing the document model was still cheap.

@@ -13,6 +13,7 @@ flowchart LR
     IO[Fountain / FDX<br/>import and export]
     IDB[(IndexedDB<br/>browser copy)]
   end
+  CO[Co-writer's browser<br/>same parts]
   subgraph Vercel
     SV[SvelteKit server<br/>routes and API]
     AU[Auth.js<br/>Google sign-in]
@@ -24,7 +25,8 @@ flowchart LR
   LE --> PDF
   IO <--> ED
   ED <--> IDB
-  ED -- editor steps --> SV
+  ED <-- changes, merged --> SV
+  CO <-- changes, merged --> SV
   SV --> DB
   AU --> G
   UI --> SV
@@ -33,16 +35,17 @@ flowchart LR
 - **Editor:** each paragraph is a script element node (scene heading, action, character, and so on) with its type stored on the node. The script type's definition decides which elements exist and how Enter and Tab move between them.
 - **Script type definitions:** JSON checked against a schema. Built-in types ship with the app, and custom types are stored per user. The editor, the layout engine and export all read the same definition.
 - **Layout engine:** a pure function from a script and its type definition to lines and pages. It uses a fixed grid: 12pt Courier Prime, 10 characters per inch, 6 lines per inch, on US Letter. It handles page breaks, (MORE) and (CONT'D), and dual dialogue. It has no browser or server dependencies, so it can be unit-tested in isolation. The page view and the PDF export both use it. In the editor, page breaks are ProseMirror decorations, recalculated about 150 ms after typing pauses and moved along with the text in between ([spike 0.S](spikes/0S-layout.md)).
-- **Saving:** edits are kept in IndexedDB first, then sent to the server as editor steps with the document version they apply to. The server accepts them only if the version matches, which prevents silent overwrites between two tabs. When the versions don't match, the writer is asked which copy to keep.
-- **Server:** SvelteKit routes. Every database query goes through one access layer that requires the current user's project membership.
+- **Saving and co-writing:** edits are kept in IndexedDB first, then sent to the server in a form that merges, so changes from the co-writer, another tab or offline work combine with nothing lost and no "which copy" dialog. Spike 2.S chooses the form (ProseMirror's collaboration steps or Yjs updates) and how changes reach the other writer live within the free plans.
+- **Server:** SvelteKit routes. Every database query, and the live connection, goes through one access layer that requires the current user's project membership and checks their role.
 
 ## Data model (first version)
 | Table | Holds |
 |---|---|
 | `users` | Google account id, email, name |
 | `projects` | Title, script type, title page fields, timestamps |
-| `project_members` | Project, user, role (`owner` only for now) |
-| `scripts` | Project, current document (ProseMirror JSON), version number |
+| `project_members` | Project, user, role (`owner`, or `co-writer`: at most one per project) |
+| `scripts` | Project, current document, and its change history in the form chosen by spike 2.S |
+| `comments` | Project, the text they're attached to, author, body (plain text), replies, resolved or not |
 | `script_types` | Custom type definitions (JSON), owner |
 | `revisions` | Project, compressed snapshot, name (optional), automatic or named, created at |
 | `notes`, `cards` | Project notes and beat board cards, with position and links to scenes |
@@ -55,7 +58,7 @@ Characters and locations themselves are taken from the script automatically and 
 |---|---|---|---|---|---|
 | Code | Working copy | Last push to `dev` | Last merge to `main` | Same as live | The commit under test |
 | Database | Neon `dev` branch, `cold_open_sandbox` | Neon `dev` branch, `cold_open_sandbox` | Neon `main`, `cold_open` (real data) | Separate demo database | Throwaway Postgres in the CI runner |
-| `APP_ENV` | `sandbox` | `sandbox` | `production` | Its own value, decided in Epic 8 | `sandbox` |
+| `APP_ENV` | `sandbox` | `sandbox` | `production` | Its own value, decided in Epic 9 | `sandbox` |
 | Badge | SANDBOX | SANDBOX | none | DEMO banner | n/a |
 | Sign-in | Google (allow-list) | Google (allow-list) | Google (allow-list) | None ("Try it") | Test session |
 

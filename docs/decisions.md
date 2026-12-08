@@ -2,6 +2,20 @@
 
 Key decisions behind Cold Open and why they were made. Newest first. The decisions from initial planning (2026-11-03) were made before any code was written.
 
+## Co-writing with one partner is a core goal (2026-12-07)
+**Decision:** the owner writes with a partner, so writing together moves from a non-goal to a goal of v1.0.0. A project has one owner and at most one **co-writer**; there are no other roles. The co-writer is on the allow-list. The plan changes in four ways:
+- **Spike 2.S, before the editor:** chooses a document model that merges changes from two writers and from offline work, tested with two browsers. It compares ProseMirror's own collaboration with Yjs.
+- **Story 1.4** becomes project members, roles and access: the owner and co-writer roles, checked on every query and action.
+- **A new Epic 4, Writing together,** straight after v0.1.0: adding and removing the co-writer, writing at the same time, seeing who's here with live cursors, comments, and merging offline work. Former Epics 4–9 become 5–10.
+- **Basic Fountain import (3.7) before v0.1.0,** so existing scripts can come in at first real use. Former 3.7 and 3.8 become 3.8 and 3.9. Imports in other types, and FDX, stay in the import and export epic (now Epic 8).
+
+**Why:** the owner's choice (2026-12-07). Co-writing was first left as room in the design (below). The owner writes with a partner, so it's core. Choosing the document model before Epic 2 means autosave and offline writing are built on it from the start, and real scripts saved from v0.1.0 never need moving to a new format. Merging replaces the "which copy to keep" dialog, which two writers would hit constantly.
+**Also:**
+- **Fountain:** the owner and partner write in Fountain, so it's the import that comes first.
+- **No co-writing in the demo.**
+- **Open item, decided after the spike:** if the free plans already in use (Vercel Hobby, Neon Free) can't carry a live connection for two writers, the owner chooses between one new free service and near-live syncing every few seconds.
+**Alternatives:** keep co-writing out of v1 (doesn't fit how the owner writes); build it after v1.0.0 (real scripts would then need moving to a new document model); viewer and commenter roles (not needed for one partner, and each role adds tests and rules).
+
 ## Preferences in cookies, not local storage (2026-12-07)
 **Decision:** the look, theme and side-panel state are kept in four small cookies. The server reads them and writes the look and theme onto `<html>` before the page is sent, and draws collapsed panels collapsed.
 **Why:** the first paint is already right. With local storage, the server can't see the choice, so every page would flash Typewriter (or the open panels) until its script ran, or need an inline script, which the content security policy would have to allow. Cookies also give story 1.3 a natural place to fall back to when no one is signed in.
@@ -178,7 +192,7 @@ The other options were to leave every pull request failing until 2026-12-12, or 
 **Rejected:** `content-visibility: auto`, measured slower. A separate page preview instead of pages in the editor: not needed, since the main approach works.
 
 ## Live at coldopen.kfraker.dev, set up before v0.1.0 (2026-11-03)
-**Decision:** the live site's address is `coldopen.kfraker.dev`, a subdomain of the owner's portfolio site. It's set up in story 3.7, before the first release, rather than at v1.0.0.
+**Decision:** the live site's address is `coldopen.kfraker.dev`, a subdomain of the owner's portfolio site. It's set up in story 3.8 (renumbered from 3.7 on 2026-12-07), before the first release, rather than at v1.0.0.
 **Why:** a subdomain is free and ties the app to the portfolio. Setting it up before v0.1.0 means Google sign-in is registered once, on the final address, and the address shared with reviewers never changes.
 
 ## Encrypt backups before they leave the CI runner (2026-11-03)
@@ -196,18 +210,22 @@ The other options were to leave every pull request failing until 2026-12-12, or 
 ## Leave room for co-writing, but don't build it (2026-11-03)
 **Decision:** projects have a membership table, though only the owner is a member for now. Edits are saved as editor steps, not whole-document overwrites.
 **Why:** real-time co-writing is hard to add later if the data model assumes a single writer. This costs little now and avoids a rewrite if sharing is ever wanted. Co-writing itself is a non-goal for v1.
+*Superseded 2026-12-07: co-writing with one partner is now a goal (above).*
 
 ## Keep a copy of every change in the browser (2026-11-03)
 **Decision:** every change is saved in the browser (IndexedDB) as well as to the server. Writing continues offline and syncs on reconnect. If the two copies disagree, the writer chooses which to keep.
 **Why:** losing typed work is the worst thing a writing tool can do. A full offline app (PWA) was considered but would add a lot of build and test work for little extra benefit to a single writer.
+*Changed 2026-12-07: when the two copies disagree, the changes are merged instead of the writer choosing one. Spike 2.S chooses how.*
 
 ## Release v0.1.0 for real use after Epic 3 (2026-11-03)
 **Decision:** the first release comes once sign-in, projects, the screenplay editor, the page view and PDF export work. Backups, error alerts and an uptime check go in before it.
 **Why:** real use should shape the later epics. Real scripts exist from that point, so their protection can't wait until v1.0.0.
+*Changed 2026-12-07: basic Fountain import (3.7) is added before v0.1.0, so existing scripts can come in.*
 
 ## Real accounts only for the owner; everyone else uses the demo (2026-11-03)
 **Decision:** sign-in is restricted to an allow-list (`ALLOWED_EMAILS`). Reviewers use a demo that needs no sign-up.
 **Why:** it's a personal tool. Open sign-up would need a privacy policy, terms, account deletion, abuse limits and a plan for staying inside free-tier limits. That would be its own epic if it's ever wanted.
+*Changed 2026-12-07: the owner's writing partner is on the allow-list too, as their co-writer.*
 
 ## No analytics at launch (2026-11-03)
 **Decision:** no analytics or tracking.

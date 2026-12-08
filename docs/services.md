@@ -9,9 +9,10 @@ How Cold Open connects to each external service, and what each costs. This file 
 |---|---|---|---|
 | GitHub (`kfraker/cold-open`) | Code, CI (Actions), Dependabot, secret scanning, CodeQL, Releases | 0.1, 0.5, 0.6 | Repo created 2026-11-03. CI (`.github/workflows/ci.yml`) runs on every push, with no secrets. CodeQL (`.github/workflows/codeql.yml`) and Dependabot (`.github/dependabot.yml`) set up 2026-11-05. Repo settings (Settings → Code security): Dependabot alerts on, Dependabot security updates off, secret scanning and push protection on, private vulnerability reporting on. Auto-merge off. Branch rulesets (Settings → Rules → Rulesets) are copied in `.github/rulesets/`: `Protect main` (id 26639104) and `Protect dev` (id 26639105). |
 | Vercel (Hobby) | Hosting, `dev` preview, deploy gate | 0.7 | `vercel.json`: installs with `npm ci`; only `main` (production) and `dev` (preview) deploy. Dashboard settings: see [Vercel](#vercel) below. |
-| Neon (Free) | Postgres: `main` (real), `dev` (sandbox), separate demo database | 0.8, Epic 8 | Sandbox and production set up in story 0.8: see [Neon](#neon) below. Demo database not yet. |
+| Neon (Free) | Postgres: `main` (real), `dev` (sandbox), separate demo database | 0.8, Epic 9 | Sandbox and production set up in story 0.8: see [Neon](#neon) below. Demo database not yet. |
 | Google Cloud | OAuth client for sign-in | Epic 1 | Not yet |
-| kfraker.dev DNS | `coldopen.kfraker.dev` pointing at Vercel | 3.7 | Not yet |
+| kfraker.dev DNS | `coldopen.kfraker.dev` pointing at Vercel | 3.8 | Not yet |
+| Live connection for co-writing | Sends each writer's changes to the other | 2.S, 4.2 | To be chosen by spike 2.S, within the free plans above if possible. A new service needs the owner's decision. |
 | Codecov | Coverage reports on pull requests | Optional follow-up | Not connected. Needs the owner to sign in at codecov.io. The coverage floor works without it ([why](decisions.md#ci-pipeline-design-2026-11-03)). |
 | Sentry | Error alerts | before v0.1.0 | Not yet |
 | UptimeRobot | Uptime check | before v0.1.0 | Not yet |
