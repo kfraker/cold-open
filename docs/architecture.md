@@ -16,7 +16,7 @@ flowchart LR
   CO[Co-writer's browser<br/>same parts]
   subgraph Vercel
     SV[SvelteKit server<br/>routes and API]
-    AU[Auth.js<br/>Google sign-in]
+    AU[Better Auth<br/>Google sign-in]
   end
   DB[(Neon Postgres)]
   G[Google OAuth]
@@ -41,7 +41,8 @@ flowchart LR
 ## Data model (first version)
 | Table | Holds |
 |---|---|
-| `users` | Google account id, email, name |
+| `users` | Email, name, picture, whether Google verified the email. Only allow-listed writers get a row. |
+| `sessions`, `accounts`, `verifications` | Sign-in (story 1.2, Better Auth): a signed-in browser's session; the Google account each writer signs in with (Google's account id, never its tokens); short-lived sign-in checks |
 | `projects` | Title, script type, title page fields, timestamps |
 | `project_members` | Project, user, role (`owner` or `co-writer`), and when they last opened the comments. A partial unique index allows only one co-writer per project. |
 | `scripts` | Project, current document, and its change history in the form chosen by spike 2.S, with the writer who made each change |

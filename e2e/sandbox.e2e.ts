@@ -1,9 +1,17 @@
 // Story 0.8: it's always clear which database is in use, and wrong settings stop the app.
 import { spawn } from 'node:child_process';
+import { createServer, type AddressInfo } from 'node:net';
 import { expect, test } from './fixtures';
 import { E2E_SETTINGS } from './settings';
 
 const PRODUCTION_URL = E2E_SETTINGS.DATABASE_URL.replace('cold_open_sandbox', 'cold_open');
+/** The sign-in settings (story 1.2), which every start needs as well. */
+const SIGN_IN = {
+	BETTER_AUTH_SECRET: E2E_SETTINGS.BETTER_AUTH_SECRET,
+	BETTER_AUTH_URL: E2E_SETTINGS.BETTER_AUTH_URL,
+	GOOGLE_CLIENT_ID: E2E_SETTINGS.GOOGLE_CLIENT_ID,
+	GOOGLE_CLIENT_SECRET: E2E_SETTINGS.GOOGLE_CLIENT_SECRET
+};
 
 test('the sandbox shows a SANDBOX badge', async ({ page }) => {
 	await page.goto('/');
@@ -12,11 +20,25 @@ test('the sandbox shows a SANDBOX badge', async ({ page }) => {
 	await expect(badge).toHaveText('SANDBOX Test data only, not real scripts');
 });
 
+/** A port nothing is listening on, chosen by the system. */
+function freePort(): Promise<number> {
+	return new Promise((resolve, reject) => {
+		const server = createServer();
+		server.on('error', reject);
+		server.listen(0, '127.0.0.1', () => {
+			const { port } = server.address() as AddressInfo;
+			server.close(() => resolve(port));
+		});
+	});
+}
+
 /**
  * Starts the built app with the given settings, and returns everything it printed, plus a page's
- * HTML and status if it started (the home page unless `path` says otherwise). The settings fully replace the test ones, and an empty value
- * overrides a local .env, so it counts as missing. The system picks a free port, and the address
- * comes from the app's own output, so a test can never reach some other server by mistake.
+ * HTML and status if it started (the home page unless `path` says otherwise). The settings fully
+ * replace the test ones, and an empty value overrides a local .env, so it counts as missing. The
+ * system picks a free port, and the address comes from the app's own output, so a test can never
+ * reach some other server by mistake. A given BETTER_AUTH_URL is changed to that port, because the
+ * sign-in page moves to that address (story 1.2).
  */
 async function startWith(
 	settings: Record<string, string>,
@@ -26,16 +48,18 @@ async function startWith(
 	status?: number;
 	output: string;
 }> {
+	const port = await freePort();
+	if (settings.BETTER_AUTH_URL)
+		settings = { ...settings, BETTER_AUTH_URL: `http://127.0.0.1:${port}` };
 	const child = spawn(
 		process.execPath,
-		['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', '0'],
+		['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', String(port)],
 		{
 			// NO_COLOR keeps colour codes out of the output, so the address can be read from it.
 			env: {
 				...process.env,
 				NO_COLOR: '1',
-				APP_ENV: '',
-				DATABASE_URL: '',
+				...Object.fromEntries(Object.keys(E2E_SETTINGS).map((name) => [name, ''])),
 				VERCEL_ENV: '',
 				...settings
 			},
@@ -76,10 +100,16 @@ test.describe('startup settings', () => {
 		expect(html, output).toBeUndefined();
 		expect(output).toContain('APP_ENV\n  - Missing. Set it to sandbox or production.');
 		expect(output).toContain('DATABASE_URL\n  - Missing. Run `npm run db:paste-url`');
+		for (const name of Object.keys(SIGN_IN))
+			expect(output).toContain(`${name}\n  - Missing. Run \`npm run auth:paste\``);
 	});
 
 	test('a sandbox given the production database refuses to start', async () => {
-		const { html, output } = await startWith({ APP_ENV: 'sandbox', DATABASE_URL: PRODUCTION_URL });
+		const { html, output } = await startWith({
+			...SIGN_IN,
+			APP_ENV: 'sandbox',
+			DATABASE_URL: PRODUCTION_URL
+		});
 		expect(html, output).toBeUndefined();
 		expect(output).toContain(
 			'APP_ENV is sandbox, so it must use the cold_open_sandbox database, not cold_open.'
@@ -88,6 +118,7 @@ test.describe('startup settings', () => {
 
 	test('a Vercel preview set up as production refuses to start', async () => {
 		const { html, output } = await startWith({
+			...SIGN_IN,
 			VERCEL_ENV: 'preview',
 			APP_ENV: 'production',
 			DATABASE_URL: PRODUCTION_URL
@@ -99,18 +130,20 @@ test.describe('startup settings', () => {
 	});
 
 	test('production starts without the SANDBOX badge', async () => {
+		// Signed out, so the home page sends it to the sign-in page.
 		const { html, output } = await startWith({
+			...SIGN_IN,
 			APP_ENV: 'production',
 			DATABASE_URL: PRODUCTION_URL
 		});
-		expect(html, output).toContain('<h1>Cold Open</h1>');
+		expect(html, output).toMatch(/<h1 [^>]*>Cold Open<\/h1>/);
 		expect(html).not.toContain('sandbox-badge');
 	});
 
 	// Story 0.9: the typing benchmark's test page is only for the sandbox.
 	test('production answers "not found" for the typing benchmark page', async () => {
 		const { status, output } = await startWith(
-			{ APP_ENV: 'production', DATABASE_URL: PRODUCTION_URL },
+			{ ...SIGN_IN, APP_ENV: 'production', DATABASE_URL: PRODUCTION_URL },
 			'/bench/typing'
 		);
 		expect(status, output).toBe(404);
@@ -119,7 +152,7 @@ test.describe('startup settings', () => {
 	// Story 0.10: so are the design mockups.
 	test('production answers "not found" for the design mockups', async () => {
 		const { status, output } = await startWith(
-			{ APP_ENV: 'production', DATABASE_URL: PRODUCTION_URL },
+			{ ...SIGN_IN, APP_ENV: 'production', DATABASE_URL: PRODUCTION_URL },
 			'/mockups/studio'
 		);
 		expect(status, output).toBe(404);

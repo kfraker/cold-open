@@ -11,14 +11,14 @@ A professional script-writing web app. Write feature screenplays, TV scripts, st
 None yet. They'll be added when there's something to show.
 
 ## How it's built
-Stack, all on free tiers. SvelteKit, TypeScript, Vercel and the Neon database (with Drizzle migrations, but no tables yet) are in place; the rest is planned:
+Stack, all on free tiers. SvelteKit, TypeScript, Vercel, the Neon database (with Drizzle migrations) and Google sign-in are in place; the rest is planned:
 
 | Part | Choice |
 |---|---|
 | App | SvelteKit + TypeScript |
 | Editor | TipTap / ProseMirror (open-source parts only) |
 | Database | Neon Postgres with Drizzle ORM |
-| Sign-in | Google, through Auth.js |
+| Sign-in | Google, through Better Auth, allow-list only |
 | Hosting | Vercel |
 
 Reasons for each choice are in the [decision log](docs/decisions.md).
@@ -33,6 +33,7 @@ Reasons for each choice are in the [decision log](docs/decisions.md).
 - a dependency license check and `npm audit`;
 - database migrations applied to a throwaway Postgres, with a check that the schema and the migrations agree;
 - tests that the app refuses to start with missing or crossed settings, so it can never fall back to the real database;
+- the whole Google sign-in, run end to end in every browser against a real Postgres, with only Google itself faked: allowed accounts get in, everyone else is refused, and signing out ends the session on the server;
 - a performance budget: Lighthouse on mobile settings fails the run if a page loads too slowly or carries too much JavaScript, and a typing benchmark fails it if a keystroke in a 150-page script takes over 50 ms to appear (95th percentile). Both tables are added to each run's summary.
 
 The same formatting, lint and type checks also run before every commit.

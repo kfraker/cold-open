@@ -38,6 +38,11 @@ What changed in each version, in plain language, one line per change. The [chang
 - The SANDBOX banner's colours are now checked for readability like the rest of the app.
 - Screenshots of the app in light and dark, on a desktop and two phone sizes, are now compared on every change to catch unintended visual changes.
 - Planned how you'll choose a look: first in Settings, then on a welcome screen the first time you sign in, saved to your account.
+- You can now sign in with Google. Only the two allowed accounts get in; anyone else sees "This account doesn't have access."
+- The sign-in page looks like a screenplay title page.
+- Every page except sign-in now needs you to be signed in, and after signing in you go back to the page you asked for.
+- Signing out really ends your session on the server, so it can't be picked up again from a saved copy.
+- Cold Open keeps only your name, email and picture from Google, never access to your Google account.
 - The Settings menu now fits on the narrowest phones instead of running off the left edge.
 - Previewing looks in Settings no longer fills the browser's history, so one Back leaves the page.
 - Changed the plan so you can write with a partner: at the same time with live cursors and comments, or apart, with offline work merged. It comes straight after the first real release.

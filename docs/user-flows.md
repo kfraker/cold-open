@@ -9,9 +9,9 @@ Every goal a person can achieve in Cold Open, and the devices each one must be p
 ## Accounts and projects (Epic 1)
 | ID | Flow | Devices | Story | Coverage |
 |---|---|---|---|---|
-| F01 | Sign in with an allowed Google account and land on my projects | D, P | 1.2 | Gap |
-| F02 | Be refused sign-in with an account that isn't on the allow-list | D, P | 1.2 | Gap |
-| F03 | Sign out | D, P | 1.2 | Gap |
+| F01 | Sign in with an allowed Google account and land on my projects | D, P | 1.2 | Covered |
+| F02 | Be refused sign-in with an account that isn't on the allow-list | D, P | 1.2 | Covered |
+| F03 | Sign out | D, P | 1.2 | Covered |
 | F04 | See my projects, newest first, or a welcome when there are none | D, P | 1.5 | Gap |
 | F05 | Create a project with a title and script type, and start writing | D, P | 1.6 | Gap |
 | F06 | Rename a project | D, P | 1.7 | Gap |
@@ -100,8 +100,17 @@ Imports are desktop only for v1.0.0: script files are rarely on a phone, and pho
 
 ## Tests behind each flow
 
+**F01** Sign in with an allowed Google account and land on my projects
+- `sign-in.e2e.ts › I sign in with an allowed Google account and land on my projects`
+
+**F02** Be refused sign-in with an account that isn't on the allow-list
+- `sign-in.e2e.ts › I'm refused with an account that isn't on the allow-list`
+
+**F03** Sign out
+- `sign-in.e2e.ts › I sign out, and the old session no longer works`
+
 **F36** Switch theme and collapse or open the side panels, and find them as I left them
 - `shell.e2e.ts › the theme and side panels are as I left them`
 
 ## Summary
-**2 of 88 flow-by-device pairs covered (2%).** 1 of 46 flows are covered on every device they need.
+**8 of 88 flow-by-device pairs covered (9%).** 4 of 46 flows are covered on every device they need.

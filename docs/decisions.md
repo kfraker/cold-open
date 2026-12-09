@@ -2,6 +2,21 @@
 
 Key decisions behind Cold Open and why they were made. Newest first. The decisions from initial planning (2026-11-03) were made before any code was written.
 
+## Sign-in: Better Auth instead of Auth.js (2026-12-08)
+**Decision:** sign-in uses Better Auth (MIT), with Google as the only way in, in place of Auth.js. It runs through Cold Open's own code: `src/lib/server/auth.ts` sets it up, `src/hooks.server.ts` checks every request, and the tables are ordinary Drizzle tables with ordinary migrations. On top of Better Auth's defaults:
+- **The allow-list is checked three times:** before an account is created, on every Google sign-in (with what Google says now), and on every request. An email must be on `ALLOWED_EMAILS` and verified by Google. A missing or empty list lets no one in.
+- **Only one sign-in address is reachable from a browser:** the one Google returns to. Better Auth's other 30 or so (passwords, email changes, deleting an account) answer "not found". Sign-in and sign-out are Cold Open's own pages and call Better Auth on the server.
+- **Little is kept:** Google's tokens are blanked before they're saved, IP addresses aren't recorded, and telemetry is off.
+- **Every page needs a signed-in writer** except a short list (`src/lib/server/sign-in.ts`), so a new page is private unless it's added there.
+- **CI signs in through a fake Google,** not a stand-in session. The browser tests run the real sign-in code end to end, and only Google's two steps are faked (`e2e/fake-google.ts`): the sign-in page, and the token exchange on the server. The fake checks that the app sent PKCE and the right return address. A real Google sign-in is checked by hand on the preview.
+
+**Why:** Auth.js, chosen at planning, supports SvelteKit 1 and 2 only, and Cold Open is on SvelteKit 3. Forcing it in would run the most sensitive code on an unsupported pairing. Auth.js also joined Better Auth in 2025 and gets only small fixes now, and its core is still 0.x. The owner compared Better Auth with Arctic plus hand-written sessions (smaller, all code ours) and chose Better Auth because **public users are the long-term goal** once the owner and partner have tested the app: Better Auth already has the other sign-in methods and account features public sign-up would need, so going public won't mean swapping libraries. It's also the most-used option now (about 21 million downloads a week in December 2026, against 9 million for Auth.js's Next.js package and 66 thousand for its SvelteKit one).
+**Also:**
+- `scripts/check-licenses.ts` now works out what ships by following dependencies (`scripts/shipped-packages.ts`) instead of npm's `dev` flag. Better Auth names SvelteKit, Vitest and drizzle-kit as optional peers, which made npm count those development tools as shipped, and the check failed on lightningcss (MPL-2.0, allowed in development tools only).
+- Browser tests need a database now. CI's browser job gets the same throwaway Postgres service as the checks job. On a computer without Postgres, `e2e/test-database.ts` runs a real Postgres 18 from the `embedded-postgres` package (MIT, development only). PGlite, Postgres compiled to WebAssembly, was tried first and dropped: its connection multiplexer mixed up queries from the app's connections when they overlapped ("bind message supplies 6 parameters, but prepared statement requires 3").
+- Two browsers creating the same new account at the same moment makes one of them fail ("unable_to_create_user"). A writer can only hit this on their very first sign-in, and signing in again works, so it's left. The browser tests sign each test account in once before they start (`e2e/accounts.setup.ts`).
+**Alternatives:** Auth.js forced past its version range (unsupported); Arctic with our own sessions (least code to trust, but more to build when going public); a paid sign-in service such as Auth0 or Clerk (a new account, and costs at scale).
+
 ## Writing essentials added before the editor is built (2026-12-07)
 **Decision:** a gap check of the plan against what writers expect found seven missing features, and the owner added all of them:
 - **Bold, italic and underline (2.11),** and only those: no fonts, sizes, colours or strikethrough. Kept through the page view, PDF, Fountain and FDX. Spike 2.S tests them.
@@ -254,7 +269,7 @@ The other options were to leave every pull request failing until 2026-12-12, or 
 **Why:** custom script types are a core requirement. If the built-in types used special code, custom types would always lag behind them.
 
 ## Stack: SvelteKit, TipTap, Neon, Auth.js, Vercel (2026-11-03)
-**Decision:** SvelteKit + TypeScript, TipTap (open-source parts only), Neon Postgres with Drizzle, Google sign-in through Auth.js, hosted on Vercel.
+**Decision:** SvelteKit + TypeScript, TipTap (open-source parts only), Neon Postgres with Drizzle, Google sign-in through Auth.js, hosted on Vercel. *Auth.js was replaced by Better Auth on 2026-12-08 (see above).*
 **Why:** an editor that formats as you type does most of its work in the browser, so one language (TypeScript) from the browser to the server keeps it simpler to build and test than Sweat Equity's Flask. TipTap/ProseMirror is the proven base for structured editors. Neon, Google sign-in and Vercel reuse setup already proven on Sweat Equity. Everything has a free tier.
 
 ## Public repo under the MIT license (2026-11-03)

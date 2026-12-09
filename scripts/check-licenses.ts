@@ -7,6 +7,7 @@
 // packages (@fontsource/*): fonts keep their own license and may be bundled with any software, but
 // it isn't a software license. Anything else, or a missing license, fails.
 import { execSync } from 'node:child_process';
+import { shippedLocations } from './shipped-packages.ts';
 
 const PERMISSIVE = new Set([
 	'MIT',
@@ -29,8 +30,11 @@ interface Package {
 	version: string;
 	license?: string | { type: string };
 	licenses?: ({ type: string } | string)[];
-	dev?: boolean;
 	location: string;
+	dependencies?: Record<string, string>;
+	optionalDependencies?: Record<string, string>;
+	peerDependencies?: Record<string, string>;
+	peerDependenciesMeta?: Record<string, { optional?: boolean }>;
 }
 
 /**
@@ -92,6 +96,8 @@ function licenseOf(p: Package): string | undefined {
 const packages = JSON.parse(
 	execSync('npm query "*"', { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
 ) as Package[];
+// What ships, worked out from the dependencies rather than npm's `dev` flag (see shipped-packages.ts).
+const shipped = shippedLocations(packages);
 const problems = packages
 	// Skip this project itself, and folders SvelteKit generates (node_modules/$app) that aren't packages.
 	.filter((p) => p.location !== '' && p.name)
@@ -99,7 +105,9 @@ const problems = packages
 		const license = licenseOf(p);
 		if (!license) return [`${p.name}@${p.version}: no license`];
 		const font = p.name!.startsWith('@fontsource/');
-		return allowed(license, p.dev === true, font) ? [] : [`${p.name}@${p.version}: ${license}`];
+		return allowed(license, !shipped.has(p.location), font)
+			? []
+			: [`${p.name}@${p.version}: ${license}`];
 	});
 
 if (problems.length) {

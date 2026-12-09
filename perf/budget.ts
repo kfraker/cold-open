@@ -26,4 +26,8 @@ export interface PageBudget {
  * page gets 250 KB. Each new page joins this list in its story, and the editor page with 250 KB
  * in Epic 2. The typing benchmark's test page isn't here: it isn't part of the app.
  */
-export const PAGES: PageBudget[] = [{ path: '/', lcpMs: 2500, tbtMs: 200, scriptKb: 100 }];
+export const PAGES: PageBudget[] = [
+	// The first page a signed-out visitor sees (story 1.2). It was `/`, which now needs signing in
+	// and sends Lighthouse here. Signed-in pages join with the project list (story 1.5).
+	{ path: '/sign-in', lcpMs: 2500, tbtMs: 200, scriptKb: 100 }
+];

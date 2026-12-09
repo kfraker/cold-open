@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractDatabaseUrl, setEnvValues } from './env-file';
+import { extractDatabaseUrl, hasEnvValue, recogniseSignInPaste, setEnvValues } from './env-file';
 
 // A made-up connection string in Neon's format.
 const URL =
@@ -57,5 +57,49 @@ describe('setEnvValues', () => {
 
 	it('drops a later copy of a setting, since the last copy is the one that counts', () => {
 		expect(setEnvValues('A=1\nB=2\nA=3\n', { A: '4' })).toBe('A=4\nB=2\n');
+	});
+});
+
+describe('hasEnvValue', () => {
+	it('sees a setting with a value', () => {
+		expect(hasEnvValue('A=1\nBETTER_AUTH_SECRET=abc\n', 'BETTER_AUTH_SECRET')).toBe(true);
+		expect(hasEnvValue('export BETTER_AUTH_SECRET=abc', 'BETTER_AUTH_SECRET')).toBe(true);
+	});
+
+	it("doesn't count a missing or empty setting, or one with a longer name", () => {
+		expect(hasEnvValue('', 'BETTER_AUTH_SECRET')).toBe(false);
+		expect(hasEnvValue('BETTER_AUTH_SECRET=\n', 'BETTER_AUTH_SECRET')).toBe(false);
+		expect(hasEnvValue('BETTER_AUTH_SECRET_OLD=abc', 'BETTER_AUTH_SECRET')).toBe(false);
+		// Found in review: a quoted empty value counted as set, so no secret was added.
+		expect(hasEnvValue('BETTER_AUTH_SECRET=""', 'BETTER_AUTH_SECRET')).toBe(false);
+		expect(hasEnvValue("BETTER_AUTH_SECRET=''", 'BETTER_AUTH_SECRET')).toBe(false);
+	});
+});
+
+describe('recogniseSignInPaste', () => {
+	it("recognises Google's client ID and client secret", () => {
+		expect(recogniseSignInPaste(' 123-abc.apps.googleusercontent.com\n')).toEqual({
+			name: 'GOOGLE_CLIENT_ID',
+			value: '123-abc.apps.googleusercontent.com'
+		});
+		expect(recogniseSignInPaste('GOCSPX-a1_b2-c3')).toEqual({
+			name: 'GOOGLE_CLIENT_SECRET',
+			value: 'GOCSPX-a1_b2-c3'
+		});
+	});
+
+	it('recognises a list of emails, lower case and once each, joined by commas', () => {
+		expect(
+			recogniseSignInPaste('Writer@Example.com, partner@example.com\nwriter@example.com')
+		).toEqual({
+			name: 'ALLOWED_EMAILS',
+			value: 'writer@example.com,partner@example.com',
+			count: 2
+		});
+	});
+
+	it('recognises nothing else', () => {
+		for (const text of ['', 'hello', 'writer@example.com hello', 'postgresql://x@y/z'])
+			expect(recogniseSignInPaste(text), text).toBeUndefined();
 	});
 });

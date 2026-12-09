@@ -130,7 +130,7 @@ for (const width of [320, 375]) {
 
 // Each look used to add a history entry, so leaving after previewing them took one Back per look.
 test('previewing looks takes one Back to leave', async ({ page }) => {
-	await page.goto('/');
+	await page.goto('/sign-in');
 	// Starting up, the page also preloads the error page's files. Leaving while they load makes
 	// WebKit report "Unable to preload CSS", so let them finish first.
 	await page.waitForLoadState('networkidle');
@@ -141,7 +141,7 @@ test('previewing looks takes one Back to leave', async ({ page }) => {
 	await page.getByRole('radio', { name: 'Library' }).click();
 	await expect(page).toHaveURL(/\/mockups\/library$/);
 	await page.goBack();
-	await expect(page).toHaveURL(/:\d+\/$/);
+	await expect(page).toHaveURL(/\/sign-in$/);
 });
 
 test.describe('before the page script runs', () => {

@@ -11,11 +11,14 @@ const rgb = (hex: string) =>
 		.join(', ')})`;
 
 for (const [name, path] of [
-	['the home page', '/'],
-	['the not-found page', '/no-such-page']
+	// Signed out, every private page sends the browser to the sign-in page (story 1.2), so the
+	// not-found page is reached through a public one.
+	['the sign-in page', '/sign-in'],
+	['the not-found page', '/mockups/no-such-look']
 ] as const) {
 	test.describe(name, () => {
-		if (path !== '/') test.use({ expectedProblems: [/^HTTP 404: .*\/no-such-page$/] });
+		if (path !== '/sign-in')
+			test.use({ expectedProblems: [/^HTTP 404: .*\/mockups\/no-such-look$/] });
 
 		test("has the default look in the device's theme", async ({ page }) => {
 			const look = findLook(DEFAULT_LOOK)!;
