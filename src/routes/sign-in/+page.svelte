@@ -41,12 +41,17 @@
 	}
 
 	/* A US Letter page (8.5 × 11 inches), as wide as fits up to about a printed page's width. */
+	/* The margins are shares of the page's width. A percentage alone would be a share of the
+	   whole window's, so on a wide screen the margins outgrew the page; here `100%` is the same
+	   window width in both, and `min` makes it the page's. */
 	.title-page {
+		--sheet: min(100%, 34rem);
 		display: flex;
 		flex-direction: column;
-		width: min(100%, 34rem);
+		width: var(--sheet);
 		aspect-ratio: 8.5 / 11;
-		padding: 12% 10% 10% 15%;
+		padding: calc(var(--sheet) * 0.12) calc(var(--sheet) * 0.1) calc(var(--sheet) * 0.1)
+			calc(var(--sheet) * 0.15);
 		background: var(--page);
 		box-shadow: var(--shadow-page);
 		color: var(--ink);

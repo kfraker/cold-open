@@ -37,6 +37,22 @@ test(
 	}
 );
 
+// Found on the preview: the page's margins were percentages, which CSS takes from the whole
+// window's width, not the page's. On a wide screen they outgrew the page and squeezed the title
+// to one word a line.
+test('the title page keeps its own margins on a wide screen', async ({ page, isMobile }) => {
+	test.skip(isMobile, 'a phone screen is never wider than the page');
+	for (const width of [1280, 1920, 2560]) {
+		await page.setViewportSize({ width, height: 1200 });
+		await page.goto('/sign-in');
+		const sheet = (await page.getByRole('article').boundingBox())!;
+		const title = (await page.locator('.title-block').boundingBox())!;
+		// The margins are 15% left and 10% right of the page, as on a printed title page.
+		expect(title.width, `${width}px window`).toBeCloseTo(sheet.width * 0.75, -1);
+		expect(title.x - sheet.x, `${width}px window`).toBeCloseTo(sheet.width * 0.15, -1);
+	}
+});
+
 test('signing in brings me back to the page I asked for', async ({ page }) => {
 	await signIn(page, WRITER, '/?from=bookmark');
 	await expect(page).toHaveURL(/:\d+\/\?from=bookmark$/);
