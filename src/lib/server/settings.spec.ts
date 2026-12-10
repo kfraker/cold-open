@@ -127,6 +127,38 @@ describe('settingsProblems', () => {
 		]);
 	});
 
+	// Found in review: a local address copied into Vercel's settings would send every visitor to
+	// localhost to sign in.
+	it('refuses a sign-in address without https on Vercel', () => {
+		for (const [appEnv, databaseUrl, vercelEnv] of [
+			['production', PRODUCTION, 'production'],
+			['sandbox', SANDBOX, 'preview']
+		])
+			expect(
+				settingsProblems({ appEnv, databaseUrl, vercelEnv, baseUrl: 'http://localhost:5173' })
+			).toEqual([
+				`BETTER_AUTH_URL: this is a Vercel ${vercelEnv} deployment, so it must start with https://.`
+			]);
+		expect(
+			settingsProblems({
+				appEnv: 'sandbox',
+				databaseUrl: SANDBOX,
+				vercelEnv: 'preview',
+				baseUrl: 'https://cold-open-git-dev.example.app'
+			})
+		).toEqual([]);
+	});
+
+	it('allows a local sign-in address off Vercel', () => {
+		expect(
+			settingsProblems({
+				appEnv: 'production',
+				databaseUrl: PRODUCTION,
+				baseUrl: 'http://127.0.0.1:4173'
+			})
+		).toEqual([]);
+	});
+
 	it('treats an empty VERCEL_ENV as not on Vercel', () => {
 		expect(
 			settingsProblems({ appEnv: 'production', databaseUrl: PRODUCTION, vercelEnv: '' })

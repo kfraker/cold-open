@@ -73,6 +73,14 @@ describe('returnPath', () => {
 		for (const value of [null, undefined, '', '/sign-in', '/sign-in?returnTo=/x'])
 			expect(returnPath(value), String(value)).toBe(HOME_PATH);
 	});
+
+	// Found in review: signing out after the session had run out went to the sign-in page, which
+	// then came back to /sign-out with a page visit. That address only takes a form post, so the
+	// writer got an error page.
+	it('never comes back to sign-out, which only takes a form post', () => {
+		for (const value of ['/sign-out', '/sign-out?x=1'])
+			expect(returnPath(value), String(value)).toBe(HOME_PATH);
+	});
 });
 
 describe('signInUrl', () => {

@@ -53,7 +53,12 @@ export function createAuth(config: AuthConfig) {
 				clientId: config.googleClientId,
 				clientSecret: config.googleClientSecret,
 				// Always ask which Google account, so a writer signed in to several picks the right one.
-				prompt: 'select_account'
+				prompt: 'select_account',
+				// The saved email follows Google's at every sign-in. The allow-list is checked against
+				// Google's email at sign-in and against the saved one on every request, so if the two
+				// differed (the writer changed their Google email), sign-in would let them in and the
+				// next page would put them straight back out.
+				overrideUserInfoOnSignIn: true
 			}
 		},
 		user: {

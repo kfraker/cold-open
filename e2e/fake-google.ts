@@ -12,6 +12,8 @@ import { createHash } from 'node:crypto';
 /** A Google account as a test describes it. */
 export interface FakeAccount {
 	email: string;
+	/** Google's account id. Made from the email unless given, for an account whose email changes. */
+	id?: string;
 	name?: string;
 	/** Whether Google has verified the account owns the email. Usually true. */
 	emailVerified?: boolean;
@@ -59,8 +61,8 @@ function idToken(account: FakeAccount, clientId: string): string {
 	const claims = {
 		iss: 'https://accounts.google.com',
 		aud: clientId,
-		// Google's account id, which doesn't change if the email does. Made from the email here.
-		sub: createHash('sha256').update(account.email).digest('hex').slice(0, 21),
+		// Google's account id, which doesn't change if the email does. Made from the email unless given.
+		sub: account.id ?? createHash('sha256').update(account.email).digest('hex').slice(0, 21),
 		email: account.email,
 		email_verified: account.emailVerified ?? true,
 		name: account.name ?? account.email.split('@')[0],
@@ -103,6 +105,7 @@ export function withFakeGoogle(realFetch: typeof fetch): typeof fetch {
 		const request = new Request(input, init);
 		if (request.method === 'POST' && request.url === GOOGLE_TOKEN)
 			return fakeTokenResponse(new URLSearchParams(await request.text()));
-		return realFetch(input, init);
+		// The same request, since making it may have used up the body `input` came with.
+		return realFetch(request);
 	};
 }

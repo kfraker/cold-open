@@ -112,6 +112,25 @@ describe('signing in with Google', () => {
 		expect(app.db.session).toHaveLength(1);
 	});
 
+	// Found in review: the allow-list was checked against Google's email at sign-in, but against
+	// the email saved when the account was first made on every page after. A writer whose Google
+	// email had changed was let in, then put straight back out, with no message.
+	it('keeps the saved email in step with Google, so a changed email still gets in', async () => {
+		const app = setUp({ allowed: 'old@example.com' });
+		await signIn(app, { id: 'google-account-1', email: 'old@example.com' });
+		const later = setUp({ db: app.db, allowed: 'new@example.com' });
+		const { location, cookies } = await signIn(later, {
+			id: 'google-account-1',
+			email: 'new@example.com'
+		});
+		expect(location).toBe('/projects');
+		expect(app.db.user).toHaveLength(1);
+		const session = await later.auth.api.getSession({
+			headers: new Headers({ cookie: cookies.header })
+		});
+		expect(session?.user.email).toBe('new@example.com');
+	});
+
 	it("keeps none of Google's tokens, and no IP address", async () => {
 		const app = setUp();
 		await signIn(app, { email: 'writer@example.com' });
@@ -175,6 +194,20 @@ describe('the session cookie', () => {
 		expect(line).toMatch(/; Secure/i);
 		expect(line).toMatch(/; HttpOnly/i);
 		expect(line).toMatch(/; SameSite=Lax/i);
+	});
+});
+
+// Found in review: the fake used up a request's body, then passed the original on.
+describe('the fake Google', () => {
+	it('passes other requests on with their body intact', async () => {
+		const real = vi.fn(
+			async (input: RequestInfo | URL) => new Response(await (input as Request).text())
+		);
+		const fakeFetch = withFakeGoogle(real as typeof fetch);
+		const response = await fakeFetch(
+			new Request('https://example.com/', { method: 'POST', body: 'hello' })
+		);
+		expect(await response.text()).toBe('hello');
 	});
 });
 

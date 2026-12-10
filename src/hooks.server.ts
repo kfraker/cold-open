@@ -21,13 +21,24 @@ import { isAllowed, parseAllowedEmails } from '#lib/server/allow-list.ts';
 import { createAuth, type Auth } from '#lib/server/auth.ts';
 import * as schema from '#lib/server/db/schema.ts';
 import { assertSettings, driverUrl } from '#lib/server/settings.ts';
-import { isOpenAuthPath, isPublicPath, SIGN_IN_PATH, signInUrl } from '#lib/server/sign-in.ts';
+import {
+	isOpenAuthPath,
+	isPublicPath,
+	returnPath,
+	SIGN_IN_PATH,
+	signInUrl
+} from '#lib/server/sign-in.ts';
 
 // Each setting was already checked on its own (src/env.ts). This checks they agree: a sandbox
 // app must use the sandbox database, and a Vercel preview must be a sandbox. If not, the app
 // doesn't start, so it can never fall back to the wrong database. Then sign-in is set up.
 export const init: ServerInit = () => {
-	assertSettings({ appEnv: APP_ENV, databaseUrl: DATABASE_URL, vercelEnv: VERCEL_ENV });
+	assertSettings({
+		appEnv: APP_ENV,
+		databaseUrl: DATABASE_URL,
+		vercelEnv: VERCEL_ENV,
+		baseUrl: BETTER_AUTH_URL
+	});
 	allowedEmails = parseAllowedEmails(ALLOWED_EMAILS);
 	// Pooled, so `prepare: false`: Neon's pooler doesn't keep sessions. postgres.js connects on the
 	// first query, so pages that don't need the database never open a connection.
@@ -81,7 +92,9 @@ const signIn: Handle = async ({ event, resolve }) => {
 	event.locals.user = session?.user ?? null;
 
 	if (!session && !isPublicPath(pathname)) redirect(303, signInUrl(pathname + event.url.search));
-	if (session && pathname === SIGN_IN_PATH) redirect(303, '/');
+	// Already signed in (perhaps in another tab): straight on to the page sign-in would go to.
+	if (session && pathname === SIGN_IN_PATH)
+		redirect(303, returnPath(event.url.searchParams.get('returnTo')));
 	return resolve(event);
 };
 

@@ -49,14 +49,6 @@ if (!setting) {
 		"The clipboard doesn't hold a sign-in setting. Copy the Client ID or Client secret from Google Cloud, or the allowed emails separated by commas, then run this again. Nothing was saved."
 	);
 }
-if (setting.name === 'GOOGLE_CLIENT_SECRET') {
-	try {
-		clearClipboard();
-	} catch {
-		console.warn('Couldn’t clear the clipboard. Copy something else over it.');
-	}
-}
-
 // One read, with a missing file treated as empty, so nothing can change between a check and the read.
 let before = '';
 try {
@@ -76,6 +68,14 @@ if (!hasEnvValue(before, 'BETTER_AUTH_URL')) {
 }
 // A new .env is readable only by its owner (on macOS and Linux; Windows ignores the mode).
 writeFileSync(ENV_FILE, setEnvValues(before, values), { mode: 0o600 });
+// Only once it's saved: if saving failed, the secret is still on the clipboard to try again.
+if (setting.name === 'GOOGLE_CLIENT_SECRET') {
+	try {
+		clearClipboard();
+	} catch {
+		console.warn('Couldn’t clear the clipboard. Copy something else over it.');
+	}
+}
 
 const saved =
 	setting.name === 'ALLOWED_EMAILS'

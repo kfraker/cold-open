@@ -73,12 +73,13 @@ const ALLOWED_PARAMETERS = ['sslmode', 'channel_binding'];
 /**
  * Every problem with the settings as a whole, as readable lines; empty when they're right.
  * `vercelEnv` is Vercel's own VERCEL_ENV (`production`, `preview` or `development`), unset
- * anywhere else.
+ * anywhere else. `baseUrl` is BETTER_AUTH_URL, when it's known.
  */
 export function settingsProblems(settings: {
 	appEnv: string | undefined;
 	databaseUrl: string | undefined;
 	vercelEnv?: string | undefined;
+	baseUrl?: string | undefined;
 }): string[] {
 	const problems: string[] = [];
 	let appEnv: AppEnv | undefined;
@@ -98,15 +99,20 @@ export function settingsProblems(settings: {
 			`DATABASE_URL: APP_ENV is ${appEnv}, so it must use the ${DATABASE_NAMES[appEnv]} database, not ${target.database}.`
 		);
 	}
+	const onVercel = settings.vercelEnv !== undefined && settings.vercelEnv !== '';
 	const expected: AppEnv | undefined =
-		settings.vercelEnv === 'production'
-			? 'production'
-			: settings.vercelEnv === undefined || settings.vercelEnv === ''
-				? undefined
-				: 'sandbox';
+		settings.vercelEnv === 'production' ? 'production' : onVercel ? 'sandbox' : undefined;
 	if (appEnv && expected && appEnv !== expected) {
 		problems.push(
 			`APP_ENV: this is a Vercel ${settings.vercelEnv} deployment, so it must be ${expected}, not ${appEnv}.`
+		);
+	}
+	// On its own, BETTER_AUTH_URL may be http://localhost, for this computer. On Vercel that can
+	// only be a setting copied by mistake: sign-in would send every visitor to localhost, and the
+	// session cookie wouldn't be marked Secure.
+	if (onVercel && settings.baseUrl && !settings.baseUrl.startsWith('https://')) {
+		problems.push(
+			`BETTER_AUTH_URL: this is a Vercel ${settings.vercelEnv} deployment, so it must start with https://.`
 		);
 	}
 	return problems;

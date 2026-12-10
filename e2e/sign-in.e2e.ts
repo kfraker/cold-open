@@ -41,6 +41,11 @@ test('signing in brings me back to the page I asked for', async ({ page }) => {
 	await signIn(page, WRITER, '/?from=bookmark');
 	await expect(page).toHaveURL(/:\d+\/\?from=bookmark$/);
 	await expect(page.getByTestId('signed-in-as')).toHaveText(signedInAs(WRITER));
+	// Found in review: a sign-in page left open in another tab, once signed in, still goes on to
+	// the page it was for, not the project list.
+	await settle(page);
+	await page.goto(`/sign-in?returnTo=${encodeURIComponent('/?from=other-tab')}`);
+	await expect(page).toHaveURL(/:\d+\/\?from=other-tab$/);
 });
 
 // The second is one the code review found: tidied up, it becomes `//evil.example`.

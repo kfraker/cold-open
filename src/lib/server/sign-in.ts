@@ -4,6 +4,9 @@
 /** The sign-in page. */
 export const SIGN_IN_PATH = '/sign-in';
 
+/** The address the "Sign out" button posts to. */
+export const SIGN_OUT_PATH = '/sign-out';
+
 /** Where a writer goes after signing in when there's nowhere better: the project list. */
 export const HOME_PATH = '/';
 
@@ -30,8 +33,9 @@ export function returnPath(value: string | null | undefined): string {
 	const url = new URL(value, 'https://cold-open.invalid');
 	// Checked again once tidied up: `/.//host` and `/a/..//host` become `//host`.
 	if (url.pathname.startsWith('//')) return HOME_PATH;
-	// Coming back to the sign-in page itself would look like sign-in failed.
-	if (url.pathname === SIGN_IN_PATH) return HOME_PATH;
+	// Coming back to the sign-in page itself would look like sign-in failed. Sign-out only takes a
+	// form post, so coming back to it would be an error page.
+	if (url.pathname === SIGN_IN_PATH || url.pathname === SIGN_OUT_PATH) return HOME_PATH;
 	return `${url.pathname}${url.search}${url.hash}`;
 }
 

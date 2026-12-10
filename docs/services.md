@@ -43,7 +43,8 @@ The app needs these settings everywhere, with no defaults, except `ALLOWED_EMAIL
 - On Vercel, both `DATABASE_URL` values are type **Secret**: they can't be read back after saving. `APP_ENV` is type **Config**, which stays readable. In Vercel's Environments picker, choosing `dev` means Preview deployments of the `dev` branch only. The `DATABASE_URL` values are pasted from Neon's Copy snippet straight into Vercel, never through chat or a file. Choose **Secret** before pasting, and never screenshot the add-variable form, because it shows the value until the type is Secret. Leave the Git branch box empty for Production: Vercel rejects a branch on anything but Preview ("environment variables with gitBranch can only be used with target=preview").
 - A setting change on Vercel takes effect on the next deployment: Deployments → the deployment's **⋯** → Redeploy.
 - On Vercel, `BETTER_AUTH_SECRET` and `GOOGLE_CLIENT_SECRET` are type **Secret**, like `DATABASE_URL`. The other sign-in settings are **Config**. `ALLOWED_EMAILS` holds real email addresses, so it's never committed: it's only in Vercel and `.env`.
-- `VERCEL_ENV` is set by Vercel itself. The app uses it to check that a preview is a sandbox and production is production.
+- Each environment has its own Google client secret (the sandbox client holds two: one for `.env`, one for the `dev` preview, set up 2026-12-09). Google shows a secret only when it's made, and allows two per client; to replace one, disable and delete it in Google Cloud, then add a new one.
+- `VERCEL_ENV` is set by Vercel itself. The app uses it to check that a preview is a sandbox and production is production, and that `BETTER_AUTH_URL` starts with https:// on any Vercel deployment.
 - The address Neon shows for a pooled connection has `-pooler` in its host. Migrations use the same address without it.
 
 ## Google sign-in
