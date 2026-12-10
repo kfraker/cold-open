@@ -1,6 +1,33 @@
-// The settings the browser tests run the app with: the sandbox, on a local address that has no
-// real data. Shared by playwright.config.ts and the startup tests.
+// The settings the browser tests run the app with: the sandbox, on a local database that has no
+// real data, signing in through the fake Google (fake-google.ts). Shared by playwright.config.ts
+// and the startup tests. None of these values is a real secret or a real account.
+
+/**
+ * Where the tests' throwaway database listens (test-database.ts, or CI's Postgres). Not Postgres's
+ * usual 5432, so the tests never use some other Postgres that happens to be running.
+ */
+export const TEST_DATABASE_PORT = 54329;
+
+/** The accounts the tests sign in with. */
+export const WRITER = { email: 'writer@example.com', name: 'Test Writer' };
+export const PARTNER = { email: 'partner@example.com', name: 'Test Partner' };
+export const STRANGER = { email: 'stranger@example.com', name: 'Not Allowed' };
+
 export const E2E_SETTINGS = {
 	APP_ENV: 'sandbox',
-	DATABASE_URL: 'postgres://ci@127.0.0.1:5432/cold_open_sandbox'
+	DATABASE_URL: `postgres://ci@127.0.0.1:${TEST_DATABASE_PORT}/cold_open_sandbox`,
+	BETTER_AUTH_SECRET: 'browser-tests-only-not-a-real-secret-0123456789',
+	BETTER_AUTH_URL: 'http://127.0.0.1:4173',
+	GOOGLE_CLIENT_ID: 'browser-tests.apps.googleusercontent.com',
+	GOOGLE_CLIENT_SECRET: 'browser-tests-not-a-real-secret',
+	ALLOWED_EMAILS: `${WRITER.email}, ${PARTNER.email}`
+};
+
+/**
+ * The app server's settings in the browser tests: the above, plus the fake Google loaded into the
+ * server (fake-google-server.ts). The fake refuses to load anywhere but the sandbox.
+ */
+export const E2E_SERVER_SETTINGS = {
+	...E2E_SETTINGS,
+	NODE_OPTIONS: '--import ./e2e/fake-google-server.ts'
 };

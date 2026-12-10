@@ -18,7 +18,7 @@ Writing a script that looks professional means following strict formatting rules
 
 ## Non-goals (v1.0.0)
 - Sharing beyond one writing partner: no teams, viewers, extra roles or public links. A project has an owner and at most one co-writer.
-- Public sign-up. Only the owner and their writing partner have real accounts.
+- Public sign-up. Only the owner and their writing partner have real accounts. Public users are the long-term goal, after the owner and partner have tested it, so v1 is built to open up later without a rewrite: for example, the sign-in library already supports public sign-up ([decision log](decisions.md#sign-in-better-auth-instead-of-authjs-2026-12-08)).
 - Co-writing in the demo.
 - App-store mobile apps. The website works on phones instead.
 - Production tools: scheduling, budgets, script breakdowns, call sheets.

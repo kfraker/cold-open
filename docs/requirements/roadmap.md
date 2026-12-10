@@ -80,7 +80,8 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
   - Visiting any app page while signed out goes to the sign-in page, then back to that page after signing in.
   - Signing out ends the session on the server and returns to the sign-in page.
   - Session cookies are `Secure`, `HttpOnly` and `SameSite=Lax`.
-  - CI uses a test session; a real Google sign-in is checked by hand on the preview.
+  - CI signs in through a fake Google that stands in for Google's sign-in page and token exchange, so the rest of the real sign-in runs end to end; a real Google sign-in is checked by hand on the preview. *(Was "CI uses a test session"; changed 2026-12-08, because the fake proves more.)*
+  - *Status: built on `story-1.2-sign-in`, with Better Auth in place of Auth.js ([decision log](../decisions.md#sign-in-better-auth-instead-of-authjs-2026-12-08)). Waiting for the owner to set up Google Cloud, then a real sign-in on the preview.*
 - **1.3 Your look follows your account** (M).
   - The first time an allowed writer signs in, a welcome screen asks them to choose a look. It shows the seven looks as cards, each drawn in its own colours, with Typewriter chosen. "Continue" saves the choice; it can be changed later from Settings.
   - The welcome appears only once per account, not again on a new device or after signing out.

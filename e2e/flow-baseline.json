@@ -1,3 +1,12 @@
 {
-  "covered": ["F36/desktop", "F36/phone"]
+  "covered": [
+    "F01/desktop",
+    "F01/phone",
+    "F02/desktop",
+    "F02/phone",
+    "F03/desktop",
+    "F03/phone",
+    "F36/desktop",
+    "F36/phone"
+  ]
 }

@@ -27,7 +27,9 @@ test('a console error is caught', async ({ page }) => {
 test('an error response is caught', async ({ page }) => {
 	const problems = watchPage(page);
 	await page.goto('/');
-	await page.evaluate(() => fetch('/no-such-page').catch(() => {}));
+	// An address that's "not found" even signed out. A missing page would send a signed-out
+	// browser to the sign-in page instead (story 1.2).
+	await page.evaluate(() => fetch('/api/auth/no-such-address').catch(() => {}));
 	await expect.poll(() => problems.some((p) => p.startsWith('HTTP 404:'))).toBe(true);
 });
 
@@ -67,11 +69,13 @@ test('an accessibility violation is caught', async ({ page }) => {
 });
 
 appTest.describe('a problem the test expects', () => {
-	appTest.use({ expectedProblems: [/^HTTP 404: .*\/expected-missing$/] });
+	appTest.use({ expectedProblems: [/^HTTP 404: .*\/api\/auth\/expected-missing$/] });
 
 	appTest('does not fail the test', async ({ page }) => {
 		await page.goto('/');
-		const status = await page.evaluate(() => fetch('/expected-missing').then((r) => r.status));
+		const status = await page.evaluate(() =>
+			fetch('/api/auth/expected-missing').then((r) => r.status)
+		);
 		expect(status).toBe(404);
 	});
 });

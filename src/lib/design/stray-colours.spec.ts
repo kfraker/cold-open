@@ -13,6 +13,10 @@ const SRC = fileURLToPath(new URL('../../', import.meta.url));
 const ALLOWED = new Map([
 	['lib/design/looks.css', 'the looks themselves, generated from looks.ts'],
 	['lib/design/base.css', 'the shared shadow and backdrop tokens'],
+	[
+		'lib/components/GoogleButton.svelte',
+		"Google's own sign-in button colours and logo, which its branding rules require"
+	],
 	['routes/bench/typing/+page.svelte', 'a test page for the typing benchmark, not part of the app']
 ]);
 

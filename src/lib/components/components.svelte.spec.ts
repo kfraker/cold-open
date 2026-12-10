@@ -2,7 +2,7 @@ import { createRawSnippet } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import { Button, Icon, IconButton, ToggleGroup } from './index';
+import { Button, GoogleButton, Icon, IconButton, ToggleGroup } from './index';
 import { ICONS } from './Icon.svelte';
 
 const text = (value: string) => createRawSnippet(() => ({ render: () => `<span>${value}</span>` }));
@@ -31,6 +31,24 @@ describe('Button', () => {
 		const button = page.getByRole('button', { name: 'Add note', pressed: true });
 		await expect.element(button).toHaveClass('primary');
 		await expect.element(button).toHaveClass('sm');
+		await expect.element(button).toBeDisabled();
+	});
+});
+
+describe('GoogleButton', () => {
+	it("is a submit button with Google's wording, and its logo hidden from screen readers", async () => {
+		render(GoogleButton, {});
+		const button = page.getByRole('button', { name: 'Sign in with Google' });
+		await expect.element(button).toHaveAttribute('type', 'submit');
+		await expect
+			.element(button.getByRole('img', { includeHidden: true }))
+			.toHaveAttribute('aria-hidden', 'true');
+	});
+
+	it('passes other attributes on', async () => {
+		render(GoogleButton, { type: 'button', disabled: true });
+		const button = page.getByRole('button', { name: 'Sign in with Google' });
+		await expect.element(button).toHaveAttribute('type', 'button');
 		await expect.element(button).toBeDisabled();
 	});
 });

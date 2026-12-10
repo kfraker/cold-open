@@ -1,15 +1,23 @@
 <script lang="ts">
-	import { APP_NAME, pageTitle } from '#lib';
+	// Where a writer lands after signing in. A placeholder until the project list (story 1.5).
+	import { pageTitle } from '#lib';
+	import { Button } from '#lib/components/index.ts';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
 </script>
 
 <svelte:head>
-	<title>{pageTitle()}</title>
+	<title>{pageTitle('Your projects')}</title>
 </svelte:head>
 
 <main>
-	<h1>{APP_NAME}</h1>
-	<p>A script-writing app, in development.</p>
-	<p><a href="https://github.com/kfraker/cold-open">Follow along on GitHub</a></p>
+	<h1>Your projects</h1>
+	<p data-testid="signed-in-as">Signed in as {data.user.name} ({data.user.email}).</p>
+	<p>Your project list arrives in a later update.</p>
+	<form method="POST" action="/sign-out">
+		<Button type="submit">Sign out</Button>
+	</form>
 </main>
 
 <style>

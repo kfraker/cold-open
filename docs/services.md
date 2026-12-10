@@ -10,7 +10,7 @@ How Cold Open connects to each external service, and what each costs. This file 
 | GitHub (`kfraker/cold-open`) | Code, CI (Actions), Dependabot, secret scanning, CodeQL, Releases | 0.1, 0.5, 0.6 | Repo created 2026-11-03. CI (`.github/workflows/ci.yml`) runs on every push, with no secrets. CodeQL (`.github/workflows/codeql.yml`) and Dependabot (`.github/dependabot.yml`) set up 2026-11-05. Repo settings (Settings → Code security): Dependabot alerts on, Dependabot security updates off, secret scanning and push protection on, private vulnerability reporting on. Auto-merge off. Branch rulesets (Settings → Rules → Rulesets) are copied in `.github/rulesets/`: `Protect main` (id 26639104) and `Protect dev` (id 26639105). |
 | Vercel (Hobby) | Hosting, `dev` preview, deploy gate | 0.7 | `vercel.json`: installs with `npm ci`; only `main` (production) and `dev` (preview) deploy. Dashboard settings: see [Vercel](#vercel) below. |
 | Neon (Free) | Postgres: `main` (real), `dev` (sandbox), separate demo database | 0.8, Epic 9 | Sandbox and production set up in story 0.8: see [Neon](#neon) below. Demo database not yet. |
-| Google Cloud | OAuth client for sign-in | Epic 1 | Not yet |
+| Google Cloud | OAuth client for sign-in | 1.2 | Being set up for local and the `dev` preview: see [Google sign-in](#google-sign-in) below. Live comes with the first release that includes sign-in. |
 | kfraker.dev DNS | `coldopen.kfraker.dev` pointing at Vercel | 3.8 | Not yet |
 | Live connection for co-writing | Sends each writer's changes to the other | 2.S, 4.2 | To be chosen by spike 2.S, within the free plans above if possible. A new service needs the owner's decision. |
 | Codecov | Coverage reports on pull requests | Optional follow-up | Not connected. Needs the owner to sign in at codecov.io. The coverage floor works without it ([why](decisions.md#ci-pipeline-design-2026-11-03)). |
@@ -27,18 +27,38 @@ Set up 2026-11-09 (story 0.7).
 - **Rollback:** Instant Rollback (see [releasing.md](releasing.md)).
 
 ## Settings
-The app needs two settings everywhere, with no defaults. A missing or wrong one stops the build or the app with a message saying what's wrong (see the [decision log](decisions.md#database-sandbox-2026-11-09)).
+The app needs these settings everywhere, with no defaults, except `ALLOWED_EMAILS`, where missing means no one can sign in. A missing or wrong one stops the build or the app with a message saying what's wrong, never repeating a secret (see the [decision log](decisions.md#database-sandbox-2026-11-09)).
 
 | Setting | Local (`.env`) | `dev` preview | Production | CI |
 |---|---|---|---|---|
 | `APP_ENV` | `sandbox` | `sandbox` | `production` | `sandbox` |
-| `DATABASE_URL` | Neon `dev` → `cold_open_sandbox`, pooled | Neon `dev` → `cold_open_sandbox`, pooled | Neon `main` → `cold_open`, pooled | Browser tests: a local placeholder that nothing connects to yet. Migration tests: the job's throwaway Postgres. |
-| Where it's set | `npm run db:paste-url` | Vercel → Settings → Environment Variables, Preview, branch `dev` only | Vercel → Settings → Environment Variables, Production only | `playwright.config.ts` (`e2e/settings.ts`) and `.github/workflows/ci.yml` |
+| `DATABASE_URL` | Neon `dev` → `cold_open_sandbox`, pooled | Neon `dev` → `cold_open_sandbox`, pooled | Neon `main` → `cold_open`, pooled | Each job's throwaway Postgres |
+| `BETTER_AUTH_SECRET` (secret) | Made at random by `npm run auth:paste` | Its own, from `npm run auth:paste -- --new-secret` | Its own, the same way | A fixed test value, not a secret |
+| `BETTER_AUTH_URL` | `http://localhost:5173` | `https://cold-open-git-dev-kfraker.vercel.app` | The live address | `http://127.0.0.1:4173` |
+| `GOOGLE_CLIENT_ID` | The sandbox OAuth client | The sandbox OAuth client | The live OAuth client | A made-up ID (Google is faked) |
+| `GOOGLE_CLIENT_SECRET` (secret) | The sandbox OAuth client | The sandbox OAuth client | The live OAuth client | A made-up value |
+| `ALLOWED_EMAILS` | The owner and partner | The owner and partner | The owner and partner | Two test accounts at `example.com` |
+| Where it's set | `npm run db:paste-url` and `npm run auth:paste` | Vercel → Settings → Environment Variables, Preview, branch `dev` only | Vercel → Settings → Environment Variables, Production only | `e2e/settings.ts` and `.github/workflows/ci.yml` |
 
 - On Vercel, both `DATABASE_URL` values are type **Secret**: they can't be read back after saving. `APP_ENV` is type **Config**, which stays readable. In Vercel's Environments picker, choosing `dev` means Preview deployments of the `dev` branch only. The `DATABASE_URL` values are pasted from Neon's Copy snippet straight into Vercel, never through chat or a file. Choose **Secret** before pasting, and never screenshot the add-variable form, because it shows the value until the type is Secret. Leave the Git branch box empty for Production: Vercel rejects a branch on anything but Preview ("environment variables with gitBranch can only be used with target=preview").
 - A setting change on Vercel takes effect on the next deployment: Deployments → the deployment's **⋯** → Redeploy.
-- `VERCEL_ENV` is set by Vercel itself. The app uses it to check that a preview is a sandbox and production is production.
+- On Vercel, `BETTER_AUTH_SECRET` and `GOOGLE_CLIENT_SECRET` are type **Secret**, like `DATABASE_URL`. The other sign-in settings are **Config**. `ALLOWED_EMAILS` holds real email addresses, so it's never committed: it's only in Vercel and `.env`.
+- Each environment has its own Google client secret (the sandbox client holds two: one for `.env`, one for the `dev` preview, set up 2026-12-09). Google shows a secret only when it's made, and allows two per client; to replace one, disable and delete it in Google Cloud, then add a new one.
+- `VERCEL_ENV` is set by Vercel itself. The app uses it to check that a preview is a sandbox and production is production, and that `BETTER_AUTH_URL` starts with https:// on any Vercel deployment.
 - The address Neon shows for a pooled connection has `-pooler` in its host. Migrations use the same address without it.
+
+## Google sign-in
+Story 1.2. Google Cloud is free for sign-in, and uses the owner's existing Google account.
+
+- **Project:** `Cold Open` in the Google Cloud console (console.cloud.google.com).
+- **Consent screen** (APIs & Services → OAuth consent screen, called Google Auth Platform → Branding and Audience in newer consoles): app name Cold Open, user type **External**, publishing status **Testing**, with the owner and partner added as test users. In Testing, Google itself only lets listed test users sign in, a second gate in front of `ALLOWED_EMAILS`. Scopes: only the defaults (`openid`, email, profile).
+- **Sandbox OAuth client** (Clients → Create client → Web application), named `Cold Open sandbox`. Authorised redirect URIs:
+  - `http://localhost:5173/api/auth/callback/google`
+  - `https://cold-open-git-dev-kfraker.vercel.app/api/auth/callback/google`
+- **Live OAuth client:** a separate client, so the live site never shares a secret with the sandbox, created with the first release that includes sign-in, with the live address's callback.
+- **Setting it up locally:** copy each value in turn and run `npm run auth:paste` after each one: the Client ID, the Client secret, then the allowed emails separated by commas. The script recognises which is which, saves it to `.env` without showing it, clears the clipboard after the secret, and adds a random session secret and the local address the first time.
+- **On Vercel:** add the five sign-in settings to Preview (branch `dev`). For `BETTER_AUTH_SECRET`, run `npm run auth:paste -- --new-secret` and paste from the clipboard. Copy the client secret from Google Cloud straight into Vercel.
+- **The fake Google in tests** (`e2e/fake-google.ts`) stands in for Google's sign-in page and token exchange, so CI never needs a Google account or secret.
 
 ## Neon
 Set up 2026-11-15 (story 0.8).

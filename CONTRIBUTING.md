@@ -52,10 +52,15 @@ Install Node.js 24 (the exact version is in `.nvmrc`), then:
 npm ci                            # exact locked versions; also installs the git hooks
 npx playwright install chromium   # browser for the browser tests
 npm run db:paste-url              # once: connect to the sandbox database (below)
+npm run auth:paste                # once per value: set up Google sign-in (below)
 npm run dev                       # the app at http://localhost:5173
 ```
 
 **Connecting to the sandbox.** The app needs `APP_ENV` and `DATABASE_URL`, and won't start without them. Locally they're in `.env`, which Git ignores. To set them without the connection string ever appearing on screen: in Neon, open the `dev` branch → **Connect**, choose the `cold_open_sandbox` database with connection pooling on, click **Copy snippet**, then run `npm run db:paste-url`. It refuses the production database, clears the clipboard, and checks the connection. Local work only ever uses the sandbox. The unit and browser tests don't need it: they use their own settings.
+
+**Setting up sign-in.** The app also needs the Google sign-in settings. Copy each in turn from Google Cloud (see [services.md](docs/services.md#google-sign-in)) and run `npm run auth:paste` after each: the Client ID, the Client secret, then the emails allowed to sign in, separated by commas. It saves each to `.env` without showing it, and adds a random session secret and the local address the first time.
+
+**The browser tests' database.** Browser tests run against a throwaway Postgres. If nothing is listening on port 54329 (the tests' own port, so another Postgres on the usual 5432 is never used), `e2e/test-database.ts` starts a real Postgres 18 from `node_modules` (the `embedded-postgres` package), wiped at the next run. `e2e/accounts.setup.ts` applies the migrations before every run. In CI, the job's Postgres service is used instead. Sign-in in the tests goes through a fake Google (`e2e/fake-google.ts`), and `e2e/google.ts` has the helpers: `signIn(page, WRITER)` signs a test account in.
 
 | Command | What it does |
 |---|---|
@@ -70,6 +75,7 @@ npm run dev                       # the app at http://localhost:5173
 | `npm run licenses` | Dependency license check |
 | `npm run audit:check` | `npm audit`, failing on high or critical advisories except dated exceptions in `scripts/audit.ts` |
 | `npm run db:paste-url` | Save the sandbox connection string from the clipboard into `.env`, without showing it |
+| `npm run auth:paste` | Save a Google sign-in setting from the clipboard into `.env`, without showing it. `-- --new-secret` puts a new session secret on the clipboard for Vercel instead |
 | `npm run db:generate` | Write a migration in `drizzle/` for a change to `src/lib/server/db/schema.ts` |
 | `npm run db:check` | Check the migration files are consistent |
 | `npm run db:migrate` | Apply new migrations to the sandbox (refuses any other database) |
