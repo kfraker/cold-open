@@ -29,6 +29,9 @@ test(
 	'I choose a look when I first sign in, and it follows me to my other devices',
 	{ tag: '@F37' },
 	async ({ page, browser }, testInfo) => {
+		// Three sign-ins and two sign-outs across two browsers. Under the full suite's load, WebKit
+		// took all of the usual 30 seconds, every step still moving (trace, PR #45), so it gets more.
+		test.slow();
 		const writer = newcomer(testInfo.project.name);
 		await onDatabase((sql) => sql`delete from users where email = ${writer.email}`);
 		const device = testInfo.project.use;
@@ -75,22 +78,25 @@ test(
 			await expect(lookOf(other)).toHaveAttribute('data-look', 'noir');
 		});
 
-		await test.step('signed out, the sign-in page keeps the look on the device', async () => {
-			await settle(page);
-			await page.goto('/');
-			await page.getByRole('button', { name: 'Sign out' }).click();
-			await expect(page).toHaveURL(/\/sign-in$/);
-			await expect(lookOf(page)).toHaveAttribute('data-look', 'noir');
+		// Found in review (PR #45): the other device, where the look wasn't chosen, showed an older
+		// one on the sign-in page after signing out.
+		await test.step('signed out on either device, the sign-in page keeps the look', async () => {
+			for (const device of [other, page]) {
+				await settle(device);
+				await device.goto('/');
+				await device.getByRole('button', { name: 'Sign out' }).click();
+				await expect(device).toHaveURL(/\/sign-in$/);
+				await expect(lookOf(device)).toHaveAttribute('data-look', 'noir');
+			}
 		});
 
 		await test.step('a saved look that no longer exists shows as Typewriter', async () => {
 			await onDatabase(
 				(sql) => sql`update users set look = 'retired' where email = ${writer.email}`
 			);
-			await settle(other);
-			await other.reload();
-			await expect(other).toHaveURL(/:\d+\/$/);
-			await expect(lookOf(other)).toHaveAttribute('data-look', 'typewriter');
+			await signIn(page, writer);
+			await expect(page).toHaveURL(/:\d+\/$/);
+			await expect(lookOf(page)).toHaveAttribute('data-look', 'typewriter');
 		});
 		await other.context().close();
 	}
@@ -105,4 +111,19 @@ test('the welcome screen is shown only once, and only to a signed-in writer', as
 	await settle(page);
 	await page.goto('/welcome?returnTo=%2F%3Fx%3D1');
 	await expect(page).toHaveURL(/:\d+\/\?x=1$/);
+});
+
+// Found in review (PR #45): anything but a form, such as JSON, was a server error.
+test('saving a look from Settings refuses anything but a look, as a bad request', async ({
+	page
+}) => {
+	await signIn(page, WRITER);
+	await settle(page);
+	const save = (options: Parameters<typeof page.request.post>[1]) =>
+		page.request.post('/settings/look', {
+			...options,
+			headers: { origin: E2E_SETTINGS.BETTER_AUTH_URL }
+		});
+	expect((await save({ data: { look: 'noir' } })).status()).toBe(400);
+	expect((await save({ form: { look: 'retired' } })).status()).toBe(400);
 });

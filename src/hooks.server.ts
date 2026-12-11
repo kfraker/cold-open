@@ -16,9 +16,16 @@ import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { sveltekitCookies } from 'better-auth/svelte-kit';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
-import { DEFAULT_HTML_TAG, htmlTag, knownLook, readPreferences } from '#lib/preferences.ts';
+import {
+	COOKIES,
+	DEFAULT_HTML_TAG,
+	htmlTag,
+	knownLook,
+	readPreferences
+} from '#lib/preferences.ts';
 import { isAllowed, parseAllowedEmails } from '#lib/server/allow-list.ts';
 import { createAuth, type Auth } from '#lib/server/auth.ts';
+import { keepLookOnDevice } from '#lib/server/look.ts';
 import * as schema from '#lib/server/db/schema.ts';
 import { assertSettings, driverUrl } from '#lib/server/settings.ts';
 import {
@@ -108,7 +115,14 @@ const signIn: Handle = async ({ event, resolve }) => {
 // (story 1.3); the theme stays the device's.
 const preferences: Handle = ({ event, resolve }) => {
 	const preferences = readPreferences((name) => event.cookies.get(name));
-	if (event.locals.user) preferences.look = knownLook(event.locals.user.look);
+	const user = event.locals.user;
+	if (user) {
+		preferences.look = knownLook(user.look);
+		// Found in review (PR #45): a device where the look wasn't chosen kept an older one for the
+		// sign-in page. Once chosen, the account's look is kept on each device it's used on.
+		if (user.look != null && event.cookies.get(COOKIES.look) !== preferences.look)
+			keepLookOnDevice(event, preferences.look);
+	}
 	event.locals.preferences = preferences;
 	const tag = htmlTag(preferences);
 	return resolve(event, {

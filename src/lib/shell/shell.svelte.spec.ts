@@ -77,6 +77,36 @@ describe('PreferenceStore', () => {
 		}
 	});
 
+	// Found in review (PR #45): arrowing through the looks sent a save for each at once, and on the
+	// server they could finish in any order, leaving a look passed over saved to the account.
+	it('saves one look at a time, and only the latest once a save is done', async () => {
+		const finish: (() => void)[] = [];
+		const fetch = vi.fn(
+			() =>
+				new Promise<Response>((resolve) =>
+					finish.push(() => resolve(new Response(null, { status: 204 })))
+				)
+		);
+		vi.stubGlobal('fetch', fetch);
+		const sent = () =>
+			(fetch.mock.calls as unknown as [string, RequestInit][]).map(([, init]) => String(init.body));
+		try {
+			const store = new PreferenceStore(DEFAULTS, { account: true });
+			for (const look of ['studio', 'minimal', 'library', 'noir']) store.set('look', look);
+			expect(sent()).toEqual(['look=studio']);
+			finish.shift()!();
+			await vi.waitFor(() => expect(sent()).toEqual(['look=studio', 'look=noir']));
+			finish.shift()!();
+			// Settled: the next choice is sent straight away.
+			await vi.waitFor(async () => {
+				store.set('look', 'midnight');
+				expect(sent()).toEqual(['look=studio', 'look=noir', 'look=midnight']);
+			});
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
 	it('signed out, keeps the look on the device only', () => {
 		const fetch = vi.fn();
 		vi.stubGlobal('fetch', fetch);

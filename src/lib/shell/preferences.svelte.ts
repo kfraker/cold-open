@@ -9,6 +9,8 @@ import { LOOK_PATH, preferenceCookie, type Preferences } from '../preferences.ts
  *
  * Signed in (`account`), a look is saved to the writer's account as well, so their other devices
  * get it too (story 1.3). If that save fails, say offline, the cookie still keeps it on this device.
+ * Saves go one at a time, and a look chosen while one is under way waits and replaces any other
+ * waiting, so arrowing through the looks can't leave one passed over saved last.
  */
 export class PreferenceStore {
 	look = $state('');
@@ -17,6 +19,9 @@ export class PreferenceStore {
 	details = $state<Preferences['details']>('open');
 
 	#account: boolean;
+	/** The look waiting to be saved to the account, if any. */
+	#unsaved: string | null = null;
+	#saving = false;
 
 	constructor(initial: Preferences, { account = false }: { account?: boolean } = {}) {
 		this.#account = account;
@@ -32,18 +37,29 @@ export class PreferenceStore {
 		const html = document.documentElement;
 		if (key === 'look') {
 			html.dataset.look = value;
-			// A form post, which SvelteKit refuses when it comes from another site.
-			if (this.#account)
-				fetch(LOOK_PATH, {
-					method: 'POST',
-					headers: { 'content-type': 'application/x-www-form-urlencoded' },
-					body: `look=${encodeURIComponent(value)}`
-				}).catch(() => {});
+			if (this.#account) this.#saveLook(value);
 		}
 		if (key === 'theme') {
 			if (value === 'system') delete html.dataset.theme;
 			else html.dataset.theme = value;
 		}
+	}
+
+	async #saveLook(look: string) {
+		this.#unsaved = look;
+		if (this.#saving) return;
+		this.#saving = true;
+		while (this.#unsaved) {
+			const next = this.#unsaved;
+			this.#unsaved = null;
+			// A form post, which SvelteKit refuses when it comes from another site.
+			await fetch(LOOK_PATH, {
+				method: 'POST',
+				headers: { 'content-type': 'application/x-www-form-urlencoded' },
+				body: `look=${encodeURIComponent(next)}`
+			}).catch(() => {});
+		}
+		this.#saving = false;
 	}
 }
 
