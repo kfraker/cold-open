@@ -13,6 +13,18 @@ export const WRITER = { email: 'writer@example.com', name: 'Test Writer' };
 export const PARTNER = { email: 'partner@example.com', name: 'Test Partner' };
 export const STRANGER = { email: 'stranger@example.com', name: 'Not Allowed' };
 
+/** The browsers the tests run in (playwright.config.ts and flows.json). */
+export const BROWSERS = ['chromium', 'firefox', 'webkit', 'pixel-7', 'iphone-14'];
+
+/**
+ * A writer signing in for the first time (story 1.3), one per browser, so the browsers' tests
+ * never share one. Each test that uses it deletes the account first.
+ */
+export const newcomer = (browser: string) => ({
+	email: `newcomer-${browser}@example.com`,
+	name: 'New Writer'
+});
+
 export const E2E_SETTINGS = {
 	APP_ENV: 'sandbox',
 	DATABASE_URL: `postgres://ci@127.0.0.1:${TEST_DATABASE_PORT}/cold_open_sandbox`,
@@ -20,7 +32,7 @@ export const E2E_SETTINGS = {
 	BETTER_AUTH_URL: 'http://127.0.0.1:4173',
 	GOOGLE_CLIENT_ID: 'browser-tests.apps.googleusercontent.com',
 	GOOGLE_CLIENT_SECRET: 'browser-tests-not-a-real-secret',
-	ALLOWED_EMAILS: `${WRITER.email}, ${PARTNER.email}`
+	ALLOWED_EMAILS: [WRITER, PARTNER, ...BROWSERS.map(newcomer)].map((a) => a.email).join(', ')
 };
 
 /**

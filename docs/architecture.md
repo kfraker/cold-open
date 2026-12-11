@@ -41,7 +41,7 @@ flowchart LR
 ## Data model (first version)
 | Table | Holds |
 |---|---|
-| `users` | Email, name, picture, whether Google verified the email. Only allow-listed writers get a row. |
+| `users` | Email, name, picture, whether Google verified the email, and the writer's look (empty until chosen on the welcome screen, story 1.3). Only allow-listed writers get a row. |
 | `sessions`, `accounts`, `verifications` | Sign-in (story 1.2, Better Auth): a signed-in browser's session; the Google account each writer signs in with (Google's account id, never its tokens); short-lived sign-in checks |
 | `projects` | Title, script type, title page fields, timestamps |
 | `project_members` | Project, user, role (`owner` or `co-writer`), and when they last opened the comments. A partial unique index allows only one co-writer per project. |

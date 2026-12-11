@@ -19,6 +19,12 @@ export const users = pgTable('users', {
 	email: text('email').notNull().unique(),
 	emailVerified: boolean('email_verified').notNull().default(false),
 	image: text('image'),
+	/**
+	 * The writer's look, a look's id from looks.ts (story 1.3). Empty until they choose one on the
+	 * welcome screen, which is how the app knows to show it. An id that's no longer a look reads
+	 * as the default, Typewriter.
+	 */
+	look: text('look'),
 	createdAt: createdAt(),
 	updatedAt: updatedAt()
 });
