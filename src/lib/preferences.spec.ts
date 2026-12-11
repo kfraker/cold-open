@@ -4,6 +4,7 @@ import {
 	COOKIES,
 	DEFAULT_HTML_TAG,
 	htmlTag,
+	knownLook,
 	preferenceCookie,
 	readPreferences
 } from './preferences';
@@ -40,6 +41,14 @@ describe('readPreferences', () => {
 				jar({ look: 'nope', theme: 'Light', 'panel-navigator': 'shut', 'panel-details': '' })
 			)
 		).toEqual({ look: 'typewriter', theme: 'system', navigator: 'open', details: 'open' });
+	});
+});
+
+describe('knownLook', () => {
+	it("keeps a look's id, and gives Typewriter for none or one that is no longer a look", () => {
+		expect(knownLook('studio')).toBe('studio');
+		for (const saved of [null, undefined, '', 'retired-look'])
+			expect(knownLook(saved), String(saved)).toBe('typewriter');
 	});
 });
 

@@ -17,7 +17,9 @@ The layout is one component, the [app shell](#the-app-shell). The mockup on the 
 
 **Settings** opens a menu with the seven looks, each with swatches of its own colours, and the theme: System (follow the device), Light or Dark. A choice applies at once, so arrowing through the looks previews each one. The toggle beside it switches between light and dark directly.
 
-The look, the theme and which panels are open are kept in cookies on the device (decision log, 2026-12-07). The server reads them and sends each page already in the writer's look and theme, with the panels as they were. Story 1.3 moves the look to the writer's account.
+The look, the theme and which panels are open are kept in cookies on the device (decision log, 2026-12-07). The server reads them and sends each page already in the writer's look and theme, with the panels as they were. Once signed in, the look comes from the writer's account instead (story 1.3), so it's the same on every device; Settings saves a new look there too, and the cookie keeps it for the sign-in page after signing out. The theme and panels stay per device.
+
+**Welcome screen** (`/welcome`, story 1.3): the first time a writer signs in, they choose a look from seven cards, each a small scene (workspace, accent stripe and a script page) in that look's own colours, in the device's theme. Typewriter starts chosen; choosing a card turns the whole screen to that look at once, and "Continue" saves it. The cards are native radio buttons, four across on a desktop and two on a phone.
 
 ## Looks and themes
 

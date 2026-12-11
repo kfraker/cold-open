@@ -10,7 +10,7 @@
 
 	// One per page load, from the cookies the server read. Later changes are made in the browser.
 	// svelte-ignore state_referenced_locally
-	setContext(PREFERENCES, new PreferenceStore(data.preferences));
+	setContext(PREFERENCES, new PreferenceStore(data.preferences, { account: data.signedIn }));
 </script>
 
 <svelte:head>

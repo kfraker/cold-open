@@ -45,6 +45,9 @@ What changed in each version, in plain language, one line per change. The [chang
 - Cold Open keeps only your name, email and picture from Google, never access to your Google account.
 - The Settings menu now fits on the narrowest phones instead of running off the left edge.
 - Previewing looks in Settings no longer fills the browser's history, so one Back leaves the page.
+- The sign-in page's title and button are now centred on the page.
+- The first time you sign in, a welcome screen lets you choose your look, showing each one as a small scene in its own colours.
+- Your look is saved to your account, so it's the same on every device you sign in on. Light or dark still follows each device.
 - Changed the plan so you can write with a partner: at the same time with live cursors and comments, or apart, with offline work merged. It comes straight after the first real release.
 - Planned Fountain import for the first real release, so existing scripts can come in.
 - Planned bold, italic and underline in scripts.

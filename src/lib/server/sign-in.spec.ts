@@ -3,10 +3,13 @@ import {
 	HOME_PATH,
 	isOpenAuthPath,
 	isPublicPath,
+	needsWelcome,
 	NOT_ALLOWED,
 	returnPath,
 	signInError,
-	signInUrl
+	signInUrl,
+	WELCOME_PATH,
+	welcomeUrl
 } from './sign-in';
 
 describe('isPublicPath', () => {
@@ -81,6 +84,11 @@ describe('returnPath', () => {
 		for (const value of ['/sign-out', '/sign-out?x=1'])
 			expect(returnPath(value), String(value)).toBe(HOME_PATH);
 	});
+
+	it('never comes back to the welcome screen, which sends the writer on to it', () => {
+		for (const value of [WELCOME_PATH, '/welcome?returnTo=/welcome'])
+			expect(returnPath(value), String(value)).toBe(HOME_PATH);
+	});
 });
 
 describe('signInUrl', () => {
@@ -91,6 +99,31 @@ describe('signInUrl', () => {
 	it('leaves out the project list, where sign-in goes anyway', () => {
 		expect(signInUrl('/')).toBe('/sign-in');
 		expect(signInUrl('//evil.example')).toBe('/sign-in');
+	});
+});
+
+describe('welcomeUrl', () => {
+	it('remembers the page the writer was going to, and leaves out the project list', () => {
+		expect(welcomeUrl('/projects/1')).toBe('/welcome?returnTo=%2Fprojects%2F1');
+		expect(welcomeUrl('/')).toBe('/welcome');
+	});
+});
+
+describe('needsWelcome', () => {
+	it('shows the welcome to a writer who has not chosen a look, opening a private page', () => {
+		expect(needsWelcome(null, 'GET', '/')).toBe(true);
+		expect(needsWelcome(undefined, 'GET', '/projects/1')).toBe(true);
+	});
+
+	it('never once a look is chosen, even one that is no longer a look', () => {
+		for (const look of ['typewriter', 'retired-look'])
+			expect(needsWelcome(look, 'GET', '/'), look).toBe(false);
+	});
+
+	it('lets form posts, public pages and the welcome screen itself through', () => {
+		expect(needsWelcome(null, 'POST', '/sign-out')).toBe(false);
+		expect(needsWelcome(null, 'GET', WELCOME_PATH)).toBe(false);
+		expect(needsWelcome(null, 'GET', '/mockups/studio')).toBe(false);
 	});
 });
 

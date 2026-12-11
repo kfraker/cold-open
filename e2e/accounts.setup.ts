@@ -3,7 +3,8 @@
 // first time, one after the other. Otherwise the first tests in five browsers would all create the same new account at
 // the same moment, and all but one would be refused ("unable_to_create_user"). That race is real
 // but harmless for a writer, who could only hit it on their very first sign-in and would simply
-// try again. Signing in here uses the real sign-in, through the fake Google.
+// try again. Signing in here uses the real sign-in, through the fake Google. Each then chooses
+// Typewriter on the welcome screen (story 1.3), so the other tests start on the page they open.
 import { expect, test } from '@playwright/test';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
@@ -25,6 +26,12 @@ for (const account of [WRITER, PARTNER]) {
 		const request = await playwright.request.newContext({ baseURL: E2E_SETTINGS.BETTER_AUTH_URL });
 		const finished = await signInWithoutBrowser(request, account);
 		expect(finished.headers().location).toBe('/');
+		const welcomed = await request.post('/welcome', {
+			form: { look: 'typewriter', returnTo: '/' },
+			headers: { origin: E2E_SETTINGS.BETTER_AUTH_URL, accept: 'text/html' },
+			maxRedirects: 0
+		});
+		expect(welcomed.headers().location).toBe('/');
 		await request.dispose();
 	});
 }

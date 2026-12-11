@@ -62,6 +62,10 @@ export function createAuth(config: AuthConfig) {
 			}
 		},
 		user: {
+			// The writer's look (story 1.3), on the user so every request has it with the session.
+			// Saved only by the app's own server code (welcome and Settings), through updateUser:
+			// Better Auth's own address for that answers "not found" (sign-in.ts).
+			additionalFields: { look: { type: 'string', required: false } },
 			// Runs before a new account is created and on every Google sign-in, with what Google
 			// says now. A refusal sends the browser to the sign-in page with ?error=not_allowed.
 			validateUserInfo: ({ user }) =>

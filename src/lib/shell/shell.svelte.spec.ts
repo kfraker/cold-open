@@ -53,6 +53,70 @@ describe('PreferenceStore', () => {
 		expect(html.dataset.theme).toBeUndefined();
 		expect(document.cookie).toContain('theme=system');
 	});
+
+	it("signed in, also saves the look to the writer's account, and only the look", async () => {
+		const fetch = vi.fn(async () => new Response(null, { status: 204 }));
+		vi.stubGlobal('fetch', fetch);
+		try {
+			const store = new PreferenceStore(DEFAULTS, { account: true });
+			store.set('theme', 'dark');
+			store.set('look', 'studio');
+			expect(fetch).toHaveBeenCalledOnce();
+			const [path, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+			expect(path).toBe('/settings/look');
+			expect(init.method).toBe('POST');
+			expect(String(init.body)).toBe('look=studio');
+			expect(document.cookie).toContain('look=studio');
+			// Offline, the save fails quietly; the cookie keeps the look on this device.
+			fetch.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+			store.set('look', 'noir');
+			await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+			expect(document.cookie).toContain('look=noir');
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
+	// Found in review (PR #45): arrowing through the looks sent a save for each at once, and on the
+	// server they could finish in any order, leaving a look passed over saved to the account.
+	it('saves one look at a time, and only the latest once a save is done', async () => {
+		const finish: (() => void)[] = [];
+		const fetch = vi.fn(
+			() =>
+				new Promise<Response>((resolve) =>
+					finish.push(() => resolve(new Response(null, { status: 204 })))
+				)
+		);
+		vi.stubGlobal('fetch', fetch);
+		const sent = () =>
+			(fetch.mock.calls as unknown as [string, RequestInit][]).map(([, init]) => String(init.body));
+		try {
+			const store = new PreferenceStore(DEFAULTS, { account: true });
+			for (const look of ['studio', 'minimal', 'library', 'noir']) store.set('look', look);
+			expect(sent()).toEqual(['look=studio']);
+			finish.shift()!();
+			await vi.waitFor(() => expect(sent()).toEqual(['look=studio', 'look=noir']));
+			finish.shift()!();
+			// Settled: the next choice is sent straight away.
+			await vi.waitFor(async () => {
+				store.set('look', 'midnight');
+				expect(sent()).toEqual(['look=studio', 'look=noir', 'look=midnight']);
+			});
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
+	it('signed out, keeps the look on the device only', () => {
+		const fetch = vi.fn();
+		vi.stubGlobal('fetch', fetch);
+		try {
+			new PreferenceStore(DEFAULTS).set('look', 'studio');
+			expect(fetch).not.toHaveBeenCalled();
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
 });
 
 describe('SettingsMenu', () => {

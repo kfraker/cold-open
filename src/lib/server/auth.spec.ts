@@ -211,6 +211,22 @@ describe('the fake Google', () => {
 	});
 });
 
+describe("the writer's look (story 1.3)", () => {
+	it('starts empty, is saved to the account, and comes with the session on every device', async () => {
+		const app = setUp();
+		const first = await signIn(app, { email: 'writer@example.com' });
+		const headers = new Headers({ cookie: first.cookies.header });
+		// Postgres gives null; this in-memory database leaves the field out. The app treats both alike.
+		expect((await app.auth.api.getSession({ headers }))?.user.look ?? null).toBeNull();
+		await app.auth.api.updateUser({ headers, body: { look: 'studio' } });
+		const other = await signIn(app, { email: 'writer@example.com' });
+		const session = await app.auth.api.getSession({
+			headers: new Headers({ cookie: other.cookies.header })
+		});
+		expect(session?.user.look).toBe('studio');
+	});
+});
+
 describe('signing out', () => {
 	it('ends the session on the server, so the old cookie no longer works', async () => {
 		const app = setUp();

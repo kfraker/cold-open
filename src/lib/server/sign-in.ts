@@ -10,6 +10,9 @@ export const SIGN_OUT_PATH = '/sign-out';
 /** Where a writer goes after signing in when there's nowhere better: the project list. */
 export const HOME_PATH = '/';
 
+/** The welcome screen, where a writer chooses a look the first time they sign in (story 1.3). */
+export const WELCOME_PATH = '/welcome';
+
 /**
  * Pages open to anyone. Every other page needs a signed-in writer, so a new page is private unless
  * it's added here. The mockups and the typing benchmark hold only sample text and exist only in
@@ -34,15 +37,31 @@ export function returnPath(value: string | null | undefined): string {
 	// Checked again once tidied up: `/.//host` and `/a/..//host` become `//host`.
 	if (url.pathname.startsWith('//')) return HOME_PATH;
 	// Coming back to the sign-in page itself would look like sign-in failed. Sign-out only takes a
-	// form post, so coming back to it would be an error page.
-	if (url.pathname === SIGN_IN_PATH || url.pathname === SIGN_OUT_PATH) return HOME_PATH;
+	// form post, so coming back to it would be an error page. The welcome screen, once done, sends
+	// the writer on to here, so coming back to it would go round in a circle.
+	if ([SIGN_IN_PATH, SIGN_OUT_PATH, WELCOME_PATH].includes(url.pathname)) return HOME_PATH;
 	return `${url.pathname}${url.search}${url.hash}`;
 }
 
-/** The sign-in page's address, remembering the page to come back to. */
-export function signInUrl(returnTo: string): string {
+/** A page's address, remembering the page to go on to afterwards. */
+function withReturnTo(page: string, returnTo: string): string {
 	const path = returnPath(returnTo);
-	return path === HOME_PATH ? SIGN_IN_PATH : `${SIGN_IN_PATH}?returnTo=${encodeURIComponent(path)}`;
+	return path === HOME_PATH ? page : `${page}?returnTo=${encodeURIComponent(path)}`;
+}
+
+/** The sign-in page's address, remembering the page to come back to. */
+export const signInUrl = (returnTo: string) => withReturnTo(SIGN_IN_PATH, returnTo);
+
+/** The welcome screen's address, remembering the page the writer was going to. */
+export const welcomeUrl = (returnTo: string) => withReturnTo(WELCOME_PATH, returnTo);
+
+/**
+ * Whether a signed-in writer opening a page sees the welcome screen first: only until they've
+ * chosen a look (an account's look is empty until then), and only for a private page opened in
+ * the browser. A form post, such as signing out, goes ahead.
+ */
+export function needsWelcome(look: string | null | undefined, method: string, pathname: string) {
+	return look == null && method === 'GET' && pathname !== WELCOME_PATH && !isPublicPath(pathname);
 }
 
 /**

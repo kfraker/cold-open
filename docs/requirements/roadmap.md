@@ -89,6 +89,7 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
   - Signed out (the sign-in page) and in the demo, the look is still remembered on the device, as in 1.1.
   - The account's look is applied on the server, so pages arrive in the right colours with no flash.
   - A database migration adds the look to the user record, following the expand/contract policy. An unknown saved look falls back to Typewriter.
+  - *Status: built on branch `story-1.3-look-follows-account`, awaiting review. The owner chose the design: mini-scene cards, live preview, "Welcome to Cold Open", and its own page (2026-12-11).*
 - **1.4 Project members, roles and access** (M).
   - A project has one **owner** and at most one **co-writer**, recorded in `project_members`. A migration adds the co-writer role, following the expand/contract policy.
   - A co-writer can do everything with a project's contents: write, comment, export, save drafts and restore versions. Only the owner can add or remove the co-writer, duplicate the project, and delete or restore it. (Duplicating is owner-only so a co-writer can't keep a full copy on the server after being removed.)
