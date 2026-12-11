@@ -1,7 +1,8 @@
 <script lang="ts">
-	// The sign-in page (story 1.2), laid out as a screenplay title page: the title centred a third
-	// of the way down, and the sign-in button where the writer's contact details would go, bottom
-	// left. The page is in the writer's look and theme, like every page.
+	// The sign-in page (story 1.2), laid out as a screenplay title page: the title a third of the
+	// way down and the sign-in button at the foot, both centred on the page. A printed page's wider
+	// binding margin is left out, as on screen it only made the page look off-centre. The page is
+	// in the writer's look and theme, like every page.
 	import '@fontsource/courier-prime/400.css';
 	import '@fontsource/courier-prime/700.css';
 	import { APP_NAME, pageTitle } from '#lib';
@@ -50,8 +51,7 @@
 		flex-direction: column;
 		width: var(--sheet);
 		aspect-ratio: 8.5 / 11;
-		padding: calc(var(--sheet) * 0.12) calc(var(--sheet) * 0.1) calc(var(--sheet) * 0.1)
-			calc(var(--sheet) * 0.15);
+		padding: calc(var(--sheet) * 0.12) calc(var(--sheet) * 0.125) calc(var(--sheet) * 0.1);
 		background: var(--page);
 		box-shadow: var(--shadow-page);
 		color: var(--ink);
@@ -79,8 +79,9 @@
 	.contact-block {
 		display: flex;
 		flex-direction: column;
-		align-items: flex-start;
+		align-items: center;
 		gap: 1rem;
+		text-align: center;
 		margin-top: auto;
 	}
 	/* The look's focus colour is chosen for the workspace and panels; on the page, ink shows. */
