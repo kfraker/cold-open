@@ -89,7 +89,7 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
   - Signed out (the sign-in page) and in the demo, the look is still remembered on the device, as in 1.1.
   - The account's look is applied on the server, so pages arrive in the right colours with no flash.
   - A database migration adds the look to the user record, following the expand/contract policy. An unknown saved look falls back to Typewriter.
-  - *Status: built on branch `story-1.3-look-follows-account`, awaiting review. The owner chose the design: mini-scene cards, live preview, "Welcome to Cold Open", and its own page (2026-12-11).*
+  - *Status: merged to `dev` in #45 and checked by the owner on the preview (2026-12-11). The owner chose the design: mini-scene cards, live preview, "Welcome to Cold Open", and its own page (2026-12-11). Follow-ups from the owner's check: the live preview mostly changes the background, so a look's highlight colour is hard to see outside its card; and an eighth look would even up the rows of cards.*
 - **1.4 Project members, roles and access** (M).
   - A project has one **owner** and at most one **co-writer**, recorded in `project_members`. A migration adds the co-writer role, following the expand/contract policy.
   - A co-writer can do everything with a project's contents: write, comment, export, save drafts and restore versions. Only the owner can add or remove the co-writer, duplicate the project, and delete or restore it. (Duplicating is owner-only so a co-writer can't keep a full copy on the server after being removed.)
@@ -97,6 +97,7 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
   - Only someone on the allow-list who has signed in at least once can be made a co-writer; otherwise the owner is told to ask them to sign in first. A second co-writer is refused, by the access layer and by a database constraint, so two requests at the same moment can't both succeed (tested). (The screens for adding and removing a co-writer come in 4.1; this story builds the rules, tested with a co-writer set up by the tests.)
   - As a signed-in user who isn't a member, every page, API and export URL for someone else's project returns "not found," the same as a project that doesn't exist (threat T1). As a co-writer, owner-only actions are refused.
   - Removing a member ends their access from their next request.
+  - *Status: built on branch `story-1.4-project-access`, awaiting review (2026-12-11). Pages, API and export URLs don't exist yet, so T1's "not found" is tested on the access module; each project page adds its own browser test as it arrives.*
 - **1.5 Project list** (M).
   - Shows each project's title, script type, page count and when it was last edited, newest first.
   - Projects shared with you appear too, marked with the owner's name.

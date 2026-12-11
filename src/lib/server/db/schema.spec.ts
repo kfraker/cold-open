@@ -65,3 +65,20 @@ describe('the sign-in tables', () => {
 		expect(schema.sessions.token.isUnique).toBe(true);
 	});
 });
+
+describe('project memberships (story 1.4)', () => {
+	it('go with their project or their writer when either is deleted', () => {
+		const references = getTableConfig(schema.projectMembers).foreignKeys.map((foreignKey) => {
+			const reference = foreignKey.reference();
+			return {
+				columns: reference.columns.map((c) => c.name),
+				table: reference.foreignTable,
+				onDelete: foreignKey.onDelete
+			};
+		});
+		expect(references).toEqual([
+			{ columns: ['project_id'], table: schema.projects, onDelete: 'cascade' },
+			{ columns: ['user_id'], table: schema.users, onDelete: 'cascade' }
+		]);
+	});
+});

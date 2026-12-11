@@ -26,6 +26,7 @@ import {
 import { isAllowed, parseAllowedEmails } from '#lib/server/allow-list.ts';
 import { createAuth, type Auth } from '#lib/server/auth.ts';
 import { keepLookOnDevice } from '#lib/server/look.ts';
+import { projectsFor, type Database } from '#lib/server/projects.ts';
 import * as schema from '#lib/server/db/schema.ts';
 import { assertSettings, driverUrl } from '#lib/server/settings.ts';
 import {
@@ -51,7 +52,7 @@ export const init: ServerInit = () => {
 	allowedEmails = parseAllowedEmails(ALLOWED_EMAILS);
 	// Pooled, so `prepare: false`: Neon's pooler doesn't keep sessions. postgres.js connects on the
 	// first query, so pages that don't need the database never open a connection.
-	const db = drizzle(postgres(driverUrl(DATABASE_URL), { prepare: false }), { schema });
+	db = drizzle(postgres(driverUrl(DATABASE_URL), { prepare: false }), { schema });
 	auth = createAuth({
 		database: drizzleAdapter(db, { provider: 'pg', schema, usePlural: true }),
 		secret: BETTER_AUTH_SECRET,
@@ -67,6 +68,7 @@ export const init: ServerInit = () => {
 // Set up once the settings are checked, before the first request.
 let allowedEmails: Set<string>;
 let auth: Auth;
+let db: Database;
 
 // Story 1.2: every page needs a signed-in writer, except the few in sign-in.ts. Signed out, a
 // private page sends the browser to the sign-in page, which brings it back afterwards.
@@ -99,6 +101,8 @@ const signIn: Handle = async ({ event, resolve }) => {
 		session = null;
 	}
 	event.locals.user = session?.user ?? null;
+	// Story 1.4: the only way pages reach projects, as this writer.
+	event.locals.projects = session ? projectsFor(db, session.user, allowedEmails) : null;
 
 	if (!session && !isPublicPath(pathname)) redirect(303, signInUrl(pathname + event.url.search));
 	// Already signed in (perhaps in another tab): straight on to the page sign-in would go to.

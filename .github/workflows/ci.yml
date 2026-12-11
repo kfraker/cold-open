@@ -41,8 +41,11 @@ jobs:
           POSTGRES_USER: ci
           POSTGRES_HOST_AUTH_METHOD: trust
           POSTGRES_DB: cold_open_sandbox
+        # 5432 for the migration tests; 54328 is where the unit tests look for a database
+        # (scripts/unit-test-database.ts, story 1.4), which makes a fresh one of its own there.
         ports:
           - 5432:5432
+          - 54328:5432
         options: >-
           --health-cmd "pg_isready -U ci -d cold_open_sandbox"
           --health-interval 2s

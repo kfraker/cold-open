@@ -2,6 +2,10 @@
 
 Key decisions behind Cold Open and why they were made. Newest first. The decisions from initial planning (2026-11-03) were made before any code was written.
 
+## Unit tests use a real Postgres for the access rules (2026-12-11)
+**Decision:** the project access tests (story 1.4) run against a real, throwaway Postgres 18, not a mocked database. `scripts/unit-test-database.ts` makes a fresh, migrated database for each run: on CI's existing Postgres service, or on a copy of `embedded-postgres` it starts itself (already used by the browser tests).
+**Why:** the most important rules (one owner, one co-writer, even when two requests arrive at once) are enforced by the database's own indexes. A mock can't prove that, and a test that races two real requests can. It needs nothing new: no new package, service or account.
+
 ## Sign-in: Better Auth instead of Auth.js (2026-12-08)
 **Decision:** sign-in uses Better Auth (MIT), with Google as the only way in, in place of Auth.js. It runs through Cold Open's own code: `src/lib/server/auth.ts` sets it up, `src/hooks.server.ts` checks every request, and the tables are ordinary Drizzle tables with ordinary migrations. On top of Better Auth's defaults:
 - **The allow-list is checked three times:** before an account is created, on every Google sign-in (with what Google says now), and on every request. An email must be on `ALLOWED_EMAILS` and verified by Google. A missing or empty list lets no one in.

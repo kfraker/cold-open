@@ -15,6 +15,13 @@
       "when": 1797020645384,
       "tag": "0001_account_look",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797025959232,
+      "tag": "0002_projects",
+      "breakpoints": true
     }
   ]
 }
