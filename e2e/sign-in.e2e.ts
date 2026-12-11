@@ -47,9 +47,26 @@ test('the title page keeps its own margins on a wide screen', async ({ page, isM
 		await page.goto('/sign-in');
 		const sheet = (await page.getByRole('article').boundingBox())!;
 		const title = (await page.locator('.title-block').boundingBox())!;
-		// The margins are 15% left and 10% right of the page, as on a printed title page.
+		// The margins are 12.5% of the page's width on each side.
 		expect(title.width, `${width}px window`).toBeCloseTo(sheet.width * 0.75, -1);
-		expect(title.x - sheet.x, `${width}px window`).toBeCloseTo(sheet.width * 0.15, -1);
+		expect(title.x - sheet.x, `${width}px window`).toBeCloseTo(sheet.width * 0.125, -1);
+	}
+});
+
+// Found on the preview: the page's wider left margin (a printed page's binding margin) put the
+// title off the page's middle, and the button sat bottom left. The owner chose to centre both.
+test('the title and the sign-in button are centred on the page', async ({ page }) => {
+	await page.goto('/sign-in');
+	const sheet = (await page.getByRole('article').boundingBox())!;
+	const middle = (box: { x: number; width: number }) => box.x + box.width / 2;
+	const heading = page.getByRole('heading', { name: 'Cold Open' });
+	const button = page.getByRole('button', { name: 'Sign in with Google' });
+	for (const [name, part] of [
+		['title', heading],
+		['button', button]
+	] as const) {
+		const box = (await part.boundingBox())!;
+		expect(Math.abs(middle(box) - middle(sheet)), name).toBeLessThan(2);
 	}
 });
 
