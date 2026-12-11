@@ -4,6 +4,7 @@ import { getAuthTables } from 'better-auth/db';
 import { getTableColumns } from 'drizzle-orm';
 import { getTableConfig } from 'drizzle-orm/pg-core';
 import { describe, expect, it } from 'vitest';
+import { projectMembers, projects } from './project-tables.ts';
 import * as schema from './schema';
 
 /** Our table for each Better Auth model (the adapter's `usePlural`). */
@@ -63,5 +64,22 @@ describe('the sign-in tables', () => {
 	it('make emails and session tokens unique', () => {
 		expect(schema.users.email.isUnique).toBe(true);
 		expect(schema.sessions.token.isUnique).toBe(true);
+	});
+});
+
+describe('project memberships (story 1.4)', () => {
+	it('go with their project, and keep a writer who is on one from being deleted', () => {
+		const references = getTableConfig(projectMembers).foreignKeys.map((foreignKey) => {
+			const reference = foreignKey.reference();
+			return {
+				columns: reference.columns.map((c) => c.name),
+				table: reference.foreignTable,
+				onDelete: foreignKey.onDelete
+			};
+		});
+		expect(references).toEqual([
+			{ columns: ['project_id'], table: projects, onDelete: 'cascade' },
+			{ columns: ['user_id'], table: schema.users, onDelete: 'restrict' }
+		]);
 	});
 });

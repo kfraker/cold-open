@@ -1,0 +1,52 @@
+// The project tables (story 1.4), in a file of their own so access to them can be checked: only
+// src/lib/server/projects.ts, which checks the signed-in writer's membership and role first, may
+// import this file, and a test fails if anything else does (projects.spec.ts). They're not in the
+// app's Drizzle schema (schema.ts) either, so `db.query.projects` doesn't exist.
+import { sql } from 'drizzle-orm';
+import { check, index, pgTable, primaryKey, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { createdAt, updatedAt, users } from './schema.ts';
+
+/** A script project. Its script, title page, notes and the rest arrive in later epics. */
+export const projects = pgTable('projects', {
+	id: uuid('id').primaryKey().defaultRandom(),
+	title: text('title').notNull(),
+	/** A script type's id, such as `feature` (Epic 2). */
+	scriptType: text('script_type').notNull(),
+	createdAt: createdAt(),
+	updatedAt: updatedAt()
+});
+
+/** The roles on a project: one owner, and at most one co-writer. */
+export const ROLES = ['owner', 'co-writer'] as const;
+
+/**
+ * Who can open a project, and as what. A project has exactly one owner, and the database itself
+ * refuses a second owner or a second co-writer, so two requests at the same moment can't both
+ * add one. Deleting a project deletes its memberships. A writer who is on a project can't be
+ * deleted: whatever deletes them must first decide what happens to the project, so a project is
+ * never left without an owner (found in review, PR #46).
+ */
+export const projectMembers = pgTable(
+	'project_members',
+	{
+		projectId: uuid('project_id')
+			.notNull()
+			.references(() => projects.id, { onDelete: 'cascade' }),
+		userId: text('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'restrict' }),
+		role: text('role', { enum: ROLES }).notNull(),
+		createdAt: createdAt()
+	},
+	(table) => [
+		primaryKey({ name: 'project_members_pk', columns: [table.projectId, table.userId] }),
+		index('project_members_user_id_idx').on(table.userId),
+		check('project_members_role_check', sql`${table.role} in ('owner', 'co-writer')`),
+		uniqueIndex('project_members_one_owner_idx')
+			.on(table.projectId)
+			.where(sql`${table.role} = 'owner'`),
+		uniqueIndex('project_members_one_co_writer_idx')
+			.on(table.projectId)
+			.where(sql`${table.role} = 'co-writer'`)
+	]
+);

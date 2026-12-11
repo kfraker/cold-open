@@ -48,6 +48,7 @@ What changed in each version, in plain language, one line per change. The [chang
 - The sign-in page's title and button are now centred on the page.
 - The first time you sign in, a welcome screen lets you choose your look, showing each one as a small scene in its own colours.
 - Your look is saved to your account, so it's the same on every device you sign in on. Light or dark still follows each device.
+- Behind the scenes, projects now have an owner and at most one co-writer, and nobody else can open them or even tell they exist. The screens come with the project list.
 - Changed the plan so you can write with a partner: at the same time with live cursors and comments, or apart, with offline work merged. It comes straight after the first real release.
 - Planned Fountain import for the first real release, so existing scripts can come in.
 - Planned bold, italic and underline in scripts.

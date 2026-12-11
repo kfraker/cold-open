@@ -9,6 +9,8 @@ declare global {
 			auth: import('#lib/server/auth.ts').Auth;
 			/** The signed-in writer, or null on the few pages open to anyone (sign-in.ts). */
 			user: import('#lib/server/auth.ts').Auth['$Infer']['Session']['user'] | null;
+			/** The signed-in writer's projects (story 1.4), the only way to reach them; null signed out. */
+			projects: import('#lib/server/projects.ts').Projects | null;
 		}
 		// interface PageData {}
 		// interface PageState {}

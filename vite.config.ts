@@ -80,6 +80,8 @@ export default defineConfig({
 				test: {
 					name: 'server',
 					environment: 'node',
+					// A throwaway Postgres for the tests that need one (story 1.4).
+					globalSetup: ['scripts/unit-test-database.ts'],
 					include: ['src/**/*.{test,spec}.{js,ts}', 'scripts/**/*.{test,spec}.ts'],
 					exclude: ['src/**/*.svelte.{test,spec}.{js,ts}']
 				}

@@ -44,7 +44,7 @@ flowchart LR
 | `users` | Email, name, picture, whether Google verified the email, and the writer's look (empty until chosen on the welcome screen, story 1.3). Only allow-listed writers get a row. |
 | `sessions`, `accounts`, `verifications` | Sign-in (story 1.2, Better Auth): a signed-in browser's session; the Google account each writer signs in with (Google's account id, never its tokens); short-lived sign-in checks |
 | `projects` | Title, script type, title page fields, timestamps |
-| `project_members` | Project, user, role (`owner` or `co-writer`), and when they last opened the comments. A partial unique index allows only one co-writer per project. |
+| `project_members` | Project, user, role (`owner` or `co-writer`), and when they last opened the comments (added with comments, Epic 4). Partial unique indexes allow one owner and one co-writer per project. Only `src/lib/server/projects.ts` reads or writes it and `projects`, which live in `db/project-tables.ts` (story 1.4). A writer who is on a project can't be deleted, so a project never loses its owner. |
 | `scripts` | Project, current document, and its change history in the form chosen by spike 2.S, with the writer who made each change |
 | `comments` | Project, the text they're attached to, author, body (plain text), replies, resolved or not |
 | `script_types` | Custom type definitions (JSON), owner |

@@ -9,8 +9,10 @@ import { boolean, index, pgTable, text, timestamp, uniqueIndex } from 'drizzle-o
 // by these property names, so each property matches a Better Auth field name. The columns
 // themselves are snake_case, like every table here.
 
-const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
-const updatedAt = () => timestamp('updated_at', { withTimezone: true }).notNull().defaultNow();
+export const createdAt = () =>
+	timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
+export const updatedAt = () =>
+	timestamp('updated_at', { withTimezone: true }).notNull().defaultNow();
 
 /** A writer who has signed in at least once. Only allow-listed Google accounts get a row. */
 export const users = pgTable('users', {
