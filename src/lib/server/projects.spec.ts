@@ -9,6 +9,7 @@ import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import { afterAll, describe, expect, inject, it } from 'vitest';
+import { projectMembers, projects } from './db/project-tables.ts';
 import * as schema from './db/schema.ts';
 import { NOT_FOUND, OWNER_ONLY, projectsFor, type Database } from './projects.ts';
 
@@ -122,6 +123,12 @@ describe('adding a co-writer', () => {
 		expect(await owner.projects.addCoWriter(id, owner.email)).toBe('is-owner');
 	});
 
+	it('says so when the co-writer is added again', async () => {
+		// Found in review (PR #46): a repeated request answered as if someone else held the place.
+		const { owner, partner, id } = await project();
+		expect(await owner.projects.addCoWriter(id, partner.email)).toBe('already-co-writer');
+	});
+
 	it('refuses a second co-writer', async () => {
 		const { owner, stranger, id } = await project();
 		expect(await owner.projects.addCoWriter(id, stranger.email)).toBe('has-co-writer');
@@ -147,8 +154,8 @@ describe('adding a co-writer', () => {
 			expect(results.sort()).toEqual(['added', 'has-co-writer']);
 			const members = await db
 				.select()
-				.from(schema.projectMembers)
-				.where(eq(schema.projectMembers.projectId, id));
+				.from(projectMembers)
+				.where(eq(projectMembers.projectId, id));
 			expect(members.filter((m) => m.role === 'co-writer')).toHaveLength(1);
 		}
 	});
@@ -175,34 +182,46 @@ describe('the database itself', () => {
 		});
 	});
 
-	it("removes memberships along with a project or a writer's account", async () => {
-		const { partner, id } = await project();
+	it("won't delete a writer who is on a project, so no project loses its owner", async () => {
+		// Found in review (PR #46): deleting an owner's account left their project with no owner.
+		const { owner, partner, id } = await project();
+		for (const writer of [owner, partner])
+			await expect(
+				db.delete(schema.users).where(eq(schema.users.id, writer.id))
+			).rejects.toMatchObject({
+				cause: { constraint_name: 'project_members_user_id_users_id_fk' }
+			});
+		await owner.projects.removeCoWriter(id);
 		await db.delete(schema.users).where(eq(schema.users.id, partner.id));
-		expect(await client`select 1 from project_members where user_id = ${partner.id}`).toHaveLength(
-			0
-		);
-		await db.delete(schema.projects).where(eq(schema.projects.id, id));
+		expect(await client`select 1 from users where id = ${partner.id}`).toHaveLength(0);
+	});
+
+	it('removes memberships along with their project', async () => {
+		const { id } = await project();
+		await db.delete(projects).where(eq(projects.id, id));
 		expect(await client`select 1 from project_members where project_id = ${id}`).toHaveLength(0);
 	});
 });
 
-// "Every project query goes through one module" (story 1.4): nothing else in the app may name the
-// project tables, by Drizzle or in SQL.
+// "Every project query goes through one module" (story 1.4): only the access module may import the
+// project tables, and no other server code may name them in SQL. Found in review (PR #46): an
+// earlier version matched names, which missed `const { projects } = tables` and flagged ordinary
+// words in comments.
 describe('the project tables', () => {
-	const DIRECT = [
-		/\bprojectMembers\b/,
-		/\bproject_members\b/,
-		/\b(?:schema|query)\.projects\b/,
-		/import\s*\{[^}]*\bprojects\b[^}]*\}\s*from\s*['"][^'"]*db\/schema/,
-		/\b(?:from|into|update|join|table)\s+"?projects\b"?/i
-	];
-	const reachesDirectly = (code: string) => DIRECT.some((pattern) => pattern.test(code));
-	// The access module, the schema that defines the tables, and the tests of both. (The schema's
-	// test only inspects the table definitions.)
+	const IMPORTS_TABLES = /project-tables/;
+	const SQL = [/\bproject_members\b/, /\b(?:from|into|update|join|table)\s+"?projects\b/i];
+	const withoutComments = (code: string) =>
+		code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:\\])\/\/.*$/gm, '$1');
+	const reachesDirectly = (code: string) => {
+		const live = withoutComments(code);
+		return IMPORTS_TABLES.test(live) || SQL.some((pattern) => pattern.test(live));
+	};
+	// The access module, the tables themselves, and the tests of both. (The schema's test only
+	// inspects the table definitions.)
 	const ALLOWED = [
 		'src/lib/server/projects.ts',
 		'src/lib/server/projects.spec.ts',
-		'src/lib/server/db/schema.ts',
+		'src/lib/server/db/project-tables.ts',
 		'src/lib/server/db/schema.spec.ts'
 	];
 
@@ -218,18 +237,20 @@ describe('the project tables', () => {
 
 	it('are spotted however code reaches them directly', () => {
 		for (const code of [
-			'db.select().from(projectMembers)',
-			'db.query.projects.findMany()',
-			'tx.insert(schema.projects)',
-			"import { projects, users } from '#lib/server/db/schema.ts';",
+			"import { projects } from './db/project-tables.ts';",
+			"import * as tables from '#lib/server/db/project-tables.ts'; const { projects: p } = tables;",
+			"const { projectMembers } = await import('./db/project-tables');",
 			'sql`select * from projects`',
 			'sql`update "projects" set title = ${title}`',
-			'sql`delete from project_members`'
+			"client.unsafe('delete from project_members')"
 		])
 			expect(reachesDirectly(code), code).toBe(true);
 		for (const code of [
-			"import { users } from './db/schema.ts';",
-			'const projects = await list();'
+			"import * as schema from './db/schema.ts';",
+			'const projects = await list();',
+			'// remove the deleted one from projects shown',
+			'/* Import from projects folder */',
+			"const url = 'https://example.com/a'; // from projects"
 		])
 			expect(reachesDirectly(code), code).toBe(false);
 	});

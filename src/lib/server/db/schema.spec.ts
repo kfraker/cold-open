@@ -4,6 +4,7 @@ import { getAuthTables } from 'better-auth/db';
 import { getTableColumns } from 'drizzle-orm';
 import { getTableConfig } from 'drizzle-orm/pg-core';
 import { describe, expect, it } from 'vitest';
+import { projectMembers, projects } from './project-tables.ts';
 import * as schema from './schema';
 
 /** Our table for each Better Auth model (the adapter's `usePlural`). */
@@ -67,8 +68,8 @@ describe('the sign-in tables', () => {
 });
 
 describe('project memberships (story 1.4)', () => {
-	it('go with their project or their writer when either is deleted', () => {
-		const references = getTableConfig(schema.projectMembers).foreignKeys.map((foreignKey) => {
+	it('go with their project, and keep a writer who is on one from being deleted', () => {
+		const references = getTableConfig(projectMembers).foreignKeys.map((foreignKey) => {
 			const reference = foreignKey.reference();
 			return {
 				columns: reference.columns.map((c) => c.name),
@@ -77,8 +78,8 @@ describe('project memberships (story 1.4)', () => {
 			};
 		});
 		expect(references).toEqual([
-			{ columns: ['project_id'], table: schema.projects, onDelete: 'cascade' },
-			{ columns: ['user_id'], table: schema.users, onDelete: 'cascade' }
+			{ columns: ['project_id'], table: projects, onDelete: 'cascade' },
+			{ columns: ['user_id'], table: schema.users, onDelete: 'restrict' }
 		]);
 	});
 });
