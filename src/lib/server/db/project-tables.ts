@@ -3,7 +3,16 @@
 // import this file, and a test fails if anything else does (projects.spec.ts). They're not in the
 // app's Drizzle schema (schema.ts) either, so `db.query.projects` doesn't exist.
 import { sql } from 'drizzle-orm';
-import { check, index, pgTable, primaryKey, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import {
+	check,
+	index,
+	integer,
+	pgTable,
+	primaryKey,
+	text,
+	uniqueIndex,
+	uuid
+} from 'drizzle-orm/pg-core';
 import { createdAt, updatedAt, users } from './schema.ts';
 
 /** A script project. Its script, title page, notes and the rest arrive in later epics. */
@@ -12,6 +21,11 @@ export const projects = pgTable('projects', {
 	title: text('title').notNull(),
 	/** A script type's id, such as `feature` (Epic 2). */
 	scriptType: text('script_type').notNull(),
+	/**
+	 * How many pages the script runs to, for the project list (story 1.5). The pages are laid out in
+	 * the browser, so the editor saves the count with the script (Epic 2). Until then it's 0.
+	 */
+	pageCount: integer('page_count').notNull().default(0),
 	createdAt: createdAt(),
 	updatedAt: updatedAt()
 });

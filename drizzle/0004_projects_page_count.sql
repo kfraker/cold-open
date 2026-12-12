@@ -1,0 +1,1 @@
+ALTER TABLE "projects" ADD COLUMN "page_count" integer DEFAULT 0 NOT NULL;

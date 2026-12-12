@@ -29,6 +29,13 @@
       "when": 1797026736190,
       "tag": "0003_members_keep_writers",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797089456481,
+      "tag": "0004_projects_page_count",
+      "breakpoints": true
     }
   ]
 }

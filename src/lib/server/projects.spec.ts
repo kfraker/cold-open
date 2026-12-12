@@ -99,6 +99,67 @@ describe('the co-writer', () => {
 	});
 });
 
+describe('the project list (story 1.5)', () => {
+	/** Sets when a project was last edited. */
+	const editedAt = (id: string, when: string) =>
+		db
+			.update(projects)
+			.set({ updatedAt: new Date(when) })
+			.where(eq(projects.id, id));
+
+	it('is empty for a writer with no projects', async () => {
+		const newcomer = await signedIn('newcomer');
+		expect(await newcomer.projects.list()).toEqual([]);
+	});
+
+	it("has the writer's own projects and those shared with them, last edited first", async () => {
+		const writer = await signedIn('writer');
+		const { owner, partner, id: shared } = await project({ coWriter: false });
+		expect(await owner.projects.addCoWriter(shared, writer.email)).toBe('added');
+		const older = await writer.projects.create({ title: 'Pilot', scriptType: 'feature' });
+		const newer = await writer.projects.create({ title: 'The Heist', scriptType: 'feature' });
+		await editedAt(older.id, '2026-12-01T10:00:00Z');
+		await editedAt(shared, '2026-12-05T10:00:00Z');
+		await editedAt(newer.id, '2026-12-10T10:00:00Z');
+
+		expect(await writer.projects.list()).toEqual([
+			{
+				id: newer.id,
+				title: 'The Heist',
+				scriptType: 'feature',
+				pageCount: 0,
+				updatedAt: new Date('2026-12-10T10:00:00Z'),
+				sharedBy: null
+			},
+			expect.objectContaining({ id: shared, title: 'Night Shift', sharedBy: 'owner' }),
+			expect.objectContaining({ id: older.id, title: 'Pilot', sharedBy: null })
+		]);
+		// The owner sees it as their own, and nobody else sees it at all.
+		expect(await owner.projects.list()).toEqual([
+			expect.objectContaining({ id: shared, sharedBy: null })
+		]);
+		expect(await partner.projects.list()).toEqual([]);
+	});
+
+	it('keeps projects edited at the same moment in a fixed order', async () => {
+		const writer = await signedIn('writer');
+		const ids: string[] = [];
+		for (const title of ['A', 'B', 'C']) {
+			const { id } = await writer.projects.create({ title, scriptType: 'feature' });
+			await editedAt(id, '2026-12-10T10:00:00Z');
+			ids.push(id);
+		}
+		expect((await writer.projects.list()).map((p) => p.id)).toEqual(ids.toSorted());
+	});
+
+	it('drops a shared project once the co-writer is removed', async () => {
+		const { owner, partner, id } = await project();
+		expect(await partner.projects.list()).toHaveLength(1);
+		await owner.projects.removeCoWriter(id);
+		expect(await partner.projects.list()).toEqual([]);
+	});
+});
+
 describe('adding a co-writer', () => {
 	it('works for anyone on the allow-list who has signed in, whatever the email case', async () => {
 		const { owner, partner, id } = await project({ coWriter: false });
