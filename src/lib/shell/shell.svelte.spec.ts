@@ -202,6 +202,8 @@ describe('AppShell', () => {
 		banner?: Snippet<[boolean]>;
 		tools?: Snippet<[boolean]>;
 		bottom?: Snippet<[boolean]>;
+		navigator?: undefined;
+		details?: undefined;
 	};
 	function renderShell(preferences: Partial<Preferences> = {}, props: ShellProps = {}) {
 		const store = new PreferenceStore({ ...DEFAULTS, ...preferences });
@@ -249,6 +251,15 @@ describe('AppShell', () => {
 		await detailsButton.click();
 		expect(store.navigator).toBe('open');
 		expect(store.details).toBe('open');
+	});
+
+	it('leaves out the side panels and their buttons for a page without them', async () => {
+		renderShell({}, { navigator: undefined, details: undefined });
+		await expect.element(page.getByText('The script')).toBeVisible();
+		await expect.element(page.getByRole('button', { name: 'Settings' })).toBeVisible();
+		await expect.element(navButton).not.toBeInTheDocument();
+		await expect.element(detailsButton).not.toBeInTheDocument();
+		expect(document.querySelectorAll('aside')).toHaveLength(0);
 	});
 
 	it('draws collapsed panels as they were left', async () => {

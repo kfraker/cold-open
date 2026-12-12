@@ -2,6 +2,11 @@
 
 Key decisions behind Cold Open and why they were made. Newest first. The decisions from initial planning (2026-11-03) were made before any code was written.
 
+## Project list: a stored page count, and placeholder pages (2026-12-12)
+**Decision:** the project list (story 1.5) reads each project's page count from a `page_count` column, which the editor will save with the script (Epic 2); it's 0 until then. The cards lead to a placeholder project page, and "New project" to a placeholder, until the editor and story 1.6 replace them. The owner chose the cards, mixing shared projects into one list, relative dates and the top bar without side panels.
+**Why:** pages are laid out in the browser by the layout engine (spike 0.S), so the server can't count them without running it; saving the count with the script keeps the list one quick query. The placeholders keep every link working on the preview, and the project page gives threat T1 its first browser test now rather than in Epic 2.
+**Alternatives:** counting pages on the server from the script (needs the layout engine on the server); leaving cards unlinked until the editor (the list couldn't be used by keyboard, and T1 would wait for a browser test).
+
 ## Unit tests use a real Postgres for the access rules (2026-12-11)
 **Decision:** the project access tests (story 1.4) run against a real, throwaway Postgres 18, not a mocked database. `scripts/unit-test-database.ts` makes a fresh, migrated database for each run: on CI's existing Postgres service, or on a copy of `embedded-postgres` it starts itself (already used by the browser tests).
 **Why:** the most important rules (one owner, one co-writer, even when two requests arrive at once) are enforced by the database's own indexes. A mock can't prove that, and a test that races two real requests can. It needs nothing new: no new package, service or account.

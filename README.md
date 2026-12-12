@@ -2,7 +2,7 @@
 
 A professional script-writing web app. Write feature screenplays, TV scripts, stage plays and audio dramas, and the formatting is applied for you as you type. Each script lives in its own project, with its title page, characters and locations, notes, outline, beat board and revision history. Scripts export to PDF, Final Draft (`.fdx`) and Fountain.
 
-> **Status: foundation.** Planning is done, and the app skeleton exists: a placeholder page, formatting, lint and type checks, and the first tests. No features yet. This project is being planned and built to a written set of standards from the first commit, and the planning itself is part of the repo. See [What's here so far](#whats-here-so-far).
+> **Status: accounts and projects (Epic 1).** Planning and the foundation are done. On the test site you can sign in with an allowed Google account, choose a look, and see your project list; writing scripts comes next. This project is being planned and built to a written set of standards from the first commit, and the planning itself is part of the repo. See [What's here so far](#whats-here-so-far).
 
 ## Live link
 [cold-open-bay.vercel.app](https://cold-open-bay.vercel.app) is live, showing a placeholder page for now. A demo you can try without signing up is planned (Epic 9), and the planned address is `coldopen.kfraker.dev`.
@@ -34,13 +34,14 @@ Reasons for each choice are in the [decision log](docs/decisions.md).
 - database migrations applied to a throwaway Postgres, with a check that the schema and the migrations agree;
 - tests that the app refuses to start with missing or crossed settings, so it can never fall back to the real database;
 - the whole Google sign-in, run end to end in every browser against a real Postgres, with only Google itself faked: allowed accounts get in, everyone else is refused, and signing out ends the session on the server;
+- the project access rules, unit-tested against a real Postgres (one owner, at most one co-writer, even when two requests arrive at once), and a browser test that someone else's project is "not found", exactly like one that doesn't exist;
 - a performance budget: Lighthouse on mobile settings fails the run if a page loads too slowly or carries too much JavaScript, and a typing benchmark fails it if a keystroke in a 150-page script takes over 50 ms to appear (95th percentile). Both tables are added to each run's summary.
 
 The same formatting, lint and type checks also run before every commit.
 
 **Security scanning:** CodeQL scans the code and workflows on every pull request, and a pull request whose scan finds a high or critical alert can't merge into `main`. Dependabot watches dependencies and proposes updates weekly, and secret scanning blocks a push containing a recognised secret. `main` and `dev` change only through a pull request with every check passing, with no bypass for anyone ([rules](.github/rulesets/README.md), [security policy](SECURITY.md)).
 
-There are no features yet, so there are only a few tests. Most of them prove the checks above actually catch problems.
+Many of the tests so far prove the checks above actually catch problems; the rest cover sign-in, looks and the project list.
 
 **Real data stays separate:** local work and the preview use a sandbox database and show a SANDBOX badge; only the live site uses the real one. A setup pointed at the wrong database refuses to start ([how](docs/decisions.md#database-sandbox-2026-11-09)).
 

@@ -25,6 +25,15 @@ export const newcomer = (browser: string) => ({
 	name: 'New Writer'
 });
 
+/**
+ * A writer with projects of their own (story 1.5), one per browser, so one browser's projects never
+ * show up in another's list. Signed in once by accounts.setup.ts.
+ */
+export const lister = (browser: string) => ({
+	email: `projects-${browser}@example.com`,
+	name: 'Project Writer'
+});
+
 export const E2E_SETTINGS = {
 	APP_ENV: 'sandbox',
 	DATABASE_URL: `postgres://ci@127.0.0.1:${TEST_DATABASE_PORT}/cold_open_sandbox`,
@@ -32,7 +41,9 @@ export const E2E_SETTINGS = {
 	BETTER_AUTH_URL: 'http://127.0.0.1:4173',
 	GOOGLE_CLIENT_ID: 'browser-tests.apps.googleusercontent.com',
 	GOOGLE_CLIENT_SECRET: 'browser-tests-not-a-real-secret',
-	ALLOWED_EMAILS: [WRITER, PARTNER, ...BROWSERS.map(newcomer)].map((a) => a.email).join(', ')
+	ALLOWED_EMAILS: [WRITER, PARTNER, ...BROWSERS.map(newcomer), ...BROWSERS.map(lister)]
+		.map((a) => a.email)
+		.join(', ')
 };
 
 /**

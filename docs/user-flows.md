@@ -12,7 +12,7 @@ Every goal a person can achieve in Cold Open, and the devices each one must be p
 | F01 | Sign in with an allowed Google account and land on my projects | D, P | 1.2 | Covered |
 | F02 | Be refused sign-in with an account that isn't on the allow-list | D, P | 1.2 | Covered |
 | F03 | Sign out | D, P | 1.2 | Covered |
-| F04 | See my projects, newest first, or a welcome when there are none | D, P | 1.5 | Gap |
+| F04 | See my projects, newest first, or a welcome when there are none | D, P | 1.5 | Covered |
 | F05 | Create a project with a title and script type, and start writing | D, P | 1.6 | Gap |
 | F06 | Rename a project | D, P | 1.7 | Gap |
 | F07 | Duplicate a project | D, P | 1.7 | Gap |
@@ -109,6 +109,9 @@ Imports are desktop only for v1.0.0: script files are rarely on a phone, and pho
 **F03** Sign out
 - `sign-in.e2e.ts › I sign out, and the old session no longer works`
 
+**F04** See my projects, newest first, or a welcome when there are none
+- `projects.e2e.ts › I see my projects and those shared with me, newest first, or a welcome when there are none`
+
 **F36** Switch theme and collapse or open the side panels, and find them as I left them
 - `shell.e2e.ts › the theme and side panels are as I left them`
 
@@ -116,4 +119,4 @@ Imports are desktop only for v1.0.0: script files are rarely on a phone, and pho
 - `welcome.e2e.ts › I choose a look when I first sign in, and it follows me to my other devices`
 
 ## Summary
-**10 of 88 flow-by-device pairs covered (11%).** 5 of 46 flows are covered on every device they need.
+**12 of 88 flow-by-device pairs covered (14%).** 6 of 46 flows are covered on every device they need.

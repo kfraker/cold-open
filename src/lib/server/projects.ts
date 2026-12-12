@@ -12,7 +12,8 @@
 // - Membership is looked up on every call, never remembered, so removing a member ends their
 //   access at their next request.
 import { error } from '@sveltejs/kit';
-import { and, eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import { isAllowed } from './allow-list.ts';
 import { projectMembers, projects, ROLES } from './db/project-tables.ts';
@@ -28,6 +29,18 @@ export type Project = typeof projects.$inferSelect;
 export interface Membership {
 	project: Project;
 	role: Role;
+}
+
+/** A project as the project list shows it (story 1.5). */
+export interface ProjectSummary {
+	id: string;
+	title: string;
+	scriptType: string;
+	pageCount: number;
+	/** When it was last edited. */
+	updatedAt: Date;
+	/** The owner's name, when the project is shared with the writer; null when it's their own. */
+	sharedBy: string | null;
 }
 
 /** The answer for a project that doesn't exist and for one that isn't yours: always the same. */
@@ -71,6 +84,32 @@ export function projectsFor(db: Database, writer: { id: string }, allowedEmails:
 
 	return {
 		open,
+
+		/** Every project the writer is a member of, last edited first. */
+		async list(): Promise<ProjectSummary[]> {
+			const owners = alias(projectMembers, 'owners');
+			const rows = await db
+				.select({
+					id: projects.id,
+					title: projects.title,
+					scriptType: projects.scriptType,
+					pageCount: projects.pageCount,
+					updatedAt: projects.updatedAt,
+					role: projectMembers.role,
+					owner: users.name
+				})
+				.from(projectMembers)
+				.innerJoin(projects, eq(projects.id, projectMembers.projectId))
+				.innerJoin(owners, and(eq(owners.projectId, projects.id), eq(owners.role, 'owner')))
+				.innerJoin(users, eq(users.id, owners.userId))
+				.where(eq(projectMembers.userId, writer.id))
+				// The id settles ties, so projects edited at the same moment keep their order.
+				.orderBy(desc(projects.updatedAt), projects.id);
+			return rows.map(({ role, owner, ...project }) => ({
+				...project,
+				sharedBy: role === 'owner' ? null : owner
+			}));
+		},
 
 		/** A new project, owned by the writer. */
 		async create(fields: { title: string; scriptType: string }): Promise<Project> {
