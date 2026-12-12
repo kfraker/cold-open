@@ -1,0 +1,2 @@
+ALTER TABLE "projects" ADD COLUMN "page_count" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "projects" ADD CONSTRAINT "projects_page_count_check" CHECK ("projects"."page_count" >= 0);

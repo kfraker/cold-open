@@ -10,7 +10,7 @@
 	import { getPreferences } from './preferences.svelte.ts';
 
 	// The app's frame (story 1.1): a top bar, the navigator on the left, the workspace, and the
-	// details panel on the right. On a desktop the side panels collapse, and the writer finds them as
+	// details panel on the right. Pages without side panels (the project list) leave them out. On a desktop the side panels collapse, and the writer finds them as
 	// they left them. In narrower windows they become drawers that open over the workspace. The top
 	// bar holds the Settings menu (look and theme) and a quick light/dark toggle.
 	type Props = {
@@ -26,10 +26,13 @@
 		title: Snippet;
 		/** The top bar's page-specific controls. Given whether a drawer is open. */
 		tools?: Snippet<[boolean]>;
-		/** The navigator's contents. Given a function that closes an open drawer. */
-		navigator: Snippet<[(options?: { returnFocus?: boolean }) => void]>;
-		/** The details panel's contents. */
-		details: Snippet;
+		/**
+		 * The navigator's contents. Given a function that closes an open drawer. Without it the page
+		 * has no navigator, and no button for it (the project list).
+		 */
+		navigator?: Snippet<[(options?: { returnFocus?: boolean }) => void]>;
+		/** The details panel's contents. Without it, no details panel or button. */
+		details?: Snippet;
 		/** The workspace's contents. */
 		children: Snippet;
 		/** Below the workspace, such as the phone element bar. Given whether a drawer is open. */
@@ -142,13 +145,15 @@
 	{@render banner?.(drawerOpen)}
 
 	<header class="topbar">
-		<IconButton
-			label="Navigator"
-			icon="navigator"
-			aria-expanded={navShown}
-			aria-controls="navigator"
-			onclick={toggleNav}
-		/>
+		{#if navigator}
+			<IconButton
+				label="Navigator"
+				icon="navigator"
+				aria-expanded={navShown}
+				aria-controls="navigator"
+				onclick={toggleNav}
+			/>
+		{/if}
 		<div class="title">{@render title()}</div>
 		<!-- While a drawer is open only the two panel buttons stay usable up here. -->
 		{@render tools?.(drawerOpen)}
@@ -171,28 +176,32 @@
 			inert={drawerOpen}
 			onclick={() => preferences.set('theme', theme === 'dark' ? 'light' : 'dark')}
 		/>
-		<IconButton
-			label="Details"
-			icon="details"
-			aria-expanded={detailsShown}
-			aria-controls="details"
-			onclick={toggleDetails}
-		/>
+		{#if details}
+			<IconButton
+				label="Details"
+				icon="details"
+				aria-expanded={detailsShown}
+				aria-controls="details"
+				onclick={toggleDetails}
+			/>
+		{/if}
 	</header>
 
 	<div class="body">
-		<aside
-			id="navigator"
-			class="panel navigator"
-			class:drawer={navIsDrawer}
-			hidden={!navShown}
-			inert={drawerOpen && !navDrawer}
-			tabindex="-1"
-			bind:this={navPanel}
-			aria-label="Navigator"
-		>
-			{@render navigator(closeDrawers)}
-		</aside>
+		{#if navigator}
+			<aside
+				id="navigator"
+				class="panel navigator"
+				class:drawer={navIsDrawer}
+				hidden={!navShown}
+				inert={drawerOpen && !navDrawer}
+				tabindex="-1"
+				bind:this={navPanel}
+				aria-label="Navigator"
+			>
+				{@render navigator(closeDrawers)}
+			</aside>
+		{/if}
 
 		<!-- The workspace scrolls on its own, so keyboard users need to be able to focus it to scroll
 		     (WCAG 2.1.1). In the editor the script itself takes focus. -->
@@ -201,18 +210,20 @@
 			{@render children()}
 		</main>
 
-		<aside
-			id="details"
-			class="panel details"
-			class:drawer={detailsIsDrawer}
-			hidden={!detailsShown}
-			inert={drawerOpen && !detailsDrawer}
-			tabindex="-1"
-			bind:this={detailsPanel}
-			aria-label="Details"
-		>
-			{@render details()}
-		</aside>
+		{#if details}
+			<aside
+				id="details"
+				class="panel details"
+				class:drawer={detailsIsDrawer}
+				hidden={!detailsShown}
+				inert={drawerOpen && !detailsDrawer}
+				tabindex="-1"
+				bind:this={detailsPanel}
+				aria-label="Details"
+			>
+				{@render details()}
+			</aside>
+		{/if}
 
 		{#if drawerOpen}
 			<button class="backdrop" type="button" aria-label="Close panel" onclick={() => closeDrawers()}

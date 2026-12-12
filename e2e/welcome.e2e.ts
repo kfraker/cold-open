@@ -84,6 +84,10 @@ test(
 			for (const device of [other, page]) {
 				await settle(device);
 				await device.goto('/');
+				// Tapped 80ms after the page opened, before it had started up, Sign out was cancelled by
+				// a reload of the page (CI, iPhone, PR #47). Let the page start up first.
+				await expect(device.getByTestId('app-shell')).toHaveClass(/\bready\b/);
+				await settle(device);
 				await device.getByRole('button', { name: 'Sign out' }).click();
 				await expect(device).toHaveURL(/\/sign-in$/);
 				await expect(lookOf(device)).toHaveAttribute('data-look', 'noir');

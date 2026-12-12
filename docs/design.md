@@ -21,6 +21,8 @@ The look, the theme and which panels are open are kept in cookies on the device 
 
 **Welcome screen** (`/welcome`, story 1.3): the first time a writer signs in, they choose a look from seven cards, each a small scene (workspace, accent stripe and a script page) in that look's own colours, in the device's theme. Typewriter starts chosen; choosing a card turns the whole screen to that look at once, and "Continue" saves it. The cards are native radio buttons, four across on a desktop and two on a phone.
 
+**Project list** (`/`, story 1.5): the app's top bar without the side panels, with Sign out beside Settings. Projects are cards in a grid, last edited first, three or four across on a desktop; on a phone, one per row, with a small title page beside the details. Each card shows a small title page in the look's colours, the title, the script type and page count, and when it was last edited ("2 hours ago", "yesterday", then the date; hover or focus shows the full date and time, and Escape hides it). A project shared with you has a "Shared by" pill in the accent colour. With no projects, a short welcome and a "New project" button.
+
 ## Looks and themes
 
 A look is a pair of palettes, light and dark, and nothing else. All seven share one layout, font and set of shapes.

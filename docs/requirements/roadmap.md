@@ -97,12 +97,13 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
   - Only someone on the allow-list who has signed in at least once can be made a co-writer; otherwise the owner is told to ask them to sign in first. A second co-writer is refused, by the access layer and by a database constraint, so two requests at the same moment can't both succeed (tested). (The screens for adding and removing a co-writer come in 4.1; this story builds the rules, tested with a co-writer set up by the tests.)
   - As a signed-in user who isn't a member, every page, API and export URL for someone else's project returns "not found," the same as a project that doesn't exist (threat T1). As a co-writer, owner-only actions are refused.
   - Removing a member ends their access from their next request.
-  - *Status: built on branch `story-1.4-project-access`, awaiting review (2026-12-11). Pages, API and export URLs don't exist yet, so T1's "not found" is tested on the access module; each project page adds its own browser test as it arrives.*
+  - *Status: merged to `dev` in #46 (2026-12-11); nothing visible to check on the preview. Pages, API and export URLs don't exist yet, so T1's "not found" is tested on the access module; each project page adds its own browser test as it arrives.*
 - **1.5 Project list** (M).
   - Shows each project's title, script type, page count and when it was last edited, newest first.
   - Projects shared with you appear too, marked with the owner's name.
   - With no projects, it shows a short welcome and a "New project" button.
   - Works by keyboard and on phone sizes.
+  - *Status: built on `story-1.5-project-list`; waiting for review. Cards open a placeholder project page, and "New project" a placeholder, until the editor (Epic 2) and 1.6.*
 - **1.6 Create a project** (S).
   - "New project" asks for a title and a script type, offering only the types available so far. It then opens the editor on an empty script whose first element is the type's starting element (a scene heading for screenplays).
   - A blank title is refused with a message beside the field.

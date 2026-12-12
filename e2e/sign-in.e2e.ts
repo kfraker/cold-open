@@ -118,6 +118,10 @@ test(
 		const session = (await context.cookies()).filter((c) => c.name.includes('session_token'));
 		expect(session).toHaveLength(1);
 
+		// Tapped before the page has started up, Sign out can be cancelled by a reload of the page
+		// (welcome.e2e.ts, CI, PR #47), so let it start up first.
+		await expect(page.getByTestId('app-shell')).toHaveClass(/\bready\b/);
+		await settle(page);
 		await page.getByRole('button', { name: 'Sign out' }).click();
 		await expect(page).toHaveURL(/\/sign-in$/);
 		await settle(page);

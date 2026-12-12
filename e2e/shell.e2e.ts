@@ -80,6 +80,9 @@ test('Settings changes the look of every page, and remembers it', async ({ page 
 	const library = findLook('library')!.dark;
 	await expect(page.locator('html')).toHaveAttribute('data-look', 'library');
 	await expect(page.locator('body')).toHaveCSS('background-color', rgb(library.workspace));
+	// Leaving before the page has started up cancels its startup script, and Firefox reports that
+	// as an error. It failed this way in CI, where the runner is slower.
+	await page.waitForLoadState('networkidle');
 
 	// System goes back to following the device.
 	await openShell(page);
