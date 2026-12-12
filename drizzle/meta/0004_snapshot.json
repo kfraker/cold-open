@@ -1,5 +1,5 @@
 {
-  "id": "c1e0b6b5-8725-4d98-8970-3ec9d116ac40",
+  "id": "a88729e4-0728-4df3-bb7e-5c70021adc15",
   "prevId": "6840b8aa-b48b-4811-972a-7e0ab9ffb297",
   "version": "7",
   "dialect": "postgresql",
@@ -564,7 +564,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "projects_page_count_check": {
+          "name": "projects_page_count_check",
+          "value": "\"projects\".\"page_count\" >= 0"
+        }
+      },
       "isRLSEnabled": false
     }
   },

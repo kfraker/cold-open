@@ -15,16 +15,23 @@
 	let { data }: PageProps = $props();
 
 	// The server draws the dates in UTC at its own time. In the browser they move to the writer's
-	// time zone, and stay current while the page is open.
+	// time zone, and stay current while the page is open. They keep to the server's clock, which the
+	// edit times come from, however far out the device's clock is (found in review, PR #47).
 	// svelte-ignore state_referenced_locally
 	let now = $state(new Date(data.now));
 	let timeZone = $state('UTC');
 	onMount(() => {
+		const skew = data.now - Date.now();
+		const serverNow = () => new Date(Date.now() + skew);
 		timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-		now = new Date();
-		const tick = setInterval(() => (now = new Date()), 60_000);
+		now = serverNow();
+		const tick = setInterval(() => (now = serverNow()), 60_000);
 		return () => clearInterval(tick);
 	});
+
+	// The full date's tip closes with Escape until the pointer or focus moves to a card again (WCAG
+	// 1.4.13; found in review, PR #47).
+	let tipDismissed = $state(false);
 
 	const pages = (count: number) => (count === 1 ? '1 page' : `${count} pages`);
 </script>
@@ -32,6 +39,8 @@
 <svelte:head>
 	<title>{pageTitle('Your projects')}</title>
 </svelte:head>
+
+<svelte:window onkeydown={(e) => e.key === 'Escape' && (tipDismissed = true)} />
 
 <AppShell>
 	{#snippet title()}
@@ -57,9 +66,13 @@
 		</header>
 
 		{#if data.projects.length}
-			<ul class="cards">
+			<ul class="cards" class:tip-dismissed={tipDismissed}>
 				{#each data.projects as project (project.id)}
-					<li class="card">
+					<li
+						class="card"
+						onpointerenter={() => (tipDismissed = false)}
+						onfocusin={() => (tipDismissed = false)}
+					>
 						<!-- A small title page, in the look's colours. -->
 						<span class="scene" aria-hidden="true">
 							<span class="sheet">{project.title}</span>
@@ -267,8 +280,8 @@
 		clip-path: inset(50%);
 		white-space: nowrap;
 	}
-	.card:hover .full-date,
-	.card:has(a:focus-visible) .full-date {
+	.cards:not(.tip-dismissed) .card:hover .full-date,
+	.cards:not(.tip-dismissed) .card:has(a:focus-visible) .full-date {
 		top: calc(100% + 0.25rem);
 		left: 0;
 		z-index: 1;

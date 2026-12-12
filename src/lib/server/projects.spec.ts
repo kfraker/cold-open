@@ -243,6 +243,15 @@ describe('the database itself', () => {
 		});
 	});
 
+	it('refuses a negative page count', async () => {
+		// Found in review (PR #47).
+		const { id } = await project({ coWriter: false });
+		await expect(
+			db.update(projects).set({ pageCount: -1 }).where(eq(projects.id, id))
+		).rejects.toMatchObject({ cause: { constraint_name: 'projects_page_count_check' } });
+		await db.update(projects).set({ pageCount: 0 }).where(eq(projects.id, id));
+	});
+
 	it("won't delete a writer who is on a project, so no project loses its owner", async () => {
 		// Found in review (PR #46): deleting an owner's account left their project with no owner.
 		const { owner, partner, id } = await project();

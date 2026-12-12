@@ -7,10 +7,20 @@ const HOUR = 60 * MINUTE;
 const LOCALE = 'en-US';
 const ago = new Intl.RelativeTimeFormat(LOCALE, { numeric: 'always' });
 
+// Making a date formatter is slow, and every card's date is redrawn each minute, so each one is
+// made once per time zone and kept (found in review, PR #47).
+const formatters = new Map<string, Intl.DateTimeFormat>();
+function formatter(timeZone: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+	const key = JSON.stringify([timeZone, options]);
+	let made = formatters.get(key);
+	if (!made)
+		formatters.set(key, (made = new Intl.DateTimeFormat(LOCALE, { timeZone, ...options })));
+	return made;
+}
+
 /** The calendar day `when` falls on in `timeZone`, as a count of days. */
 function day(when: Date, timeZone: string): number {
-	const parts = new Intl.DateTimeFormat(LOCALE, {
-		timeZone,
+	const parts = formatter(timeZone, {
 		year: 'numeric',
 		month: 'numeric',
 		day: 'numeric'
@@ -33,19 +43,19 @@ export function lastEdited(when: Date, now: Date, timeZone: string): string {
 	if (days === 0) return ago.format(-Math.floor(since / HOUR), 'hour');
 	if (days === 1) return 'yesterday';
 	if (days < 7) return ago.format(-days, 'day');
-	const thisYear = (date: Date) =>
-		new Intl.DateTimeFormat(LOCALE, { timeZone, year: 'numeric' }).format(date);
-	return new Intl.DateTimeFormat(LOCALE, {
+	const year = formatter(timeZone, { year: 'numeric' });
+	const sameYear = year.format(when) === year.format(now);
+	return formatter(
 		timeZone,
-		month: 'short',
-		day: 'numeric',
-		year: thisYear(when) === thisYear(now) ? undefined : 'numeric'
-	}).format(when);
+		sameYear
+			? { month: 'short', day: 'numeric' }
+			: { month: 'short', day: 'numeric', year: 'numeric' }
+	).format(when);
 }
 
 /** The full date and time, such as "Dec 3, 2026, 4:15 PM". */
 export function fullDate(when: Date, timeZone: string): string {
-	return new Intl.DateTimeFormat(LOCALE, { timeZone, dateStyle: 'medium', timeStyle: 'short' })
+	return formatter(timeZone, { dateStyle: 'medium', timeStyle: 'short' })
 		.format(when)
 		.replace(' at ', ', ');
 }

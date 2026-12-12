@@ -29,7 +29,7 @@ const clearProjects = (email: string) =>
 /**
  * A project owned by `owner`, last edited `minutesAgo`, shared with `coWriter` if given. Returns its
  * id. Times are chosen so the wording doesn't depend on the time of day: "30 minutes ago" can't be
- * yesterday, and 72 hours ago is 3 days ago in every time zone.
+ * yesterday, and 72 hours ago is 3 days ago in a time zone without daylight saving (below).
  */
 function addProject(project: {
 	title: string;
@@ -52,6 +52,10 @@ function addProject(project: {
 		return id;
 	});
 }
+
+// Tokyo has no daylight saving, so 72 hours is always 3 calendar days (found in review, PR #47),
+// and it isn't UTC, so the dates are seen moving to the browser's time zone.
+test.use({ timezoneId: 'Asia/Tokyo' });
 
 /** Waits for a page to finish loading before leaving it (WebKit, story 0.5). */
 const settle = (page: Page) => page.waitForLoadState('networkidle');
@@ -119,6 +123,15 @@ test(
 			else expect(second!.y).toBe(first!.y);
 		});
 
+		await test.step("a device clock a day out doesn't change how long ago", async () => {
+			// Found in review (PR #47): the browser's clock was compared with the server's edit times.
+			await page.clock.install({ time: Date.now() + 24 * 60 * 60 * 1000 });
+			await settle(page);
+			await page.reload();
+			await expect(page.getByTestId('app-shell')).toHaveClass(/\bready\b/);
+			await expect(cards.nth(1)).toContainText(/Edited \d+ minutes ago/);
+		});
+
 		await test.step('by keyboard: the full date shows, and Enter opens the project', async () => {
 			const heist = cards.nth(1);
 			const fullDate = heist.locator('.full-date');
@@ -134,6 +147,10 @@ test(
 			}
 			await expect(heist.getByRole('link', { name: 'The Heist' })).toBeFocused();
 			await expect(fullDate).toHaveCSS('clip-path', 'none');
+			// Escape closes it (WCAG 1.4.13; found in review, PR #47).
+			await page.keyboard.press('Escape');
+			await expect(fullDate).toHaveCSS('clip-path', /inset/);
+			await expect(heist.getByRole('link', { name: 'The Heist' })).toBeFocused();
 			await page.keyboard.press('Enter');
 			await expect(page.getByRole('heading', { level: 1, name: 'The Heist' })).toBeVisible();
 			await expect(page).toHaveTitle('The Heist · Cold Open');

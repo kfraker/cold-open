@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { fullDate, lastEdited } from './last-edited.ts';
 
 // 3:00 PM on Saturday Dec 12, 2026 in New York (UTC-5).
@@ -47,5 +47,21 @@ describe('the full date', () => {
 	it('gives the date and time in the time zone', () => {
 		expect(fullDate(new Date('2026-12-03T21:15:00Z'), NEW_YORK)).toBe('Dec 3, 2026, 4:15 PM');
 		expect(fullDate(new Date('2026-12-03T21:15:00Z'), 'UTC')).toBe('Dec 3, 2026, 9:15 PM');
+	});
+});
+
+describe('the formatters', () => {
+	it('are made once per time zone, not on every call', () => {
+		// Found in review (PR #47): every card's date made new ones each minute.
+		const when = new Date('2025-11-30T12:00:00Z');
+		lastEdited(when, now, 'Asia/Tokyo');
+		fullDate(when, 'Asia/Tokyo');
+		const made = vi.spyOn(Intl, 'DateTimeFormat');
+		for (let i = 0; i < 3; i++) {
+			lastEdited(when, now, 'Asia/Tokyo');
+			fullDate(when, 'Asia/Tokyo');
+		}
+		expect(made).not.toHaveBeenCalled();
+		made.mockRestore();
 	});
 });
