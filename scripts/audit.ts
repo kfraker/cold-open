@@ -7,16 +7,9 @@
 // date passes it fails again, so it can't be forgotten. Moderate and low findings never fail.
 import { execSync } from 'node:child_process';
 
-const ACCEPTED: Record<string, { until: string; why: string }> = {
-	'cross-spawn': {
-		until: '2026-12-12',
-		why: 'ESLint only (dev); Windows batch-file injection. Fix 7.1.1 is from 2026-11-28.'
-	},
-	tar: {
-		until: '2026-12-12',
-		why: "Vercel's build tracer only (dev); it never extracts archives. Fix 8.0.2 is from 2026-11-28."
-	}
-};
+// None at the moment. An entry looks like
+//   tar: { until: '2026-12-12', why: "Vercel's build tracer only (dev); it never extracts archives." },
+const ACCEPTED: Record<string, { until: string; why: string }> = {};
 
 interface Advisory {
 	name: string;
