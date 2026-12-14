@@ -59,3 +59,4 @@ What changed in each version, in plain language, one line per change. The [chang
 - Planned a one-click download of all your scripts.
 - Planned that Fountain import never prints your private notes.
 - Planned that an expired sign-in never loses what you've written.
+- Fixed the two security problems in build tools that were allowed for 10 days, so the security check passes with no exceptions.
