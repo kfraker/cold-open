@@ -9,7 +9,12 @@ export const actions: Actions = {
 	default: async ({ locals, request }) => {
 		const form = await request.formData().catch(() => new FormData());
 		const result = readNewProject(form);
-		if (!result.ok) return fail(400, { title: result.title, errors: result.errors });
+		if (!result.ok)
+			return fail(400, {
+				title: result.title,
+				scriptType: result.scriptType,
+				errors: result.errors
+			});
 		const project = await locals.projects!.create({
 			title: result.title,
 			scriptType: result.scriptType

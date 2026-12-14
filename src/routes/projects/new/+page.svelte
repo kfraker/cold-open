@@ -13,9 +13,27 @@
 
 	let { form }: PageProps = $props();
 
-	// The cursor starts in the title, ready to type, and is back there when it's refused.
+	// The type chosen before a refusal stays chosen; the first one otherwise.
+	const chosen = $derived(
+		SCRIPT_TYPES.find((type) => type.id === form?.scriptType)?.id ?? SCRIPT_TYPES[0].id
+	);
+
+	// The cursor starts in the title, ready to type, and is back there when it's refused. When only
+	// the type is wrong, it goes to the type instead, where its message is read.
 	const focus = (field: HTMLInputElement) => field.focus();
+	const typeOnly = $derived(Boolean(form?.errors.scriptType && !form?.errors.title));
+
+	// Once sent, the button is off until the next page, so a double-click or a second tap on a slow
+	// connection can't create the project twice (found in review, PR #50). A page brought back by
+	// the browser's Back button is a fresh start.
+	let sending = $state(false);
 </script>
+
+<svelte:window
+	onpageshow={(event) => {
+		if (event.persisted) sending = false;
+	}}
+/>
 
 <svelte:head>
 	<title>{pageTitle('New project')}</title>
@@ -26,7 +44,7 @@
 		<a href={resolve('/')}>Your projects</a>
 	{/snippet}
 
-	<form method="POST" class="new-project">
+	<form method="POST" class="new-project" onsubmit={() => (sending = true)}>
 		<h1>New project</h1>
 
 		<div class="field">
@@ -40,19 +58,26 @@
 				value={form?.title ?? ''}
 				aria-invalid={form?.errors.title ? true : undefined}
 				aria-describedby={form?.errors.title ? 'title-error' : undefined}
-				{@attach focus}
+				{@attach !typeOnly && focus}
 			/>
 			{#if form?.errors.title}
 				<p id="title-error" class="error">{form.errors.title}</p>
 			{/if}
 		</div>
 
-		<fieldset aria-describedby={form?.errors.scriptType ? 'type-error' : undefined}>
+		<fieldset>
 			<legend>Script type</legend>
 			<div class="types">
-				{#each SCRIPT_TYPES as type, index (type.id)}
+				{#each SCRIPT_TYPES as type (type.id)}
 					<label class="type">
-						<input type="radio" name="scriptType" value={type.id} checked={index === 0} />
+						<input
+							type="radio"
+							name="scriptType"
+							value={type.id}
+							checked={type.id === chosen}
+							aria-describedby={form?.errors.scriptType ? 'type-error' : undefined}
+							{@attach typeOnly && type.id === chosen && focus}
+						/>
 						<span class="name">{type.name}</span>
 						<span class="summary">{type.summary}</span>
 					</label>
@@ -64,7 +89,7 @@
 		</fieldset>
 
 		<div class="actions">
-			<Button type="submit" variant="primary">Create project</Button>
+			<Button type="submit" variant="primary" disabled={sending}>Create project</Button>
 			<a class="cancel" href={resolve('/')}>Cancel</a>
 		</div>
 	</form>

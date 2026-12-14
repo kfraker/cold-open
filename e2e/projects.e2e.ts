@@ -212,10 +212,44 @@ test.describe('creating a project', () => {
 				expect(await axeViolations(page)).toEqual([]);
 			});
 
-			await test.step('a title, then Enter, creates it and opens it as mine', async () => {
-				await title.fill('  The Long Night  ');
+			// Found in review (PR #50): the type's message was on the group, not read at the choice.
+			await test.step("a type that isn't available is refused, with the message at the choice", async () => {
+				await title.fill('Pilot');
+				await screenplay.evaluate((radio: HTMLInputElement) => (radio.value = 'sitcom'));
 				await settle(page);
+				await page.getByRole('button', { name: 'Create project' }).click();
+				await expect(screenplay).toHaveAccessibleDescription('Choose a script type.');
+				await expect(page.getByTestId('app-shell')).toHaveClass(/\bready\b/);
+				await expect(screenplay).toBeFocused();
+				await expect(screenplay).toBeChecked();
+				await expect(title).toHaveValue('Pilot');
+				await expect(title).not.toHaveAttribute('aria-invalid');
+				expect(await axeViolations(page)).toEqual([]);
+			});
+
+			await test.step('a title, then Enter, creates it once and opens it as mine', async () => {
+				// Sending is caught on the page, to see that once it's sent the button is off and a second
+				// Enter or click sends nothing more, so it can't be created twice (found in review, PR #50).
+				const create = page.getByRole('button', { name: 'Create project' });
+				await page.evaluate(() => {
+					const sent = { count: 0 };
+					Object.assign(window, { sent });
+					window.addEventListener('submit', (event) => {
+						sent.count += 1;
+						event.preventDefault();
+					});
+				});
+				await title.fill('  The Long Night  ');
 				await title.press('Enter');
+				await expect(create).toBeDisabled();
+				await title.press('Enter');
+				await create.click({ force: true });
+				expect(
+					await page.evaluate(() => (window as unknown as { sent: { count: number } }).sent.count)
+				).toBe(1);
+				// Then on its way for real.
+				await settle(page);
+				await page.locator('form.new-project').evaluate((form: HTMLFormElement) => form.submit());
 				await expect(page.getByRole('heading', { level: 1, name: 'The Long Night' })).toBeVisible();
 				await expect(page).toHaveTitle('The Long Night · Cold Open');
 				await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/);
