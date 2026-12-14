@@ -85,9 +85,10 @@ describe('project memberships (story 1.4)', () => {
 });
 
 describe('projects (story 1.5)', () => {
-	it('declare that a page count is never negative', () => {
+	it('declare that a page count is never negative, and a title never blank (story 1.6)', () => {
 		expect(getTableConfig(projects).checks.map((c) => c.name)).toEqual([
-			'projects_page_count_check'
+			'projects_page_count_check',
+			'projects_title_check'
 		]);
 	});
 });

@@ -252,6 +252,18 @@ describe('the database itself', () => {
 		await db.update(projects).set({ pageCount: 0 }).where(eq(projects.id, id));
 	});
 
+	it('refuses a blank title, or one over 200 characters, and creates nothing then', async () => {
+		// Story 1.6: the New project form refuses these first (src/lib/new-project.ts).
+		const writer = await signedIn('writer');
+		for (const title of ['', '   ', 'A'.repeat(201)])
+			await expect(writer.projects.create({ title, scriptType: 'feature' })).rejects.toMatchObject({
+				cause: { constraint_name: 'projects_title_check' }
+			});
+		expect(await writer.projects.list()).toEqual([]);
+		const longest = await writer.projects.create({ title: 'A'.repeat(200), scriptType: 'feature' });
+		expect(longest.title).toHaveLength(200);
+	});
+
 	it("won't delete a writer who is on a project, so no project loses its owner", async () => {
 		// Found in review (PR #46): deleting an owner's account left their project with no owner.
 		const { owner, partner, id } = await project();

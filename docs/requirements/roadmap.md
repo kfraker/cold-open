@@ -103,11 +103,12 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
   - Projects shared with you appear too, marked with the owner's name.
   - With no projects, it shows a short welcome and a "New project" button.
   - Works by keyboard and on phone sizes.
-  - *Status: built on `story-1.5-project-list`; waiting for review. Cards open a placeholder project page, and "New project" a placeholder, until the editor (Epic 2) and 1.6.*
+  - *Status: merged to `dev` in #47 (2026-12-12). Cards open a placeholder project page until the editor (Epic 2).*
 - **1.6 Create a project** (S).
-  - "New project" asks for a title and a script type, offering only the types available so far. It then opens the editor on an empty script whose first element is the type's starting element (a scene heading for screenplays).
+  - "New project" asks for a title and a script type, offering only the types available so far. It then opens the new project. *(Was "opens the editor on an empty script whose first element is the type's starting element"; moved to 2.1 on 2026-12-14, because the editor and the script's stored form don't exist until Epic 2.)*
   - A blank title is refused with a message beside the field.
   - The creator becomes the project's owner in `project_members`.
+  - *Status: built on `story-1.6-create-project`; waiting for review. The new project opens on the placeholder project page until the editor (Epic 2). The owner chose a page of its own for the form, the script types as cards with the first chosen, and an empty title field with the cursor in it.*
 - **1.7 Rename and duplicate** (S).
   - A project can be renamed from the list or the editor.
   - Duplicating one copies its script, title page, notes and cards (not its revisions or comments) into a new project called "<title> (copy)". Only the owner can duplicate a project (1.4). The owner owns the copy, and the co-writer isn't added to it.
@@ -134,6 +135,7 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
   - It also has a forced page break and centred text, which Fountain scripts use (3.7).
   - Its source formatting guide is cited in the definition.
   - The definition passes the schema check, and a broken definition fails with a clear error.
+  - The definition names its starting element (a scene heading). A new project (1.6) opens in the editor on an empty script whose first element is that one. *(Moved from 1.6 on 2026-12-14.)*
 - **2.2 Element nodes in the editor** (M).
   - Each paragraph is one element and shows that element's margins, caps and spacing.
   - The current element's name shows in the toolbar and the details panel.

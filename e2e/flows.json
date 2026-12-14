@@ -33,9 +33,9 @@
         },
         {
           "id": "F05",
-          "name": "Create a project with a title and script type, and start writing",
+          "name": "Create a project with a title and script type, and open it to start writing",
           "devices": ["desktop", "phone"],
-          "stories": "1.6"
+          "stories": "1.6, 2.1"
         },
         {
           "id": "F06",
@@ -69,6 +69,7 @@
         }
       ],
       "notes": [
+        "F05 until story 2.1: the new project opens on a placeholder page, since the editor arrives in Epic 2. The test proves the title and type, the blank-title message, ownership and opening the project; 2.1 extends it to the empty script that opens in the editor.",
         "F36 on phones: the side panels are drawers that open over the page, and they always start closed instead of being remembered, so the page is never covered when the app opens. The phone test proves the theme is remembered, and that the drawers open and close by touch and start closed after a reload."
       ]
     },

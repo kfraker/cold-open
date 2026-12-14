@@ -34,6 +34,16 @@ export const lister = (browser: string) => ({
 	name: 'Project Writer'
 });
 
+/**
+ * A writer who creates projects (story 1.6), one per browser, kept apart from `lister` so the
+ * project list's tests and these never see each other's projects. Signed in once by
+ * accounts.setup.ts.
+ */
+export const creator = (browser: string) => ({
+	email: `create-${browser}@example.com`,
+	name: 'Project Creator'
+});
+
 export const E2E_SETTINGS = {
 	APP_ENV: 'sandbox',
 	DATABASE_URL: `postgres://ci@127.0.0.1:${TEST_DATABASE_PORT}/cold_open_sandbox`,
@@ -41,7 +51,13 @@ export const E2E_SETTINGS = {
 	BETTER_AUTH_URL: 'http://127.0.0.1:4173',
 	GOOGLE_CLIENT_ID: 'browser-tests.apps.googleusercontent.com',
 	GOOGLE_CLIENT_SECRET: 'browser-tests-not-a-real-secret',
-	ALLOWED_EMAILS: [WRITER, PARTNER, ...BROWSERS.map(newcomer), ...BROWSERS.map(lister)]
+	ALLOWED_EMAILS: [
+		WRITER,
+		PARTNER,
+		...BROWSERS.map(newcomer),
+		...BROWSERS.map(lister),
+		...BROWSERS.map(creator)
+	]
 		.map((a) => a.email)
 		.join(', ')
 };
