@@ -5,12 +5,12 @@ Key decisions behind Cold Open and why they were made. Newest first. The decisio
 ## Audit exceptions ended: cross-spawn updated, tar 8 forced on node-pre-gyp (2026-12-13)
 **Decision:** the two exceptions from 2026-12-02 ended on 2026-12-12, and both advisories are now fixed rather than extended:
 - **cross-spawn** 7.0.6 → 7.1.2, inside ESLint's `^7.0.6` range. It was released 2026-11-29, so it's 14 days old.
-- **tar** 7.5.23 → 8.0.2 through an `overrides` entry that applies only under `@mapbox/node-pre-gyp`. Every tar 7 release is affected, and `node-pre-gyp` (latest 2.0.3, through `@vercel/nft`) still asks for `^7.4.0`. 8.0.2 is the only tar 8 release that's 14 days old.
+- **tar** 7.5.23 → 8.0.2 through an `overrides` entry that applies only under `@mapbox/node-pre-gyp`. Every tar 7 release is affected, and `node-pre-gyp` (latest 2.0.3, through `@vercel/nft`) still asks for `^7.4.0`. The override allows `^8.0.2` rather than one exact version, so Dependabot and `npm update` can still move tar on within tar 8 if a new advisory appears. `.npmrc`'s 14-day rule still applies, and 8.0.2 was the only tar 8 release old enough when this was installed.
 
 `scripts/audit.ts` now has no exceptions, and `npm audit` finds nothing high or critical.
 **Why the override is safe:** `@vercel/nft` uses `node-pre-gyp` only to work out where a native module's binary would be (`versioning.js`, `napi.js`, `find`). `node-pre-gyp` loads tar only in its `install`, `package` and `testpackage` commands, which the build never runs. tar 8 still offers `require()`, `extract` and `create`, and needs Node 22 or later (Cold Open uses 24). The production build passes with it.
 **Remove the override** when `node-pre-gyp` allows tar 8, or when `@vercel/nft` stops using it. Dependabot won't flag that, so check it when `@sveltejs/adapter-vercel` is next updated.
-**Alternatives:** extending the tar exception until `node-pre-gyp` updates (no end date anyone can promise); a newer tar 8 such as 8.1.8 (under 14 days old, against `.npmrc`'s rule).
+**Alternatives:** extending the tar exception until `node-pre-gyp` updates (no end date anyone can promise); a newer tar 8 such as 8.1.8 (under 14 days old, against `.npmrc`'s rule); pinning exactly 8.0.2 (a later tar fix would need a hand edit; changed to `^8.0.2` in review, PR #48).
 
 ## Project list: a stored page count, and placeholder pages (2026-12-12)
 **Decision:** the project list (story 1.5) reads each project's page count from a `page_count` column, which the editor will save with the script (Epic 2); it's 0 until then. The cards lead to a placeholder project page, and "New project" to a placeholder, until the editor and story 1.6 replace them. The owner chose the cards, mixing shared projects into one list, relative dates and the top bar without side panels.
