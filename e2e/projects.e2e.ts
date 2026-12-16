@@ -1,4 +1,5 @@
-// Story 1.5: the project list, and story 1.6: creating a project. Each browser has its own writers
+// Story 1.5: the project list, story 1.6: creating a project, and story 1.7: renaming and
+// duplicating one. Each browser has its own writers
 // (settings.ts), whose projects are cleared first. The list's are set up straight in the tests'
 // throwaway database, so their edit times can be chosen. Threat T1: someone else's project is "not
 // found", like one that doesn't exist.
@@ -7,7 +8,7 @@ import type { Page } from '@playwright/test';
 import postgres from 'postgres';
 import { axeViolations, expect, test } from './fixtures';
 import { signIn } from './google';
-import { creator, E2E_SETTINGS, lister, PARTNER } from './settings';
+import { creator, E2E_SETTINGS, lister, PARTNER, reviser } from './settings';
 
 /** Runs statements on the tests' throwaway database. */
 async function onDatabase<T>(run: (sql: postgres.Sql) => Promise<T>): Promise<T> {
@@ -273,6 +274,235 @@ test.describe('creating a project', () => {
 			});
 		}
 	);
+});
+
+/** A project's title, as saved. */
+const savedTitle = (id: string) =>
+	onDatabase(async (sql) => {
+		const [row] = await sql<{ title: string }[]>`select title from projects where id = ${id}`;
+		return row?.title;
+	});
+
+test.describe('renaming and duplicating a project', () => {
+	// A refused title comes back as "400 Bad Request", with its message.
+	test.use({ expectedProblems: [/^HTTP 400: .*\?\/rename$/] });
+
+	test(
+		'I rename a project from its card or its page, and my co-writer can too',
+		{ tag: '@F06' },
+		async ({ page }, testInfo) => {
+			const writer = reviser(testInfo.project.name);
+			await clearProjects(writer.email);
+			const pilot = await addProject({ title: 'Pilot', owner: writer.email, minutesAgo: 60 });
+			const shared = await addProject({
+				title: 'Night Shift',
+				owner: PARTNER.email,
+				coWriter: writer.email,
+				minutesAgo: 30
+			});
+			const cards = page.getByRole('listitem');
+			const more = (title: string) =>
+				page.getByRole('button', { name: `More actions for ${title}`, exact: true });
+			const dialog = page.getByRole('dialog', { name: 'Rename project' });
+			const title = dialog.getByRole('textbox', { name: 'Title' });
+
+			await test.step("each card's More menu offers Rename", async () => {
+				await signIn(page, writer);
+				await expect(page.getByTestId('app-shell')).toHaveClass(/\bready\b/);
+				await expect(cards.getByRole('heading', { level: 2 })).toHaveText(['Night Shift', 'Pilot']);
+				await more('Pilot').click();
+				await expect(more('Pilot')).toHaveAttribute('aria-expanded', 'true');
+				await expect(page.getByRole('button', { name: 'Rename' })).toBeFocused();
+				expect(await axeViolations(page)).toEqual([]);
+			});
+
+			await test.step('Rename opens a dialog with the title selected, ready to type over', async () => {
+				await page.getByRole('button', { name: 'Rename' }).click();
+				await expect(dialog).toBeVisible();
+				await expect(title).toBeFocused();
+				await expect(title).toHaveValue('Pilot');
+				expect(
+					await title.evaluate((field: HTMLInputElement) => [
+						field.selectionStart,
+						field.selectionEnd
+					])
+				).toEqual([0, 5]);
+				expect(await axeViolations(page)).toEqual([]);
+			});
+
+			await test.step('a blank title is refused, with a message beside the field', async () => {
+				await title.fill('   ');
+				await title.press('Enter');
+				await expect(title).toHaveAccessibleDescription('Give your project a title.');
+				await expect(title).toHaveAttribute('aria-invalid', 'true');
+				await expect(title).toBeFocused();
+				await expect(dialog).toBeVisible();
+				expect(await axeViolations(page)).toEqual([]);
+				expect(await savedTitle(pilot)).toBe('Pilot');
+			});
+
+			await test.step('Escape or Cancel closes it, changing nothing, and focus goes back', async () => {
+				await page.keyboard.press('Escape');
+				await expect(dialog).toBeHidden();
+				await expect(more('Pilot')).toBeFocused();
+				// Opened again, it starts fresh.
+				await page.keyboard.press('Enter');
+				await page.keyboard.press('Enter');
+				await expect(title).toHaveValue('Pilot');
+				await expect(title).not.toHaveAttribute('aria-invalid');
+				await dialog.getByRole('button', { name: 'Cancel' }).click();
+				await expect(dialog).toBeHidden();
+				await expect(more('Pilot')).toBeFocused();
+				expect(await savedTitle(pilot)).toBe('Pilot');
+			});
+
+			await test.step('Save renames it, and it moves to the top as just edited', async () => {
+				await page.keyboard.press('Enter');
+				await page.keyboard.press('Enter');
+				await title.fill('  Pilot, Take Two ');
+				await dialog.getByRole('button', { name: 'Save' }).click();
+				await expect(dialog).toBeHidden();
+				await expect(cards.getByRole('heading', { level: 2 })).toHaveText([
+					'Pilot, Take Two',
+					'Night Shift'
+				]);
+				await expect(cards.nth(0)).toContainText('Edited just now');
+				await expect(more('Pilot, Take Two')).toBeFocused();
+				expect(await savedTitle(pilot)).toBe('Pilot, Take Two');
+			});
+
+			await test.step('a project shared with me: I can rename it, but not duplicate it', async () => {
+				await more('Night Shift').click();
+				await expect(page.getByRole('button', { name: 'Duplicate' })).toHaveCount(0);
+				await page.getByRole('button', { name: 'Rename' }).click();
+				await title.fill('Night Shift Redux');
+				await title.press('Enter');
+				await expect(cards.getByRole('heading', { level: 2 })).toHaveText([
+					'Night Shift Redux',
+					'Pilot, Take Two'
+				]);
+				expect(await savedTitle(shared)).toBe('Night Shift Redux');
+			});
+
+			await test.step("from the project's page too", async () => {
+				await settle(page);
+				await cards.getByRole('link', { name: 'Pilot, Take Two' }).click();
+				await expect(
+					page.getByRole('heading', { level: 1, name: 'Pilot, Take Two' })
+				).toBeVisible();
+				await expect(page.getByTestId('app-shell')).toHaveClass(/\bready\b/);
+				const rename = page.getByRole('button', { name: 'Rename' });
+				await rename.click();
+				await expect(title).toHaveValue('Pilot, Take Two');
+				await title.fill('The Pilot');
+				await title.press('Enter');
+				await expect(page.getByRole('heading', { level: 1, name: 'The Pilot' })).toBeVisible();
+				await expect(page).toHaveTitle('The Pilot · Cold Open');
+				await expect(dialog).toBeHidden();
+				await expect(rename).toBeFocused();
+				expect(await savedTitle(pilot)).toBe('The Pilot');
+				expect(await axeViolations(page)).toEqual([]);
+			});
+		}
+	);
+
+	test(
+		'I duplicate a project of mine, and the copy is mine alone',
+		{ tag: '@F07' },
+		async ({ page }, testInfo) => {
+			const writer = reviser(testInfo.project.name);
+			await clearProjects(writer.email);
+			await addProject({
+				title: 'Pilot',
+				owner: writer.email,
+				coWriter: PARTNER.email,
+				pageCount: 12,
+				minutesAgo: 60
+			});
+			await addProject({ title: 'The Heist', owner: writer.email, minutesAgo: 30 });
+			const cards = page.getByRole('listitem');
+			const more = (title: string) =>
+				page.getByRole('button', { name: `More actions for ${title}`, exact: true });
+
+			await test.step('Duplicate makes "<title> (copy)" at the top, and says so', async () => {
+				await signIn(page, writer);
+				await expect(page.getByTestId('app-shell')).toHaveClass(/\bready\b/);
+				await more('Pilot').click();
+				await page.getByRole('button', { name: 'Duplicate' }).click();
+				await expect(page.getByRole('status')).toHaveText('Made a copy: Pilot (copy)');
+				await expect(cards.getByRole('heading', { level: 2 })).toHaveText([
+					'Pilot (copy)',
+					'The Heist',
+					'Pilot'
+				]);
+				await expect(cards.nth(0)).toContainText('Feature screenplay · 12 pages');
+				await expect(cards.nth(0)).toContainText('Edited just now');
+				await expect(page.getByRole('button', { name: 'Duplicate' })).toBeHidden();
+				await expect(more('Pilot')).toBeFocused();
+				expect(await axeViolations(page)).toEqual([]);
+			});
+
+			await test.step("the copy is mine, without the original's co-writer", async () => {
+				const members = await onDatabase(
+					(sql) => sql<{ email: string; role: string }[]>`
+						select users.email, project_members.role from project_members
+						join users on users.id = user_id
+						join projects on projects.id = project_id
+						where projects.title = 'Pilot (copy)'
+							and project_id in (select project_id from project_members join users u
+								on u.id = user_id where u.email = ${writer.email})`
+				);
+				expect(members).toEqual([{ email: writer.email, role: 'owner' }]);
+			});
+
+			await test.step('by keyboard: arrow to Duplicate, and Enter makes another', async () => {
+				await page.keyboard.press('Enter');
+				await page.keyboard.press('ArrowDown');
+				await expect(page.getByRole('button', { name: 'Duplicate' })).toBeFocused();
+				await page.keyboard.press('Enter');
+				await expect(page.getByRole('status')).toHaveText('Made a copy: Pilot (copy)');
+				await expect(cards.getByRole('heading', { level: 2 })).toHaveText([
+					'Pilot (copy)',
+					'Pilot (copy)',
+					'The Heist',
+					'Pilot'
+				]);
+			});
+		}
+	);
+});
+
+test.describe("someone else's project, renamed or duplicated (threat T1)", () => {
+	const post = (page: Page, action: string, form: Record<string, string>) =>
+		page.request.post(`/?/${action}`, {
+			form,
+			headers: { origin: E2E_SETTINGS.BETTER_AUTH_URL },
+			maxRedirects: 0
+		});
+
+	test('is "not found", and a co-writer can\'t duplicate', async ({ page }, testInfo) => {
+		const writer = reviser(testInfo.project.name);
+		await clearProjects(writer.email);
+		const theirs = await addProject({ title: 'Secret Draft', owner: PARTNER.email, minutesAgo: 1 });
+		const shared = await addProject({
+			title: 'Night Shift',
+			owner: PARTNER.email,
+			coWriter: writer.email,
+			minutesAgo: 1
+		});
+		await signIn(page, writer);
+		for (const id of [theirs, randomUUID(), 'not-a-project']) {
+			expect((await post(page, 'rename', { id, title: 'Mine Now' })).status(), id).toBe(404);
+			expect((await post(page, 'duplicate', { id })).status(), id).toBe(404);
+		}
+		expect((await post(page, 'duplicate', { id: shared })).status()).toBe(403);
+		expect(await savedTitle(theirs)).toBe('Secret Draft');
+		await settle(page);
+		await page.goto('/');
+		await expect(page.getByRole('listitem').getByRole('heading', { level: 2 })).toHaveText([
+			'Night Shift'
+		]);
+	});
 });
 
 test.describe("someone else's project (threat T1)", () => {

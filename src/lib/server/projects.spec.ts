@@ -51,6 +51,13 @@ async function status(call: Promise<unknown>) {
 const notFound = { status: 404, message: NOT_FOUND };
 const ownerOnly = { status: 403, message: OWNER_ONLY };
 
+/** Sets when a project was last edited. */
+const editedAt = (id: string, when: string) =>
+	db
+		.update(projects)
+		.set({ updatedAt: new Date(when) })
+		.where(eq(projects.id, id));
+
 describe('a new project', () => {
 	it('is owned by the writer who creates it, and opens for them as the owner', async () => {
 		const { owner, id } = await project({ coWriter: false });
@@ -74,6 +81,15 @@ describe('someone who is not a member (threat T1)', () => {
 		expect(await status(stranger.projects.addCoWriter(id, stranger.email))).toEqual(notFound);
 		expect(await status(stranger.projects.removeCoWriter(id))).toEqual(notFound);
 	});
+
+	it("can't rename or duplicate the project, and learns nothing from trying (story 1.7)", async () => {
+		const { owner, stranger, id } = await project();
+		expect(await status(stranger.projects.rename(id, 'Mine Now'))).toEqual(notFound);
+		expect(await status(stranger.projects.duplicate(id))).toEqual(notFound);
+		expect(await status(stranger.projects.rename(randomUUID(), 'Mine Now'))).toEqual(notFound);
+		expect((await owner.projects.open(id)).project.title).toBe('Night Shift');
+		expect(await stranger.projects.list()).toEqual([]);
+	});
 });
 
 describe('the co-writer', () => {
@@ -89,6 +105,8 @@ describe('the co-writer', () => {
 		expect(await status(partner.projects.open(id, 'owner'))).toEqual(ownerOnly);
 		expect(await status(partner.projects.addCoWriter(id, stranger.email))).toEqual(ownerOnly);
 		expect(await status(partner.projects.removeCoWriter(id))).toEqual(ownerOnly);
+		expect(await status(partner.projects.duplicate(id))).toEqual(ownerOnly);
+		expect(await partner.projects.list()).toHaveLength(1);
 	});
 
 	it('loses access from their next request once removed, and the owner keeps theirs', async () => {
@@ -100,13 +118,6 @@ describe('the co-writer', () => {
 });
 
 describe('the project list (story 1.5)', () => {
-	/** Sets when a project was last edited. */
-	const editedAt = (id: string, when: string) =>
-		db
-			.update(projects)
-			.set({ updatedAt: new Date(when) })
-			.where(eq(projects.id, id));
-
 	it('is empty for a writer with no projects', async () => {
 		const newcomer = await signedIn('newcomer');
 		expect(await newcomer.projects.list()).toEqual([]);
@@ -157,6 +168,73 @@ describe('the project list (story 1.5)', () => {
 		expect(await partner.projects.list()).toHaveLength(1);
 		await owner.projects.removeCoWriter(id);
 		expect(await partner.projects.list()).toEqual([]);
+	});
+});
+
+describe('renaming a project (story 1.7)', () => {
+	it('changes its title for everyone on it, and counts as an edit', async () => {
+		const { owner, partner, id } = await project();
+		await editedAt(id, '2026-12-01T10:00:00Z');
+		await owner.projects.rename(id, 'Day Shift');
+		const { project: renamed } = await partner.projects.open(id);
+		expect(renamed.title).toBe('Day Shift');
+		expect(renamed.updatedAt.getTime()).toBeGreaterThan(Date.parse('2026-12-01T10:00:00Z'));
+	});
+
+	it('is open to the co-writer too', async () => {
+		const { owner, partner, id } = await project();
+		await partner.projects.rename(id, 'Graveyard Shift');
+		expect((await owner.projects.open(id)).project.title).toBe('Graveyard Shift');
+	});
+
+	it('moves the project to the top of the list', async () => {
+		const writer = await signedIn('writer');
+		const first = await writer.projects.create({ title: 'Pilot', scriptType: 'feature' });
+		const second = await writer.projects.create({ title: 'The Heist', scriptType: 'feature' });
+		await editedAt(first.id, '2026-12-01T10:00:00Z');
+		await editedAt(second.id, '2026-12-02T10:00:00Z');
+		await writer.projects.rename(first.id, 'Pilot, Take Two');
+		expect((await writer.projects.list()).map((p) => p.title)).toEqual([
+			'Pilot, Take Two',
+			'The Heist'
+		]);
+	});
+});
+
+describe('duplicating a project (story 1.7)', () => {
+	it('makes "<title> (copy)" with the same type and page count, owned by the writer', async () => {
+		const { owner, id } = await project({ coWriter: false });
+		await db.update(projects).set({ pageCount: 12 }).where(eq(projects.id, id));
+		const copy = await owner.projects.duplicate(id);
+		expect(copy.id).not.toBe(id);
+		expect(copy).toMatchObject({
+			title: 'Night Shift (copy)',
+			scriptType: 'feature',
+			pageCount: 12
+		});
+		expect((await owner.projects.open(copy.id, 'owner')).role).toBe('owner');
+		// The original is unchanged, and the copy is newest.
+		expect((await owner.projects.open(id)).project.title).toBe('Night Shift');
+		expect((await owner.projects.list()).map((p) => p.id)).toEqual([copy.id, id]);
+	});
+
+	it("doesn't add the co-writer to the copy", async () => {
+		const { owner, partner, id } = await project();
+		const copy = await owner.projects.duplicate(id);
+		expect(await status(partner.projects.open(copy.id))).toEqual(notFound);
+		expect((await partner.projects.list()).map((p) => p.id)).toEqual([id]);
+		const members = await db
+			.select()
+			.from(projectMembers)
+			.where(eq(projectMembers.projectId, copy.id));
+		expect(members).toEqual([expect.objectContaining({ userId: owner.id, role: 'owner' })]);
+	});
+
+	it('shortens a long title to fit "(copy)", so the copy is saved', async () => {
+		const owner = await signedIn('owner');
+		const long = await owner.projects.create({ title: 'A'.repeat(200), scriptType: 'feature' });
+		const copy = await owner.projects.duplicate(long.id);
+		expect(copy.title).toBe(`${'A'.repeat(193)} (copy)`);
 	});
 });
 

@@ -7,14 +7,16 @@
 // - A project has one owner and at most one co-writer.
 // - Someone who isn't a member gets "not found", exactly as for a project that doesn't exist, so
 //   nobody can learn which projects exist.
-// - A co-writer can do everything with a project's contents. Owner-only actions (adding and
-//   removing the co-writer now; duplicating, deleting and restoring later) are refused to them.
+// - A co-writer can do everything with a project's contents, including renaming it. Owner-only
+//   actions (adding and removing the co-writer and duplicating now; deleting and restoring later)
+//   are refused to them.
 // - Membership is looked up on every call, never remembered, so removing a member ends their
 //   access at their next request.
 import { error } from '@sveltejs/kit';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
+import { copyTitle } from '../project-title.ts';
 import { isAllowed } from './allow-list.ts';
 import { projectMembers, projects, ROLES } from './db/project-tables.ts';
 import * as schema from './db/schema.ts';
@@ -82,6 +84,17 @@ export function projectsFor(db: Database, writer: { id: string }, allowedEmails:
 		return membership;
 	}
 
+	/** A new project, and the writer as its owner, together or not at all. */
+	function createOwned(fields: typeof projects.$inferInsert): Promise<Project> {
+		return db.transaction(async (tx) => {
+			const [project] = await tx.insert(projects).values(fields).returning();
+			await tx
+				.insert(projectMembers)
+				.values({ projectId: project!.id, userId: writer.id, role: 'owner' });
+			return project!;
+		});
+	}
+
 	return {
 		open,
 
@@ -112,13 +125,31 @@ export function projectsFor(db: Database, writer: { id: string }, allowedEmails:
 		},
 
 		/** A new project, owned by the writer. */
-		async create(fields: { title: string; scriptType: string }): Promise<Project> {
-			return db.transaction(async (tx) => {
-				const [project] = await tx.insert(projects).values(fields).returning();
-				await tx
-					.insert(projectMembers)
-					.values({ projectId: project!.id, userId: writer.id, role: 'owner' });
-				return project!;
+		create: (fields: { title: string; scriptType: string }) => createOwned(fields),
+
+		/**
+		 * Gives the project a new title, already checked (project-title.ts), and counts as an edit, so
+		 * it moves to the top of the list (story 1.7).
+		 */
+		async rename(projectId: string, title: string): Promise<void> {
+			await open(projectId);
+			await db
+				.update(projects)
+				.set({ title, updatedAt: sql`now()` })
+				.where(eq(projects.id, projectId));
+		},
+
+		/**
+		 * Owner only. A new project called "<title> (copy)", owned by the writer, with what the project
+		 * has so far: its script type and page count. Its script, title page, notes and cards are copied
+		 * too as each arrives (Epics 2 and 6), but never its revisions, comments or co-writer (story 1.7).
+		 */
+		async duplicate(projectId: string): Promise<Project> {
+			const { project } = await open(projectId, 'owner');
+			return createOwned({
+				title: copyTitle(project.title),
+				scriptType: project.scriptType,
+				pageCount: project.pageCount
 			});
 		},
 

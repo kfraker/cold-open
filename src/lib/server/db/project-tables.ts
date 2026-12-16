@@ -35,7 +35,7 @@ export const projects = pgTable(
 		// Found in review (PR #47): the database refuses a negative page count, whatever saves it.
 		check('projects_page_count_check', sql`${table.pageCount} >= 0`),
 		// Story 1.6: a title isn't blank or longer than the New project form allows (TITLE_MAX in
-		// src/lib/new-project.ts). The form trims every kind of space, this only plain spaces, so
+		// src/lib/project-title.ts). The form trims every kind of space, this only plain spaces, so
 		// whatever the form accepts, this does too.
 		check('projects_title_check', sql`char_length(btrim(${table.title})) between 1 and 200`)
 	]

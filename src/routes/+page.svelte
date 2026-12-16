@@ -1,18 +1,38 @@
 <script lang="ts">
 	// The project list (story 1.5), where a writer lands after signing in: their own projects and
 	// those shared with them, last edited first, as cards. With none, a short welcome instead. The
-	// app's top bar, without the side panels the editor has.
+	// app's top bar, without the side panels the editor has. Each card's More menu renames the
+	// project, and duplicates it for its owner (story 1.7).
 	import '@fontsource/courier-prime/700.css';
 	import { onMount } from 'svelte';
+	import { applyAction, enhance } from '$app/forms';
+	import { invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { APP_NAME, pageTitle } from '#lib';
-	import { Button } from '#lib/components/index.ts';
+	import { Button, Menu } from '#lib/components/index.ts';
 	import { fullDate, lastEdited } from '#lib/last-edited.ts';
 	import { scriptTypeName } from '#lib/script-types.ts';
 	import AppShell from '#lib/shell/AppShell.svelte';
-	import type { PageProps } from './$types';
+	import type { PageProps, SubmitFunction } from './$types';
+	import RenameProject from './RenameProject.svelte';
 
 	let { data }: PageProps = $props();
+
+	// The project being renamed, while its dialog is open.
+	let renaming = $state<{ id: string; title: string } | null>(null);
+
+	// After duplicating, a message says the copy was made. It stays on the page, and screen readers
+	// read it as it appears. The list is reloaded directly, so focus stays on the menu's button:
+	// SvelteKit's own update would move it to the top of the page.
+	let copied = $state<string>();
+	const duplicate: SubmitFunction =
+		() =>
+		async ({ result }) => {
+			if (result.type === 'success') {
+				copied = String(result.data?.copied);
+				await invalidateAll();
+			} else await applyAction(result);
+		};
 
 	// The server draws the dates in UTC at its own time. In the browser they move to the writer's
 	// time zone, and stay current while the page is open. They keep to the server's clock, which the
@@ -65,6 +85,9 @@
 			{/if}
 		</header>
 
+		<!-- Always on the page, so screen readers notice when its words change. -->
+		<p class="status" role="status">{copied ? `Made a copy: ${copied}` : ''}</p>
+
 		{#if data.projects.length}
 			<ul class="cards" class:tip-dismissed={tipDismissed}>
 				{#each data.projects as project (project.id)}
@@ -97,6 +120,22 @@
 						{#if project.sharedBy}
 							<p class="shared">Shared by {project.sharedBy}</p>
 						{/if}
+						<div class="card-menu">
+							<Menu label="More actions for {project.title}">
+								<button
+									type="button"
+									onclick={() => (renaming = { id: project.id, title: project.title })}
+									>Rename</button
+								>
+								<!-- Only the owner can duplicate a project (story 1.4). -->
+								{#if !project.sharedBy}
+									<form method="POST" action="?/duplicate" use:enhance={duplicate}>
+										<input type="hidden" name="id" value={project.id} />
+										<button type="submit">Duplicate</button>
+									</form>
+								{/if}
+							</Menu>
+						</div>
 					</li>
 				{/each}
 			</ul>
@@ -111,6 +150,8 @@
 			</section>
 		{/if}
 	</div>
+
+	<RenameProject project={renaming} action="?/rename" ondone={() => (renaming = null)} />
 </AppShell>
 
 <style>
@@ -185,9 +226,36 @@
 		background: var(--raised);
 		border-color: var(--accent);
 	}
-	.card:has(a:focus-visible) {
+	.card:has(h2 a:focus-visible) {
 		outline: 2px solid var(--focus);
 		outline-offset: 2px;
+	}
+	/* The More menu, in the card's top corner, above the title's link that covers the card. Its
+	   actions are the page's own buttons and forms, drawn as rows of the menu. */
+	.card-menu {
+		position: absolute;
+		top: 0.875rem;
+		right: 0.875rem;
+		z-index: 2;
+		border-radius: var(--radius);
+		background: var(--surface);
+	}
+	.card-menu form {
+		display: contents;
+	}
+	.status {
+		margin: 0 0 1rem;
+		padding: 0.5rem 0.75rem;
+		border: 1px solid var(--border);
+		border-left: 3px solid var(--accent);
+		border-radius: var(--radius);
+		background: var(--surface);
+		overflow-wrap: anywhere;
+	}
+	.status:empty {
+		margin: 0;
+		padding: 0;
+		border: 0;
 	}
 	.scene {
 		display: flex;
@@ -226,6 +294,13 @@
 		}
 		.card > :not(.scene) {
 			grid-column: 2;
+		}
+		.card-menu {
+			top: 0.375rem;
+			right: 0.375rem;
+		}
+		h2 {
+			padding-right: 2.25rem;
 		}
 		.scene {
 			grid-row: 1 / span 4;
@@ -281,7 +356,7 @@
 		white-space: nowrap;
 	}
 	.cards:not(.tip-dismissed) .card:hover .full-date,
-	.cards:not(.tip-dismissed) .card:has(a:focus-visible) .full-date {
+	.cards:not(.tip-dismissed) .card:has(h2 a:focus-visible) .full-date {
 		top: calc(100% + 0.25rem);
 		left: 0;
 		z-index: 1;

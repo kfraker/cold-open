@@ -1,8 +1,8 @@
 import { createRawSnippet } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
-import { Button, GoogleButton, Icon, IconButton, ToggleGroup } from './index';
+import { Button, Dialog, GoogleButton, Icon, IconButton, Menu, ToggleGroup } from './index';
 import { ICONS } from './Icon.svelte';
 
 const text = (value: string) => createRawSnippet(() => ({ render: () => `<span>${value}</span>` }));
@@ -127,5 +127,135 @@ describe('ToggleGroup', () => {
 		await expect
 			.element(group.getByRole('button', { name: 'Scenes' }))
 			.toHaveAttribute('aria-pressed', 'false');
+	});
+});
+
+describe('Dialog (story 1.7)', () => {
+	const field = (html: string) => createRawSnippet(() => ({ render: () => html }));
+
+	it('opens over the page as a named dialog, with focus in its marked field and the text selected', async () => {
+		await render(Button, { children: text('Rename') });
+		const opener = page.getByRole('button', { name: 'Rename' });
+		opener.element().focus();
+		const onclose = vi.fn();
+		const dialog = await render(Dialog, {
+			open: false,
+			title: 'Rename project',
+			onclose,
+			children: field(
+				'<div><button type="button">First</button><input aria-label="Title" value="Night Shift" data-autofocus></div>'
+			)
+		});
+		expect(document.querySelector('dialog')!.open).toBe(false);
+		expect(document.querySelector('dialog input')).toBeNull();
+
+		await dialog.rerender({ open: true });
+		const shown = page.getByRole('dialog', { name: 'Rename project' });
+		await expect.element(shown).toBeVisible();
+		const title = shown.getByRole('textbox', { name: 'Title' });
+		await expect.element(title).toHaveFocus();
+		const input = title.element() as HTMLInputElement;
+		expect([input.selectionStart, input.selectionEnd]).toEqual([0, 'Night Shift'.length]);
+
+		// Closing it from the page puts focus back where it was, and doesn't count as closing by itself.
+		await dialog.rerender({ open: false });
+		await expect.element(shown).not.toBeInTheDocument();
+		await expect.element(opener).toHaveFocus();
+		expect(document.querySelector('dialog input')).toBeNull();
+		expect(onclose).not.toHaveBeenCalled();
+	});
+
+	it('says when it closes by itself, with Escape', async () => {
+		const onclose = vi.fn();
+		await render(Dialog, {
+			open: true,
+			title: 'Rename project',
+			onclose,
+			children: field('<button type="button">Cancel</button>')
+		});
+		// Without a marked field, the browser chooses where focus starts.
+		await expect.element(page.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+		await userEvent.keyboard('{Escape}');
+		expect(onclose).toHaveBeenCalledOnce();
+	});
+});
+
+describe('Menu (story 1.7)', () => {
+	const actions = createRawSnippet(() => ({
+		render: () =>
+			'<div><button type="button">Rename</button><button type="button">Duplicate</button></div>'
+	}));
+	const more = () => page.getByRole('button', { name: 'More actions for Pilot' });
+	const action = (name: string) => page.getByRole('button', { name, includeHidden: true });
+
+	it('opens below its button with focus on the first action, and closes with Escape', async () => {
+		await render(Menu, { label: 'More actions for Pilot', children: actions });
+		await expect.element(more()).toHaveAttribute('aria-expanded', 'false');
+		await expect.element(action('Rename')).not.toBeVisible();
+		expect(more().element().querySelector('svg')?.dataset.icon).toBe('more');
+
+		await more().click();
+		await expect.element(more()).toHaveAttribute('aria-expanded', 'true');
+		await expect.element(action('Rename')).toHaveFocus();
+		expect(more().element().getAttribute('aria-controls')).toBe(
+			action('Rename').element().parentElement!.parentElement!.id
+		);
+
+		// Arrow keys move between the actions, round and round.
+		await userEvent.keyboard('{ArrowDown}');
+		await expect.element(action('Duplicate')).toHaveFocus();
+		await userEvent.keyboard('{ArrowDown}');
+		await expect.element(action('Rename')).toHaveFocus();
+		await userEvent.keyboard('{ArrowUp}');
+		await expect.element(action('Duplicate')).toHaveFocus();
+		// Other keys do nothing.
+		await userEvent.keyboard('a');
+		await expect.element(action('Duplicate')).toHaveFocus();
+
+		await userEvent.keyboard('{Escape}');
+		await expect.element(action('Rename')).not.toBeVisible();
+		await expect.element(more()).toHaveFocus();
+		// Keys do nothing while it's closed.
+		await userEvent.keyboard('{ArrowDown}');
+		await expect.element(more()).toHaveFocus();
+	});
+
+	it('closes when its button is clicked again, when tabbing out or clicking elsewhere', async () => {
+		// The other button comes after the menu, so tabbing out of the menu reaches it.
+		await render(Menu, { label: 'More actions for Pilot', children: actions });
+		await render(Button, { children: text('Elsewhere') });
+		await more().click();
+		await more().click();
+		await expect.element(action('Rename')).not.toBeVisible();
+
+		await more().click();
+		await expect.element(action('Rename')).toBeVisible();
+		await userEvent.tab();
+		await userEvent.tab();
+		await expect.element(action('Rename')).not.toBeVisible();
+
+		await more().click();
+		await page.getByRole('button', { name: 'Elsewhere' }).click();
+		await expect.element(action('Rename')).not.toBeVisible();
+		// A click elsewhere while it's closed changes nothing.
+		await page.getByRole('button', { name: 'Elsewhere' }).click();
+		await expect.element(more()).toHaveAttribute('aria-expanded', 'false');
+	});
+
+	it('closes when an action is chosen, with focus back on its button before the action runs', async () => {
+		await render(Menu, { label: 'More actions for Pilot', children: actions });
+		let focusedWhenRun: Element | null = null;
+		action('Duplicate')
+			.element()
+			.addEventListener('click', () => (focusedWhenRun = document.activeElement));
+		await more().click();
+		await action('Duplicate').click();
+		expect(focusedWhenRun).toBe(more().element());
+		await expect.element(action('Duplicate')).not.toBeVisible();
+		await expect.element(more()).toHaveFocus();
+		// A click inside the menu that isn't on an action leaves it open.
+		await more().click();
+		(action('Rename').element().parentElement as HTMLElement).click();
+		await expect.element(action('Rename')).toBeVisible();
 	});
 });
