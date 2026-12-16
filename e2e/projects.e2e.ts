@@ -1,12 +1,13 @@
-// Story 1.5: the project list. Each browser has its own writer (settings.ts), whose projects are
-// cleared first and then set up straight in the tests' throwaway database, since creating projects
-// arrives in story 1.6. Threat T1: someone else's project is "not found", like one that doesn't exist.
+// Story 1.5: the project list, and story 1.6: creating a project. Each browser has its own writers
+// (settings.ts), whose projects are cleared first. The list's are set up straight in the tests'
+// throwaway database, so their edit times can be chosen. Threat T1: someone else's project is "not
+// found", like one that doesn't exist.
 import { randomUUID } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import postgres from 'postgres';
 import { axeViolations, expect, test } from './fixtures';
 import { signIn } from './google';
-import { E2E_SETTINGS, lister, PARTNER } from './settings';
+import { creator, E2E_SETTINGS, lister, PARTNER } from './settings';
 
 /** Runs statements on the tests' throwaway database. */
 async function onDatabase<T>(run: (sql: postgres.Sql) => Promise<T>): Promise<T> {
@@ -157,6 +158,122 @@ test(
 		});
 	}
 );
+
+test.describe('creating a project', () => {
+	// A refused title comes back as "400 Bad Request", with the form and its message.
+	test.use({ expectedProblems: [/^HTTP 400: .*\/projects\/new$/] });
+
+	test(
+		'I create a project with a title and script type, and it opens',
+		{ tag: '@F05' },
+		async ({ page }, testInfo) => {
+			const writer = creator(testInfo.project.name);
+			await clearProjects(writer.email);
+			const title = page.getByRole('textbox', { name: 'Title' });
+			const screenplay = page.getByRole('radio', { name: /^Feature screenplay/ });
+
+			await test.step('"New project" asks for a title, with the cursor in it, and a type', async () => {
+				await signIn(page, writer);
+				await expect(page.getByTestId('app-shell')).toHaveClass(/\bready\b/);
+				await settle(page);
+				await page.getByRole('link', { name: 'New project' }).click();
+				await expect(page).toHaveTitle('New project · Cold Open');
+				await expect(page.getByTestId('app-shell')).toHaveClass(/\bready\b/);
+				await expect(title).toBeFocused();
+				await expect(title).toHaveValue('');
+				// Only the types available so far, the first already chosen.
+				await expect(
+					page.getByRole('group', { name: 'Script type' }).getByRole('radio')
+				).toHaveCount(1);
+				await expect(screenplay).toBeChecked();
+				expect(await axeViolations(page)).toEqual([]);
+			});
+
+			await test.step('Cancel goes back to my projects', async () => {
+				await settle(page);
+				await page.getByRole('link', { name: 'Cancel' }).click();
+				await expect(page.getByRole('heading', { level: 1, name: 'Your projects' })).toBeVisible();
+				await settle(page);
+				await page.getByRole('link', { name: 'New project' }).click();
+				await expect(page.getByTestId('app-shell')).toHaveClass(/\bready\b/);
+			});
+
+			await test.step('a blank title is refused, with a message beside the field', async () => {
+				for (const blank of ['', '   ']) {
+					await title.fill(blank);
+					await settle(page);
+					await page.getByRole('button', { name: 'Create project' }).click();
+					await expect(title).toHaveAccessibleDescription('Give your project a title.');
+					await expect(page.getByTestId('app-shell')).toHaveClass(/\bready\b/);
+					await expect(title).toHaveAttribute('aria-invalid', 'true');
+					await expect(title).toBeFocused();
+					await expect(page).toHaveURL(/\/projects\/new$/);
+				}
+				expect(await axeViolations(page)).toEqual([]);
+			});
+
+			// Found in review (PR #50): the type's message was on the group, not read at the choice.
+			await test.step("a type that isn't available is refused, with the message at the choice", async () => {
+				await title.fill('Pilot');
+				await screenplay.evaluate((radio: HTMLInputElement) => (radio.value = 'sitcom'));
+				await settle(page);
+				await page.getByRole('button', { name: 'Create project' }).click();
+				await expect(screenplay).toHaveAccessibleDescription('Choose a script type.');
+				await expect(page.getByTestId('app-shell')).toHaveClass(/\bready\b/);
+				await expect(screenplay).toBeFocused();
+				await expect(screenplay).toBeChecked();
+				await expect(title).toHaveValue('Pilot');
+				await expect(title).not.toHaveAttribute('aria-invalid');
+				expect(await axeViolations(page)).toEqual([]);
+			});
+
+			await test.step('a title, then Enter, creates it once and opens it as mine', async () => {
+				// Sending is caught on the page, to see that once it's sent the button is off and a second
+				// Enter or click sends nothing more, so it can't be created twice (found in review, PR #50).
+				const create = page.getByRole('button', { name: 'Create project' });
+				await page.evaluate(() => {
+					const sent = { count: 0 };
+					Object.assign(window, { sent });
+					window.addEventListener('submit', (event) => {
+						sent.count += 1;
+						event.preventDefault();
+					});
+				});
+				await title.fill('  The Long Night  ');
+				await title.press('Enter');
+				await expect(create).toBeDisabled();
+				await title.press('Enter');
+				await create.click({ force: true });
+				expect(
+					await page.evaluate(() => (window as unknown as { sent: { count: number } }).sent.count)
+				).toBe(1);
+				// Then on its way for real.
+				await settle(page);
+				await page.locator('form.new-project').evaluate((form: HTMLFormElement) => form.submit());
+				await expect(page.getByRole('heading', { level: 1, name: 'The Long Night' })).toBeVisible();
+				await expect(page).toHaveTitle('The Long Night · Cold Open');
+				await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/);
+				await expect(page.getByText('Feature screenplay.', { exact: true })).toBeVisible();
+			});
+
+			await test.step('it is on my projects, as the owner', async () => {
+				await settle(page);
+				await page.goto('/');
+				const cards = page.getByRole('listitem');
+				await expect(cards.getByRole('heading', { level: 2 })).toHaveText(['The Long Night']);
+				await expect(cards.nth(0)).toContainText('Feature screenplay · 0 pages');
+				await expect(cards.nth(0)).toContainText('Edited just now');
+				await expect(cards.nth(0).getByText(/^Shared by/)).toHaveCount(0);
+				const [{ role }] = await onDatabase(
+					(sql) => sql<{ role: string }[]>`
+						select role from project_members join users on users.id = user_id
+						where users.email = ${writer.email}`
+				);
+				expect(role).toBe('owner');
+			});
+		}
+	);
+});
 
 test.describe("someone else's project (threat T1)", () => {
 	test.use({ expectedProblems: [/^HTTP 404: /] });

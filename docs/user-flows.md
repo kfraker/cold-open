@@ -13,12 +13,14 @@ Every goal a person can achieve in Cold Open, and the devices each one must be p
 | F02 | Be refused sign-in with an account that isn't on the allow-list | D, P | 1.2 | Covered |
 | F03 | Sign out | D, P | 1.2 | Covered |
 | F04 | See my projects, newest first, or a welcome when there are none | D, P | 1.5 | Covered |
-| F05 | Create a project with a title and script type, and start writing | D, P | 1.6 | Gap |
+| F05 | Create a project with a title and script type, and open it to start writing | D, P | 1.6, 2.1 | Covered |
 | F06 | Rename a project | D, P | 1.7 | Gap |
 | F07 | Duplicate a project | D, P | 1.7 | Gap |
 | F08 | Delete a project, then restore it from Recently deleted | D, P | 1.8 | Gap |
 | F36 | Switch theme and collapse or open the side panels, and find them as I left them | D, P | 1.1 | Covered |
 | F37 | Choose a look when I first sign in, change it from Settings, and see it on my other devices | D, P | 1.1, 1.3 | Covered |
+
+F05 until story 2.1: the new project opens on a placeholder page, since the editor arrives in Epic 2. The test proves the title and type, the blank-title message, ownership and opening the project; 2.1 extends it to the empty script that opens in the editor.
 
 F36 on phones: the side panels are drawers that open over the page, and they always start closed instead of being remembered, so the page is never covered when the app opens. The phone test proves the theme is remembered, and that the drawers open and close by touch and start closed after a reload.
 
@@ -112,6 +114,9 @@ Imports are desktop only for v1.0.0: script files are rarely on a phone, and pho
 **F04** See my projects, newest first, or a welcome when there are none
 - `projects.e2e.ts › I see my projects and those shared with me, newest first, or a welcome when there are none`
 
+**F05** Create a project with a title and script type, and open it to start writing
+- `projects.e2e.ts › I create a project with a title and script type, and it opens`
+
 **F36** Switch theme and collapse or open the side panels, and find them as I left them
 - `shell.e2e.ts › the theme and side panels are as I left them`
 
@@ -119,4 +124,4 @@ Imports are desktop only for v1.0.0: script files are rarely on a phone, and pho
 - `welcome.e2e.ts › I choose a look when I first sign in, and it follows me to my other devices`
 
 ## Summary
-**12 of 88 flow-by-device pairs covered (14%).** 6 of 46 flows are covered on every device they need.
+**14 of 88 flow-by-device pairs covered (16%).** 7 of 46 flows are covered on every device they need.

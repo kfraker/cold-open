@@ -2,6 +2,11 @@
 
 Key decisions behind Cold Open and why they were made. Newest first. The decisions from initial planning (2026-11-03) were made before any code was written.
 
+## Creating a project: its own page, and the empty script waits for the editor (2026-12-14)
+**Decision:** "New project" (story 1.6) is a page of its own at `/projects/new`, posted as an ordinary form, with the script types as cards (the first chosen) and an empty title field with the cursor in it (owner's choices, 2026-12-14). A new project opens on its placeholder project page. The criterion that it opens the editor on an empty script starting with a scene heading moves to story 2.1. Titles are trimmed and up to 200 characters, and the database refuses a blank or longer one too (`projects_title_check`, migration 0005).
+**Why:** a page works before its scripts load, keeps the browser's Back button, and suits phones without a pop-up's focus handling. The script's stored form is chosen by spike 2.S, so storing an empty script now would probably be redone. The database check matches the page count's: whatever saves a project, a blank title can't get in.
+**Alternatives:** a pop-up over the project list; a dropdown for the script type, or plain text until a second type exists; a title pre-filled with "Untitled script"; storing an empty script now.
+
 ## Audit exceptions ended: cross-spawn updated, tar 8 forced on node-pre-gyp (2026-12-13)
 **Decision:** the two exceptions from 2026-12-02 ended on 2026-12-12, and both advisories are now fixed rather than extended:
 - **cross-spawn** 7.0.6 → 7.1.2, inside ESLint's `^7.0.6` range. It was released 2026-11-29, so it's 14 days old.

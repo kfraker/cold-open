@@ -60,3 +60,4 @@ What changed in each version, in plain language, one line per change. The [chang
 - Planned that Fountain import never prints your private notes.
 - Planned that an expired sign-in never loses what you've written.
 - Fixed the two security problems in build tools that were allowed for 10 days, so the security check passes with no exceptions.
+- You can now create a project: give it a title, choose the script type, and it opens. A blank title is refused with a message beside the field. Clicking Create twice makes only one project.
