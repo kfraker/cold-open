@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import { axeViolations, expect, test } from './fixtures';
 import { signIn } from './google';
-import { addProject, clearProjects, onDatabase, settle } from './project-helpers';
+import { addProject, clearProjects, holdAction, onDatabase, settle } from './project-helpers';
 import { E2E_SETTINGS, PARTNER, remover } from './settings';
 
 /** Whether a project is deleted, as saved. */
@@ -179,6 +179,71 @@ test(
 		});
 	}
 );
+
+/** Moves a project's deleting back 31 days, past restoring, as if the page had stayed open. */
+const expire = (id: string) =>
+	onDatabase(
+		(sql) => sql`update projects set deleted_at = now() - interval '31 days' where id = ${id}`
+	);
+
+test.describe('a slow connection, or a page left open', () => {
+	// A restore that's too late is answered "not found" (404), which the page then explains.
+	test.use({ expectedProblems: [/^HTTP 404: .*\?\/restore$/] });
+
+	test('says what happened, without an error page', async ({ page }, testInfo) => {
+		const writer = remover(testInfo.project.name);
+		await clearProjects(writer.email);
+		const pilot = await addProject({ title: 'Pilot', owner: writer.email, minutesAgo: 60 });
+		const heist = await addProject({ title: 'The Heist', owner: writer.email, minutesAgo: 30 });
+		const titles = () => page.getByRole('listitem').getByRole('heading', { level: 2 });
+		const confirm = page.getByRole('dialog', { name: 'Delete “Pilot”?' });
+		const status = page.getByRole('status');
+		await signIn(page, writer);
+		await expect(page.getByTestId('app-shell')).toHaveClass(/\bready\b/);
+
+		await test.step('once Delete is pressed, the dialog waits for the answer (review, PR #53)', async () => {
+			await page.getByRole('button', { name: 'More actions for Pilot', exact: true }).click();
+			await page.getByRole('button', { name: 'Delete' }).click();
+			const slow = await holdAction(page, 'delete');
+			const answered = slow.answered();
+			await confirm.getByRole('button', { name: 'Delete' }).click();
+			await expect(confirm.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+			await page.keyboard.press('Escape');
+			await expect(confirm).toBeVisible();
+			slow.release();
+			await answered;
+			await slow.stop();
+			await expect(confirm).toBeHidden();
+			await expect(status).toHaveText('Deleted: Pilot');
+			await expect(page.getByRole('button', { name: 'Undo' })).toBeFocused();
+		});
+
+		await test.step("Undo, once its 30 days have run out, says it couldn't (review, PR #53)", async () => {
+			await expire(pilot);
+			await page.getByRole('button', { name: 'Undo' }).click();
+			await expect(status).toHaveText(
+				"Couldn't restore Pilot. It may be back already, or its 30 days have run out."
+			);
+			await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
+			await expect(titles()).toHaveText(['The Heist']);
+		});
+
+		await test.step('so does Restore in Recently deleted (review, PR #53)', async () => {
+			await onDatabase((sql) => sql`update projects set deleted_at = now() where id = ${heist}`);
+			await settle(page);
+			await page.goto('/recently-deleted');
+			await expect(page.getByTestId('app-shell')).toHaveClass(/\bready\b/);
+			await expire(heist);
+			await page.getByRole('button', { name: 'Restore The Heist' }).click();
+			await expect(status).toHaveText(
+				"Couldn't restore The Heist. It may be back already, or its 30 days have run out."
+			);
+			await expect(page.getByRole('heading', { level: 1, name: 'Recently deleted' })).toBeFocused();
+			await expect(page.getByRole('listitem')).toHaveCount(0);
+			expect(await axeViolations(page)).toEqual([]);
+		});
+	});
+});
 
 test.describe('a deleted project (threat T1)', () => {
 	test.use({ expectedProblems: [/^HTTP 404: /] });

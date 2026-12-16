@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daysLeft, daysLeftText, TRASH_DAYS } from './trash.ts';
+import { cantRestoreText, daysLeft, daysLeftText, TRASH_DAYS } from './trash.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
 const deletedAt = new Date('2026-12-01T12:00:00Z');
@@ -27,5 +27,10 @@ describe('days left to restore (story 1.8)', () => {
 	it('reads "27 days left", or "1 day left"', () => {
 		expect(daysLeftText(27)).toBe('27 days left');
 		expect(daysLeftText(1)).toBe('1 day left');
+	});
+	it("says why a project couldn't be restored (review, PR #53)", () => {
+		expect(cantRestoreText('Pilot')).toBe(
+			"Couldn't restore Pilot. It may be back already, or its 30 days have run out."
+		);
 	});
 });

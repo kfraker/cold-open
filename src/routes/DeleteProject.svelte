@@ -1,7 +1,9 @@
 <script lang="ts">
 	// Deleting a project (story 1.8), from the project list's menu and from the project's page: a
 	// dialog asking to confirm, which says the project can be restored from Recently deleted for 30
-	// days. Cancel starts with focus, so pressing Enter by mistake deletes nothing. Covered by the
+	// days. Cancel starts with focus, so pressing Enter by mistake deletes nothing. Once Delete is
+	// pressed, the dialog stays until the answer comes: the project is being deleted, so it can't be
+	// cancelled, and closing it would hide that (review, PR #53). Covered by the
 	// browser tests (e2e/trash.e2e.ts, flow F08).
 	import { applyAction, enhance } from '$app/forms';
 	import { Button, Dialog } from '#lib/components/index.ts';
@@ -22,7 +24,7 @@
 	let sending = $state(false);
 </script>
 
-<Dialog open={project !== null} title="Delete “{project?.title}”?" onclose={ondone}>
+<Dialog open={project !== null} title="Delete “{project?.title}”?" onclose={ondone} busy={sending}>
 	{#if project}
 		{@const deleting = project}
 		<form
@@ -43,7 +45,7 @@
 				can open it.
 			</p>
 			<div class="actions">
-				<Button onclick={ondone} data-autofocus>Cancel</Button>
+				<Button onclick={ondone} disabled={sending} data-autofocus>Cancel</Button>
 				<Button type="submit" variant="danger" disabled={sending}>Delete</Button>
 			</div>
 		</form>

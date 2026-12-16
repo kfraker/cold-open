@@ -7,12 +7,13 @@
 	import '@fontsource/courier-prime/700.css';
 	import { onMount, tick } from 'svelte';
 	import { applyAction, enhance } from '$app/forms';
-	import { afterNavigate, invalidateAll, replaceState } from '$app/navigation';
+	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { APP_NAME, pageTitle } from '#lib';
 	import { Button, Menu } from '#lib/components/index.ts';
 	import { fullDate, lastEdited } from '#lib/last-edited.ts';
 	import { scriptTypeName } from '#lib/script-types.ts';
+	import { cantRestoreText } from '#lib/trash.ts';
 	import AppShell from '#lib/shell/AppShell.svelte';
 	import type { PageProps, SubmitFunction } from './$types';
 	import DeleteProject from './DeleteProject.svelte';
@@ -43,7 +44,8 @@
 	// The address it arrived at says which project was deleted. That's dropped, so reloading the
 	// list later doesn't bring the message back.
 	afterNavigate(() => {
-		if (new URL(location.href).searchParams.has('deleted')) replaceState(resolve('/'), {});
+		if (new URL(location.href).searchParams.has('deleted'))
+			goto(resolve('/'), { replace: true, shallow: true, state: {} });
 	});
 
 	// The list is reloaded directly after each of these, rather than by SvelteKit's own update,
@@ -65,12 +67,14 @@
 	};
 
 	// Deleted from its card: the card goes, and focus moves to Undo, beside the message.
+	// If the dialog was closed anyway, before the answer came, the message still says what happened,
+	// and a dialog opened since stays open, with focus (review, PR #53).
 	async function deleted(project: { id: string; title: string }) {
-		deleting = null;
+		if (deleting?.id === project.id) deleting = null;
 		await say({ text: `Deleted: ${project.title}`, undo: project });
 		await invalidateAll();
 		await tick();
-		document.getElementById('undo-delete')?.focus();
+		if (!deleting && !renaming) document.getElementById('undo-delete')?.focus();
 	}
 
 	// Undo brings the project back to its place in the list, and focus moves to its card.
@@ -78,9 +82,14 @@
 	const undo: SubmitFunction = ({ cancel }) => {
 		if (restoring) return cancel();
 		restoring = true;
+		const undoing = notice!.undo!;
 		return async ({ result }) => {
 			restoring = false;
-			if (result.type === 'success') {
+			if (result.type === 'failure') {
+				// Its 30 days ran out while the page was open (review, PR #53).
+				await say({ text: cantRestoreText(undoing.title) });
+				await invalidateAll();
+			} else if (result.type === 'success') {
 				const { id, title } = (result.data as { restored: { id: string; title: string } }).restored;
 				await say({ text: `Restored: ${title}` });
 				await invalidateAll();

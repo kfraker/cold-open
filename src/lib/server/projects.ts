@@ -154,11 +154,21 @@ export function projectsFor(db: Database, writer: { id: string }, allowedEmails:
 		 * it moves to the top of the list (story 1.7).
 		 */
 		async rename(projectId: string, title: string): Promise<void> {
-			await open(projectId);
-			await db
+			if (!PROJECT_ID.test(projectId)) error(404, NOT_FOUND);
+			// One statement checks membership and that it isn't deleted as it saves, so a delete that
+			// lands a moment before can't be renamed over (review, PR #53).
+			const member = db
+				.select({ id: projectMembers.projectId })
+				.from(projectMembers)
+				.where(eq(projectMembers.userId, writer.id));
+			const [renamed] = await db
 				.update(projects)
 				.set({ title, updatedAt: sql`now()` })
-				.where(eq(projects.id, projectId));
+				.where(
+					and(eq(projects.id, projectId), isNull(projects.deletedAt), inArray(projects.id, member))
+				)
+				.returning({ id: projects.id });
+			if (!renamed) error(404, NOT_FOUND);
 		},
 
 		/**

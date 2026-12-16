@@ -1,4 +1,4 @@
-import { fail } from '@sveltejs/kit';
+import { fail, isHttpError } from '@sveltejs/kit';
 import { checkTitle, text } from '#lib/project-title.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -10,12 +10,15 @@ import type { Actions, PageServerLoad } from './$types';
 // page comes back here with `?deleted=<id>`, and the list then says so, offering Undo, as it does
 // for one deleted from its card.
 export const load: PageServerLoad = async ({ locals, url }) => {
-	const trashed = await locals.projects!.trashed();
+	const [trashed, projects] = await Promise.all([
+		locals.projects!.trashed(),
+		locals.projects!.list()
+	]);
 	const deletedId = url.searchParams.get('deleted');
 	const deleted = trashed.find(({ id }) => id === deletedId);
 	return {
 		user: { name: locals.user!.name, email: locals.user!.email },
-		projects: await locals.projects!.list(),
+		projects,
 		trashCount: trashed.length,
 		deleted: deleted ? { id: deleted.id, title: deleted.title } : null,
 		now: Date.now()
@@ -44,7 +47,14 @@ export const actions: Actions = {
 	},
 	restore: async ({ locals, request }) => {
 		const form = await request.formData().catch(() => new FormData());
-		const { id, title } = await locals.projects!.restore(text(form.get('id')));
-		return { restored: { id, title } };
+		try {
+			const { id, title } = await locals.projects!.restore(text(form.get('id')));
+			return { restored: { id, title } };
+		} catch (problem) {
+			// Its 30 days ran out while the page was open: the page says so, rather than giving way
+			// to "not found" (review, PR #53).
+			if (isHttpError(problem, 404)) return fail(404, { cantRestore: true });
+			throw problem;
+		}
 	}
 };

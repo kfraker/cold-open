@@ -93,6 +93,7 @@ describe('someone who is not a member (threat T1)', () => {
 		expect(await status(stranger.projects.rename(id, 'Mine Now'))).toEqual(notFound);
 		expect(await status(stranger.projects.duplicate(id))).toEqual(notFound);
 		expect(await status(stranger.projects.rename(randomUUID(), 'Mine Now'))).toEqual(notFound);
+		expect(await status(owner.projects.rename('not-a-project', 'Mine Now'))).toEqual(notFound);
 		expect((await owner.projects.open(id)).project.title).toBe('Night Shift');
 		expect(await stranger.projects.list()).toEqual([]);
 	});

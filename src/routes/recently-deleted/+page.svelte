@@ -10,30 +10,38 @@
 	import { pageTitle } from '#lib';
 	import { Button } from '#lib/components/index.ts';
 	import { scriptTypeName } from '#lib/script-types.ts';
-	import { daysLeftText, TRASH_DAYS } from '#lib/trash.ts';
+	import { cantRestoreText, daysLeftText, TRASH_DAYS } from '#lib/trash.ts';
 	import AppShell from '#lib/shell/AppShell.svelte';
 	import type { PageProps, SubmitFunction } from './$types';
 
 	let { data }: PageProps = $props();
 
-	let restored = $state<string>();
+	let message = $state('');
 	let heading = $state<HTMLElement>();
 	// One restore at a time, however slow the connection.
 	let restoring = false;
-	const restore: SubmitFunction = ({ cancel }) => {
+	const restore: SubmitFunction = ({ cancel, formData }) => {
 		if (restoring) return cancel();
 		restoring = true;
+		const chosen = data.projects.find(({ id }) => id === formData.get('id'))!;
 		return async ({ result }) => {
 			restoring = false;
-			if (result.type === 'success') {
-				// Emptied first, so the same message twice is still read out.
-				restored = undefined;
-				await tick();
-				restored = String(result.data?.restored);
-				// Reloaded directly: SvelteKit's own update would move focus to the top of the page.
-				await invalidateAll();
-				heading!.focus();
-			} else await applyAction(result);
+			// One whose 30 days ran out while the page was open says so, and leaves the list
+			// (review, PR #53).
+			const said =
+				result.type === 'success'
+					? `Restored: ${String(result.data?.restored)}`
+					: result.type === 'failure'
+						? cantRestoreText(chosen.title)
+						: undefined;
+			if (said === undefined) return applyAction(result);
+			// Emptied first, so the same message twice is still read out.
+			message = '';
+			await tick();
+			message = said;
+			// Reloaded directly: SvelteKit's own update would move focus to the top of the page.
+			await invalidateAll();
+			heading!.focus();
 		};
 	};
 </script>
@@ -55,7 +63,7 @@
 		</p>
 
 		<!-- Always on the page, so screen readers notice when its words change. -->
-		<p class="status" role="status">{restored ? `Restored: ${restored}` : ''}</p>
+		<p class="status" role="status">{message}</p>
 
 		{#if data.projects.length}
 			<ul>

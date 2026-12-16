@@ -1,3 +1,4 @@
+import { fail, isHttpError } from '@sveltejs/kit';
 import { text } from '#lib/project-title.ts';
 import { daysLeft } from '#lib/trash.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -23,7 +24,14 @@ export const load: PageServerLoad = async ({ locals }) => {
 export const actions: Actions = {
 	restore: async ({ locals, request }) => {
 		const form = await request.formData().catch(() => new FormData());
-		const { title } = await locals.projects!.restore(text(form.get('id')));
-		return { restored: title };
+		try {
+			const { title } = await locals.projects!.restore(text(form.get('id')));
+			return { restored: title };
+		} catch (problem) {
+			// Its 30 days ran out while the page was open: the page says so, rather than giving way
+			// to "not found" (review, PR #53).
+			if (isHttpError(problem, 404)) return fail(404, { cantRestore: true });
+			throw problem;
+		}
 	}
 };

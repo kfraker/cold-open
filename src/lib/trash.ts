@@ -16,5 +16,12 @@ export function daysLeft(deletedAt: Date, now: Date): number {
 	return left > 0 ? Math.ceil(left / DAY) : 0;
 }
 
+/**
+ * What a writer sees when a project they chose to restore can't be: its 30 days ran out while the
+ * page was open, or it was restored already, in another tab.
+ */
+export const cantRestoreText = (title: string) =>
+	`Couldn't restore ${title}. It may be back already, or its ${TRASH_DAYS} days have run out.`;
+
 /** "27 days left", or "1 day left" on the last day. */
 export const daysLeftText = (days: number) => (days === 1 ? '1 day left' : `${days} days left`);
