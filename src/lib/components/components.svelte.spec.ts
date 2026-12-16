@@ -220,6 +220,18 @@ describe('Menu (story 1.7)', () => {
 		await expect.element(more()).toHaveFocus();
 	});
 
+	it('from its own button, ArrowDown goes to the first action and ArrowUp to the last', async () => {
+		// Found in review, PR #52: ArrowUp from the button went to the second-to-last.
+		await render(Menu, { label: 'More actions for Pilot', children: actions });
+		await more().click();
+		more().element().focus();
+		await userEvent.keyboard('{ArrowUp}');
+		await expect.element(action('Duplicate')).toHaveFocus();
+		more().element().focus();
+		await userEvent.keyboard('{ArrowDown}');
+		await expect.element(action('Rename')).toHaveFocus();
+	});
+
 	it('closes when its button is clicked again, when tabbing out or clicking elsewhere', async () => {
 		// The other button comes after the menu, so tabbing out of the menu reaches it.
 		await render(Menu, { label: 'More actions for Pilot', children: actions });

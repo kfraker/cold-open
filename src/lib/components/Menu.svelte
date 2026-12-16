@@ -37,9 +37,11 @@
 			// Arrow keys move between the actions too, round and round.
 			event.preventDefault();
 			const list = actions();
+			// From the More button, ArrowDown goes to the first and ArrowUp to the last (review, PR #52).
 			const at = list.indexOf(document.activeElement as HTMLButtonElement);
 			const step = event.key === 'ArrowDown' ? 1 : -1;
-			list[(at + step + list.length) % list.length]!.focus();
+			const next = at === -1 ? (step === 1 ? 0 : list.length - 1) : at + step;
+			list[(next + list.length) % list.length]!.focus();
 		}
 	}
 	function onfocusout(event: FocusEvent) {

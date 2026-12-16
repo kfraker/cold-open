@@ -4,7 +4,7 @@
 	// app's top bar, without the side panels the editor has. Each card's More menu renames the
 	// project, and duplicates it for its owner (story 1.7).
 	import '@fontsource/courier-prime/700.css';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { applyAction, enhance } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -25,14 +25,23 @@
 	// read it as it appears. The list is reloaded directly, so focus stays on the menu's button:
 	// SvelteKit's own update would move it to the top of the page.
 	let copied = $state<string>();
-	const duplicate: SubmitFunction =
-		() =>
-		async ({ result }) => {
+	// One copy at a time: choosing Duplicate again before the last one's done does nothing, however
+	// slow the connection (review, PR #52).
+	let duplicating = false;
+	const duplicate: SubmitFunction = ({ cancel }) => {
+		if (duplicating) return cancel();
+		duplicating = true;
+		return async ({ result }) => {
+			duplicating = false;
 			if (result.type === 'success') {
+				// Emptied first, so the same message twice is still read out (review, PR #52).
+				copied = undefined;
+				await tick();
 				copied = String(result.data?.copied);
 				await invalidateAll();
 			} else await applyAction(result);
 		};
+	};
 
 	// The server draws the dates in UTC at its own time. In the browser they move to the writer's
 	// time zone, and stay current while the page is open. They keep to the server's clock, which the

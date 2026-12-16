@@ -31,13 +31,16 @@ export function checkTitle(typed: string): TitleResult {
 
 /**
  * A copy's title: "<title> (copy)". A title too long for that is shortened first, so the copy's
- * title is still one the Rename dialog accepts as it is. It's never cut through the middle of a
- * character that takes two places in a string, such as an emoji.
+ * title is still one the Rename dialog accepts as it is. It's cut between characters as a reader
+ * sees them, never through an emoji, a flag or a letter with its accent (review, PR #52).
  */
 export function copyTitle(title: string): string {
 	const room = TITLE_MAX - COPY_SUFFIX.length;
 	if (title.length <= room) return title + COPY_SUFFIX;
-	let start = title.slice(0, room);
-	if (/[\ud800-\udbff]$/.test(start)) start = start.slice(0, -1);
+	let start = '';
+	for (const { segment } of new Intl.Segmenter('en', { granularity: 'grapheme' }).segment(title)) {
+		if (start.length + segment.length > room) break;
+		start += segment;
+	}
 	return start.trimEnd() + COPY_SUFFIX;
 }

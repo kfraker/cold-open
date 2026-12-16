@@ -62,4 +62,17 @@ describe("a copy's title (story 1.7)", () => {
 		const fits = 'A'.repeat(room - 2) + '🎬' + 'A'.repeat(10);
 		expect(copyTitle(fits)).toBe('A'.repeat(room - 2) + '🎬' + COPY_SUFFIX);
 	});
+
+	it('never cuts a character made of several parts, such as a family emoji or an accent', () => {
+		const room = TITLE_MAX - COPY_SUFFIX.length;
+		// Man, joiner, woman, joiner, girl: eight places, cut after the man by `room` (review, PR #52).
+		const family = '👨‍👩‍👧';
+		expect(copyTitle('A'.repeat(room - 3) + family + 'A'.repeat(10))).toBe(
+			'A'.repeat(room - 3) + COPY_SUFFIX
+		);
+		// An e with its accent as a separate mark, cut between the two.
+		expect(copyTitle('A'.repeat(room - 1) + 'é' + 'A'.repeat(10))).toBe(
+			'A'.repeat(room - 1) + COPY_SUFFIX
+		);
+	});
 });

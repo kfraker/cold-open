@@ -22,8 +22,12 @@
 	const id = $props.id();
 	let error = $state<string>();
 	let sending = $state(false);
+	// Counts the dialog's closings. An answer that comes back after the dialog it was sent from has
+	// closed changes nothing in it, so a late refusal isn't shown the next time (review, PR #52).
+	let closings = 0;
 
 	function done() {
+		closings++;
 		error = undefined;
 		ondone();
 	}
@@ -36,9 +40,12 @@
 			{action}
 			use:enhance={({ formElement }) => {
 				sending = true;
+				const sentFrom = closings;
 				return async ({ result }) => {
 					sending = false;
+					const stillOpen = () => closings === sentFrom;
 					if (result.type === 'failure') {
+						if (!stillOpen()) return;
 						error = String(result.data?.renameError);
 						formElement.querySelector<HTMLInputElement>('input[name="title"]')!.focus();
 					} else if (result.type === 'success') {
@@ -46,7 +53,7 @@
 						// button that's already in its new place. The page's data is reloaded directly:
 						// SvelteKit's own update would move focus to the top of the page.
 						await invalidateAll();
-						done();
+						if (stillOpen()) done();
 					} else await applyAction(result);
 				};
 			}}

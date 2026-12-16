@@ -277,6 +277,22 @@ test.describe('creating a project', () => {
 });
 
 /** A project's title, as saved. */
+// Holds a form's requests to one action until released, as a slow connection would.
+async function holdAction(page: Page, action: string) {
+	let release!: () => void;
+	const held = new Promise<void>((resolve) => (release = resolve));
+	const matches = (url: URL) => url.search === `?/${action}`;
+	await page.route(matches, async (route) => {
+		await held;
+		await route.continue();
+	});
+	return {
+		release,
+		answered: () => page.waitForResponse((response) => matches(new URL(response.url()))),
+		stop: () => page.unroute(matches)
+	};
+}
+
 const savedTitle = (id: string) =>
 	onDatabase(async (sql) => {
 		const [row] = await sql<{ title: string }[]>`select title from projects where id = ${id}`;
@@ -354,6 +370,29 @@ test.describe('renaming and duplicating a project', () => {
 				await expect(dialog).toBeHidden();
 				await expect(more('Pilot')).toBeFocused();
 				expect(await savedTitle(pilot)).toBe('Pilot');
+			});
+
+			await test.step("a refusal that comes back after it's closed isn't shown next time", async () => {
+				// Found in review, PR #52.
+				const slow = await holdAction(page, 'rename');
+				await page.keyboard.press('Enter');
+				await page.keyboard.press('Enter');
+				await title.fill('');
+				const answered = slow.answered();
+				await title.press('Enter');
+				await page.keyboard.press('Escape');
+				await expect(dialog).toBeHidden();
+				slow.release();
+				await answered;
+				await slow.stop();
+				await expect(more('Pilot')).toBeFocused();
+				await page.keyboard.press('Enter');
+				await page.keyboard.press('Enter');
+				await expect(title).toHaveValue('Pilot');
+				await expect(title).not.toHaveAttribute('aria-invalid');
+				await expect(dialog.getByText('Give your project a title.')).toHaveCount(0);
+				await dialog.getByRole('button', { name: 'Cancel' }).click();
+				await expect(more('Pilot')).toBeFocused();
 			});
 
 			await test.step('Save renames it, and it moves to the top as just edited', async () => {
@@ -456,17 +495,57 @@ test.describe('renaming and duplicating a project', () => {
 			});
 
 			await test.step('by keyboard: arrow to Duplicate, and Enter makes another', async () => {
+				// The same message again is still read out: it changes, rather than staying as it was
+				// (found in review, PR #52).
+				await page.getByRole('status').evaluate((status) => {
+					const seen: string[] = [];
+					new MutationObserver(() => seen.push(status.textContent ?? '')).observe(status, {
+						childList: true,
+						characterData: true,
+						subtree: true
+					});
+					(window as unknown as { announced: string[] }).announced = seen;
+				});
 				await page.keyboard.press('Enter');
 				await page.keyboard.press('ArrowDown');
 				await expect(page.getByRole('button', { name: 'Duplicate' })).toBeFocused();
 				await page.keyboard.press('Enter');
 				await expect(page.getByRole('status')).toHaveText('Made a copy: Pilot (copy)');
+				await expect
+					.poll(() => page.evaluate(() => (window as unknown as { announced: string[] }).announced))
+					.toContain('Made a copy: Pilot (copy)');
 				await expect(cards.getByRole('heading', { level: 2 })).toHaveText([
 					'Pilot (copy)',
 					'Pilot (copy)',
 					'The Heist',
 					'Pilot'
 				]);
+			});
+
+			await test.step("on a slow connection, choosing Duplicate again while it's busy makes no extra copy", async () => {
+				// Found in review, PR #52.
+				const slow = await holdAction(page, 'duplicate');
+				let sent = 0;
+				page.on('request', (request) => {
+					if (new URL(request.url()).search === '?/duplicate') sent++;
+				});
+				const answered = slow.answered();
+				for (let i = 0; i < 2; i++) {
+					await more('The Heist').click();
+					await page.getByRole('button', { name: 'Duplicate' }).click();
+				}
+				slow.release();
+				await answered;
+				await slow.stop();
+				await expect(page.getByRole('status')).toHaveText('Made a copy: The Heist (copy)');
+				await expect(cards.getByRole('heading', { level: 2 })).toHaveText([
+					'The Heist (copy)',
+					'Pilot (copy)',
+					'Pilot (copy)',
+					'The Heist',
+					'Pilot'
+				]);
+				expect(sent).toBe(1);
 			});
 		}
 	);
