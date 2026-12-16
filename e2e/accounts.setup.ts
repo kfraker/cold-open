@@ -10,7 +10,16 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import postgres from 'postgres';
 import { signInWithoutBrowser } from './google.ts';
-import { BROWSERS, creator, E2E_SETTINGS, lister, PARTNER, reviser, WRITER } from './settings.ts';
+import {
+	BROWSERS,
+	creator,
+	E2E_SETTINGS,
+	lister,
+	PARTNER,
+	remover,
+	reviser,
+	WRITER
+} from './settings.ts';
 
 test('the test database has every migration', async () => {
 	const sql = postgres(E2E_SETTINGS.DATABASE_URL, { max: 1, onnotice: () => {} });
@@ -26,7 +35,8 @@ for (const account of [
 	PARTNER,
 	...BROWSERS.map(lister),
 	...BROWSERS.map(creator),
-	...BROWSERS.map(reviser)
+	...BROWSERS.map(reviser),
+	...BROWSERS.map(remover)
 ]) {
 	test(`${account.email} has signed in once`, async ({ playwright }) => {
 		const request = await playwright.request.newContext({ baseURL: E2E_SETTINGS.BETTER_AUTH_URL });

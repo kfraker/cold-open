@@ -71,6 +71,7 @@
       "notes": [
         "F05 until story 2.1: the new project opens on a placeholder page, since the editor arrives in Epic 2. The test proves the title and type, the blank-title message, ownership and opening the project; 2.1 extends it to the empty script that opens in the editor.",
         "F07 until Epics 2 and 6: a copy has the title, script type and page count, which is all a project has so far. Copying the script, title page, notes and cards is tested by the stories that add them (2.6, 6.1, 6.5, 6.6).",
+        "F08 until story 9.4: a project deleted over 30 days ago is gone from Recently deleted and can't be restored, and the unit tests prove the cleanup removes it for good. The scheduled job that runs the cleanup each day arrives in 9.4, which tests it.",
         "F36 on phones: the side panels are drawers that open over the page, and they always start closed instead of being remembered, so the page is never covered when the app opens. The phone test proves the theme is remembered, and that the drawers open and close by touch and start closed after a reload."
       ]
     },

@@ -1,66 +1,25 @@
 // Story 1.5: the project list, story 1.6: creating a project, and story 1.7: renaming and
-// duplicating one. Each browser has its own writers
-// (settings.ts), whose projects are cleared first. The list's are set up straight in the tests'
-// throwaway database, so their edit times can be chosen. Threat T1: someone else's project is "not
+// duplicating one. Each browser has its own writers (settings.ts), whose projects are cleared
+// first. The list's are set up straight in the tests' throwaway database (project-helpers.ts), so
+// their edit times can be chosen. Threat T1: someone else's project is "not
 // found", like one that doesn't exist.
 import { randomUUID } from 'node:crypto';
 import type { Page } from '@playwright/test';
-import postgres from 'postgres';
 import { axeViolations, expect, test } from './fixtures';
 import { signIn } from './google';
+import {
+	addProject,
+	clearProjects,
+	holdAction,
+	onDatabase,
+	savedTitle,
+	settle
+} from './project-helpers';
 import { creator, E2E_SETTINGS, lister, PARTNER, reviser } from './settings';
-
-/** Runs statements on the tests' throwaway database. */
-async function onDatabase<T>(run: (sql: postgres.Sql) => Promise<T>): Promise<T> {
-	const sql = postgres(E2E_SETTINGS.DATABASE_URL, { max: 1, onnotice: () => {} });
-	try {
-		return await run(sql);
-	} finally {
-		await sql.end();
-	}
-}
-
-/** Deletes every project the writer is on, theirs or shared with them. */
-const clearProjects = (email: string) =>
-	onDatabase(
-		(sql) => sql`delete from projects where id in (
-			select project_id from project_members join users on users.id = user_id
-			where users.email = ${email})`
-	);
-
-/**
- * A project owned by `owner`, last edited `minutesAgo`, shared with `coWriter` if given. Returns its
- * id. Times are chosen so the wording doesn't depend on the time of day: "30 minutes ago" can't be
- * yesterday, and 72 hours ago is 3 days ago in a time zone without daylight saving (below).
- */
-function addProject(project: {
-	title: string;
-	owner: string;
-	coWriter?: string;
-	pageCount?: number;
-	minutesAgo: number;
-}): Promise<string> {
-	return onDatabase(async (sql) => {
-		const [{ id }] = await sql<{ id: string }[]>`
-			insert into projects (title, script_type, page_count, updated_at)
-			values (${project.title}, 'feature', ${project.pageCount ?? 0},
-				now() - make_interval(mins => ${project.minutesAgo}))
-			returning id`;
-		const members = [{ email: project.owner, role: 'owner' }];
-		if (project.coWriter) members.push({ email: project.coWriter, role: 'co-writer' });
-		for (const { email, role } of members)
-			await sql`insert into project_members (project_id, user_id, role)
-				select ${id}, id, ${role} from users where email = ${email}`;
-		return id;
-	});
-}
 
 // Tokyo has no daylight saving, so 72 hours is always 3 calendar days (found in review, PR #47),
 // and it isn't UTC, so the dates are seen moving to the browser's time zone.
 test.use({ timezoneId: 'Asia/Tokyo' });
-
-/** Waits for a page to finish loading before leaving it (WebKit, story 0.5). */
-const settle = (page: Page) => page.waitForLoadState('networkidle');
 
 test(
 	'I see my projects and those shared with me, newest first, or a welcome when there are none',
@@ -275,29 +234,6 @@ test.describe('creating a project', () => {
 		}
 	);
 });
-
-/** A project's title, as saved. */
-// Holds a form's requests to one action until released, as a slow connection would.
-async function holdAction(page: Page, action: string) {
-	let release!: () => void;
-	const held = new Promise<void>((resolve) => (release = resolve));
-	const matches = (url: URL) => url.search === `?/${action}`;
-	await page.route(matches, async (route) => {
-		await held;
-		await route.continue();
-	});
-	return {
-		release,
-		answered: () => page.waitForResponse((response) => matches(new URL(response.url()))),
-		stop: () => page.unroute(matches)
-	};
-}
-
-const savedTitle = (id: string) =>
-	onDatabase(async (sql) => {
-		const [row] = await sql<{ title: string }[]>`select title from projects where id = ${id}`;
-		return row?.title;
-	});
 
 test.describe('renaming and duplicating a project', () => {
 	// A refused title comes back as "400 Bad Request", with its message.

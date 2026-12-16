@@ -11,7 +11,13 @@ import postgres from 'postgres';
 import { afterAll, describe, expect, inject, it } from 'vitest';
 import { projectMembers, projects } from './db/project-tables.ts';
 import * as schema from './db/schema.ts';
-import { NOT_FOUND, OWNER_ONLY, projectsFor, type Database } from './projects.ts';
+import {
+	NOT_FOUND,
+	OWNER_ONLY,
+	projectsFor,
+	removeExpiredTrash,
+	type Database
+} from './projects.ts';
 
 const client = postgres(inject('databaseUrl'), { max: 8, onnotice: () => {} });
 const db: Database = drizzle(client, { schema });
@@ -106,6 +112,7 @@ describe('the co-writer', () => {
 		expect(await status(partner.projects.addCoWriter(id, stranger.email))).toEqual(ownerOnly);
 		expect(await status(partner.projects.removeCoWriter(id))).toEqual(ownerOnly);
 		expect(await status(partner.projects.duplicate(id))).toEqual(ownerOnly);
+		expect(await status(partner.projects.trash(id))).toEqual(ownerOnly);
 		expect(await partner.projects.list()).toHaveLength(1);
 	});
 
@@ -297,6 +304,125 @@ describe('adding a co-writer', () => {
 				.where(eq(projectMembers.projectId, id));
 			expect(members.filter((m) => m.role === 'co-writer')).toHaveLength(1);
 		}
+	});
+});
+
+/** Sets when a project was deleted, as so many days ago. */
+const deletedDaysAgo = (id: string, days: number) =>
+	client`update projects set deleted_at = now() - make_interval(days => ${days}) where id = ${id}`;
+
+describe('deleting a project (story 1.8)', () => {
+	it("hides it from everyone, its co-writer too, and puts it in the owner's Recently deleted", async () => {
+		const { owner, partner, id } = await project();
+		expect(await owner.projects.trashed()).toEqual([]);
+		expect((await owner.projects.trash(id)).title).toBe('Night Shift');
+		for (const writer of [owner, partner]) {
+			expect(await status(writer.projects.open(id))).toEqual(notFound);
+			expect(await writer.projects.list()).toEqual([]);
+		}
+		const [trashed, ...more] = await owner.projects.trashed();
+		expect(more).toEqual([]);
+		expect(trashed).toMatchObject({ id, title: 'Night Shift', scriptType: 'feature' });
+		expect(Date.now() - trashed!.deletedAt.getTime()).toBeLessThan(60_000);
+		// Only the owner's Recently deleted has it.
+		expect(await partner.projects.trashed()).toEqual([]);
+	});
+
+	it('is for the owner only, and anyone else learns nothing from trying', async () => {
+		const { partner, stranger, id } = await project();
+		expect(await status(partner.projects.trash(id))).toEqual(ownerOnly);
+		for (const missing of [id, randomUUID(), 'not-a-project'])
+			expect(await status(stranger.projects.trash(missing))).toEqual(notFound);
+		expect((await partner.projects.open(id)).role).toBe('co-writer');
+	});
+
+	it('leaves nothing else to do with it: it\'s "not found" until restored', async () => {
+		const { owner, stranger, id } = await project({ coWriter: false });
+		await owner.projects.trash(id);
+		expect(await status(owner.projects.trash(id))).toEqual(notFound);
+		expect(await status(owner.projects.rename(id, 'Renamed'))).toEqual(notFound);
+		expect(await status(owner.projects.duplicate(id))).toEqual(notFound);
+		expect(await status(owner.projects.addCoWriter(id, stranger.email))).toEqual(notFound);
+		expect(await status(owner.projects.removeCoWriter(id))).toEqual(notFound);
+	});
+
+	it('lists the last deleted first', async () => {
+		const owner = await signedIn('owner');
+		const first = await owner.projects.create({ title: 'First', scriptType: 'feature' });
+		const second = await owner.projects.create({ title: 'Second', scriptType: 'feature' });
+		await owner.projects.trash(second.id);
+		await owner.projects.trash(first.id);
+		await deletedDaysAgo(second.id, 3);
+		expect((await owner.projects.trashed()).map(({ title }) => title)).toEqual(['First', 'Second']);
+	});
+});
+
+describe('restoring a project (story 1.8)', () => {
+	it('brings it back as it was, for its co-writer too, in the same place on the list', async () => {
+		const { owner, partner, id } = await project();
+		const other = await owner.projects.create({ title: 'Other', scriptType: 'feature' });
+		await editedAt(id, '2026-12-01T00:00:00Z');
+		await editedAt(other.id, '2026-12-02T00:00:00Z');
+		await owner.projects.trash(id);
+		await deletedDaysAgo(id, 29);
+		expect(await owner.projects.restore(id)).toEqual({ id, title: 'Night Shift' });
+		expect(await owner.projects.trashed()).toEqual([]);
+		expect((await owner.projects.list()).map(({ title }) => title)).toEqual([
+			'Other',
+			'Night Shift'
+		]);
+		expect((await partner.projects.open(id)).role).toBe('co-writer');
+		expect((await partner.projects.list()).map(({ id }) => id)).toEqual([id]);
+	});
+
+	it('is for the owner only: the co-writer and anyone else get "not found"', async () => {
+		const { owner, partner, stranger, id } = await project();
+		await owner.projects.trash(id);
+		for (const writer of [partner, stranger])
+			expect(await status(writer.projects.restore(id))).toEqual(notFound);
+		expect(await owner.projects.trashed()).toHaveLength(1);
+	});
+
+	it('is "not found" for a project that isn\'t deleted, or doesn\'t exist', async () => {
+		const { owner, id } = await project({ coWriter: false });
+		for (const missing of [id, randomUUID(), 'not-a-project'])
+			expect(await status(owner.projects.restore(missing))).toEqual(notFound);
+	});
+
+	it("can't happen once 30 days have passed, even before the cleanup has run", async () => {
+		const { owner, id } = await project({ coWriter: false });
+		await owner.projects.trash(id);
+		await deletedDaysAgo(id, 30);
+		expect(await owner.projects.trashed()).toEqual([]);
+		expect(await status(owner.projects.restore(id))).toEqual(notFound);
+		expect(await status(owner.projects.open(id))).toEqual(notFound);
+	});
+});
+
+describe('the daily cleanup (story 1.8)', () => {
+	it('removes for good only the projects deleted 30 or more days ago, with their members', async () => {
+		// Earlier tests may have left some past their 30 days.
+		await removeExpiredTrash(db);
+		const expired = await project();
+		const older = await project({ coWriter: false });
+		const recent = await project({ coWriter: false });
+		const kept = await project({ coWriter: false });
+		for (const [{ owner, id }, days] of [
+			[expired, 30],
+			[older, 90],
+			[recent, 29]
+		] as const) {
+			await owner.projects.trash(id);
+			await deletedDaysAgo(id, days);
+		}
+		expect(await removeExpiredTrash(db)).toBe(2);
+		for (const { id } of [expired, older]) {
+			expect(await client`select 1 from projects where id = ${id}`).toHaveLength(0);
+			expect(await client`select 1 from project_members where project_id = ${id}`).toHaveLength(0);
+		}
+		expect(await recent.owner.projects.trashed()).toHaveLength(1);
+		expect((await kept.owner.projects.open(kept.id)).role).toBe('owner');
+		expect(await removeExpiredTrash(db)).toBe(0);
 	});
 });
 

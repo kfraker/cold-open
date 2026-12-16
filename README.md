@@ -2,7 +2,7 @@
 
 A professional script-writing web app. Write feature screenplays, TV scripts, stage plays and audio dramas, and the formatting is applied for you as you type. Each script lives in its own project, with its title page, characters and locations, notes, outline, beat board and revision history. Scripts export to PDF, Final Draft (`.fdx`) and Fountain.
 
-> **Status: accounts and projects (Epic 1).** Planning and the foundation are done. On the test site you can sign in with an allowed Google account, choose a look, see your project list, and create, rename and duplicate projects; writing scripts comes next. This project is being planned and built to a written set of standards from the first commit, and the planning itself is part of the repo. See [What's here so far](#whats-here-so-far).
+> **Status: accounts and projects (Epic 1).** Planning and the foundation are done. On the test site you can sign in with an allowed Google account, choose a look, see your project list, and create, rename, duplicate, delete and restore projects; writing scripts comes next. This project is being planned and built to a written set of standards from the first commit, and the planning itself is part of the repo. See [What's here so far](#whats-here-so-far).
 
 ## Live link
 [cold-open-bay.vercel.app](https://cold-open-bay.vercel.app) is live, showing a placeholder page for now. A demo you can try without signing up is planned (Epic 9), and the planned address is `coldopen.kfraker.dev`.
@@ -41,7 +41,7 @@ The same formatting, lint and type checks also run before every commit.
 
 **Security scanning:** CodeQL scans the code and workflows on every pull request, and a pull request whose scan finds a high or critical alert can't merge into `main`. Dependabot watches dependencies and proposes updates weekly, and secret scanning blocks a push containing a recognised secret. `main` and `dev` change only through a pull request with every check passing, with no bypass for anyone ([rules](.github/rulesets/README.md), [security policy](SECURITY.md)).
 
-Many of the tests so far prove the checks above actually catch problems; the rest cover sign-in, looks, the project list, and creating, renaming and duplicating projects.
+Many of the tests so far prove the checks above actually catch problems; the rest cover sign-in, looks, the project list, and creating, renaming, duplicating, deleting and restoring projects.
 
 **Real data stays separate:** local work and the preview use a sandbox database and show a SANDBOX badge; only the live site uses the real one. A setup pointed at the wrong database refuses to start ([how](docs/decisions.md#database-sandbox-2026-11-09)).
 

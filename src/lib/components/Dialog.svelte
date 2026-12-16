@@ -58,5 +58,7 @@
 		margin: 0 0 1rem;
 		font-size: var(--text-xl);
 		line-height: 1.3;
+		/* A title can hold a project's, which can be long with nowhere to break (story 1.8). */
+		overflow-wrap: anywhere;
 	}
 </style>
