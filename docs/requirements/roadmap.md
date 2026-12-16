@@ -108,10 +108,11 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
   - "New project" asks for a title and a script type, offering only the types available so far. It then opens the new project. *(Was "opens the editor on an empty script whose first element is the type's starting element"; moved to 2.1 on 2026-12-14, because the editor and the script's stored form don't exist until Epic 2.)*
   - A blank title is refused with a message beside the field.
   - The creator becomes the project's owner in `project_members`.
-  - *Status: built on `story-1.6-create-project`; waiting for review. The new project opens on the placeholder project page until the editor (Epic 2). The owner chose a page of its own for the form, the script types as cards with the first chosen, and an empty title field with the cursor in it.*
+  - *Status: merged to `dev` in #50 (2026-12-16). The new project opens on the placeholder project page until the editor (Epic 2). The owner chose a page of its own for the form, the script types as cards with the first chosen, and an empty title field with the cursor in it.*
 - **1.7 Rename and duplicate** (S).
-  - A project can be renamed from the list or the editor.
-  - Duplicating one copies its script, title page, notes and cards (not its revisions or comments) into a new project called "<title> (copy)". Only the owner can duplicate a project (1.4). The owner owns the copy, and the co-writer isn't added to it.
+  - A project can be renamed from the list or its project page. *(Was "the list or the editor"; renaming from the editor moved to 2.2 on 2026-12-16, because the editor doesn't exist until Epic 2.)*
+  - Duplicating one copies what the project has (not its revisions or comments) into a new project called "<title> (copy)". Only the owner can duplicate a project (1.4). The owner owns the copy, and the co-writer isn't added to it. *(Was "copies its script, title page, notes and cards"; on 2026-12-16 each of those moved to the story that adds it (2.6, 6.1, 6.5 and 6.6), since none exists yet. A copy keeps the title, script type and page count.)*
+  - *Status: built on `story-1.7-rename-duplicate`; waiting for review. The owner chose a More menu on each card holding Rename and Duplicate, a small dialog for renaming, and staying on the list after duplicating, with a message saying the copy was made.*
 - **1.8 Delete, with a 30-day trash** (S).
   - Only the owner can delete a project. Deleting asks for confirmation, then moves the project to Recently deleted, where the owner can restore it for 30 days. The co-writer loses access while it's deleted.
   - After 30 days, the daily cleanup job removes it permanently.
@@ -141,6 +142,7 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
   - The current element's name shows in the toolbar and the details panel.
   - Pasting from other apps keeps only the text, plus bold, italic and underline (2.11), read from the pasted HTML through an allow-list; nothing else from it is kept (threat T3, with hostile styled-paste tests). The pasted text becomes action, or dialogue if the cursor is in dialogue (threat T3).
   - The browser's own spell check works in the editor, tested by checking that it's switched on.
+  - The project can be renamed from the editor, with the same dialog as the project list (1.7). *(Moved from 1.7 on 2026-12-16.)*
 - **2.3 Enter and Tab move between elements** (M).
   - Enter and Tab follow the type definition. For example: Enter after a scene heading gives action, Enter after a character gives dialogue, and Tab on an empty action line gives a character.
   - Every rule in the definition is covered by a test generated from the definition itself.
@@ -158,6 +160,7 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
   - A failed save retries with back-off, and the status never says "Saved" until the server has confirmed it.
   - If the sign-in expires while writing, changes stay on the device and the writer is asked to sign in again. The device copy survives the Google sign-in redirect, the writer comes back to the same place in the script, and the changes then sync. Tested with a session that expires mid-edit.
   - They sync only if the account still has access to the project. If the writer was removed or taken off the allow-list meanwhile, nothing is sent, and the device copy is handled as for a removed co-writer (threat T14).
+  - Duplicating a project (1.7) copies its saved script. *(Moved from 1.7 on 2026-12-16.)*
 - **2.7 Browser copy, offline writing and recovery** (M).
   - Every change is written to IndexedDB before it's sent.
   - With the network cut, writing continues, and the changes sync when it's back.
@@ -303,6 +306,7 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
 - **6.1 Title page** (S).
   - Fields: title, credit, author(s), source, contact, draft date and notes. Each is formatted per the script type.
   - The title page appears in the PDF and can be turned off.
+  - Duplicating a project (1.7) copies its title page. *(Moved from 1.7 on 2026-12-16.)*
 - **6.2 Characters** (M).
   - The navigator lists every character found in the script, with their number of scenes and first appearance. Selecting one shows their scenes and notes.
   - Renaming a character updates every character element, with its extensions, with a preview of the number of changes, and it can be undone. It merges correctly with the co-writer's typing.
@@ -314,10 +318,12 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
 - **6.5 Notes** (S).
   - Project notes, and notes attached to a scene, which show in the details panel when the cursor is in that scene.
   - Notes are never printed.
+  - Duplicating a project (1.7) copies its notes. *(Moved from 1.7 on 2026-12-16.)*
 - **6.6 Beat board** (M).
   - Index cards with a title, text, colour and an optional linked scene, arranged freely on a board.
   - Cards can be moved by mouse, touch and keyboard. Colour is never the only way to tell cards apart.
   - When both writers move cards at once, both see the same board and no card is lost.
+  - Duplicating a project (1.7) copies its cards. *(Moved from 1.7 on 2026-12-16.)*
   - On phones the board shows as an ordered list.
 
 ## Epic 7: Drafts and revisions

@@ -6,7 +6,7 @@
 	import { resolve } from '$app/paths';
 	import { pageTitle } from '#lib';
 	import { Button } from '#lib/components/index.ts';
-	import { TITLE_MAX } from '#lib/new-project.ts';
+	import { TITLE_MAX } from '#lib/project-title.ts';
 	import { SCRIPT_TYPES } from '#lib/script-types.ts';
 	import AppShell from '#lib/shell/AppShell.svelte';
 	import type { PageProps } from './$types';

@@ -44,6 +44,15 @@ export const creator = (browser: string) => ({
 	name: 'Project Creator'
 });
 
+/**
+ * A writer who renames and duplicates projects (story 1.7), one per browser, kept apart from the
+ * others so their projects never mix. Signed in once by accounts.setup.ts.
+ */
+export const reviser = (browser: string) => ({
+	email: `revise-${browser}@example.com`,
+	name: 'Project Reviser'
+});
+
 export const E2E_SETTINGS = {
 	APP_ENV: 'sandbox',
 	DATABASE_URL: `postgres://ci@127.0.0.1:${TEST_DATABASE_PORT}/cold_open_sandbox`,
@@ -56,7 +65,8 @@ export const E2E_SETTINGS = {
 		PARTNER,
 		...BROWSERS.map(newcomer),
 		...BROWSERS.map(lister),
-		...BROWSERS.map(creator)
+		...BROWSERS.map(creator),
+		...BROWSERS.map(reviser)
 	]
 		.map((a) => a.email)
 		.join(', ')
