@@ -115,4 +115,8 @@
 	.menu :global(button:hover) {
 		background: var(--raised);
 	}
+	/* An action that removes something, such as Delete (story 1.8), in the look's warning red. */
+	.menu :global(button.danger) {
+		color: var(--danger);
+	}
 </style>

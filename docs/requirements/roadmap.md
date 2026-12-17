@@ -112,11 +112,12 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
 - **1.7 Rename and duplicate** (S).
   - A project can be renamed from the list or its project page. *(Was "the list or the editor"; renaming from the editor moved to 2.2 on 2026-12-16, because the editor doesn't exist until Epic 2.)*
   - Duplicating one copies what the project has (not its revisions or comments) into a new project called "<title> (copy)". Only the owner can duplicate a project (1.4). The owner owns the copy, and the co-writer isn't added to it. *(Was "copies its script, title page, notes and cards"; on 2026-12-16 each of those moved to the story that adds it (2.6, 6.1, 6.5 and 6.6), since none exists yet. A copy keeps the title, script type and page count.)*
-  - *Status: built on `story-1.7-rename-duplicate`; waiting for review. The owner chose a More menu on each card holding Rename and Duplicate, a small dialog for renaming, and staying on the list after duplicating, with a message saying the copy was made.*
+  - *Status: merged to `dev` in #52 (2026-12-16). The owner chose a More menu on each card holding Rename and Duplicate, a small dialog for renaming, and staying on the list after duplicating, with a message saying the copy was made.*
 - **1.8 Delete, with a 30-day trash** (S).
   - Only the owner can delete a project. Deleting asks for confirmation, then moves the project to Recently deleted, where the owner can restore it for 30 days. The co-writer loses access while it's deleted.
-  - After 30 days, the daily cleanup job removes it permanently.
+  - After 30 days, the daily cleanup job removes it permanently. *(Added 2026-12-16: the cleanup itself is built and tested here, and from day 30 the project can't be restored or seen even before it runs. The scheduled job that runs it each day is 9.4's.)*
   - A deleted project's URLs return "not found."
+  - *Status: built on `story-1.8-delete-trash`; waiting for review. The owner chose Delete at the end of each card's More menu and beside Rename on the project page, in a warning red added to every look; a small dialog to confirm, with Cancel ready; a message with Undo after deleting; and Recently deleted as a page of its own, linked below the project list, with Restore only (nothing removed early).*
 
 ## Epic 2: Editor core (feature screenplay)
 *Status: planned. Depends on spike 2.S.* Write a screenplay with formatting applied as you type, saved in a form that merges changes from two writers or two devices. Flows: F09–F16, F44, F45.
@@ -383,7 +384,7 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
 - **9.3 Demo limits** (S).
   - Caps on script size, number of projects and request rate. Each limit shows a clear message and has a test (threat T6).
 - **9.4 Daily cleanup** (S).
-  - A scheduled job, at most once a day, deletes demo workspaces older than 24 hours and permanently removes trash older than 30 days. It reports what it removed.
+  - A scheduled job, at most once a day, deletes demo workspaces older than 24 hours and permanently removes trash older than 30 days (`removeExpiredTrash()`, built in 1.8). It reports what it removed.
 - **9.5 Security review** (S).
   - `/security-review` runs before the demo goes public. Findings are fixed, or logged in the decision log with a reason.
 

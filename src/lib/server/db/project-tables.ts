@@ -10,6 +10,7 @@ import {
 	pgTable,
 	primaryKey,
 	text,
+	timestamp,
 	uniqueIndex,
 	uuid
 } from 'drizzle-orm/pg-core';
@@ -29,7 +30,13 @@ export const projects = pgTable(
 		 */
 		pageCount: integer('page_count').notNull().default(0),
 		createdAt: createdAt(),
-		updatedAt: updatedAt()
+		updatedAt: updatedAt(),
+		/**
+		 * When the owner deleted it (story 1.8), or null while it isn't deleted. A deleted project is
+		 * in the owner's Recently deleted for 30 days (TRASH_DAYS, src/lib/trash.ts), and nobody can
+		 * open it. After that it's gone, and the daily cleanup removes it for good.
+		 */
+		deletedAt: timestamp('deleted_at', { withTimezone: true })
 	},
 	(table) => [
 		// Found in review (PR #47): the database refuses a negative page count, whatever saves it.
@@ -37,7 +44,11 @@ export const projects = pgTable(
 		// Story 1.6: a title isn't blank or longer than the New project form allows (TITLE_MAX in
 		// src/lib/project-title.ts). The form trims every kind of space, this only plain spaces, so
 		// whatever the form accepts, this does too.
-		check('projects_title_check', sql`char_length(btrim(${table.title})) between 1 and 200`)
+		check('projects_title_check', sql`char_length(btrim(${table.title})) between 1 and 200`),
+		// Story 1.8: the cleanup finds the deleted projects without reading the rest.
+		index('projects_deleted_at_idx')
+			.on(table.deletedAt)
+			.where(sql`${table.deletedAt} is not null`)
 	]
 );
 

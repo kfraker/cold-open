@@ -8,15 +8,19 @@
 // - Someone who isn't a member gets "not found", exactly as for a project that doesn't exist, so
 //   nobody can learn which projects exist.
 // - A co-writer can do everything with a project's contents, including renaming it. Owner-only
-//   actions (adding and removing the co-writer and duplicating now; deleting and restoring later)
-//   are refused to them.
+//   actions (adding and removing the co-writer, duplicating, deleting and restoring) are refused to
+//   them.
+// - A deleted project (story 1.8) is "not found" to everyone, its owner included, until the owner
+//   restores it from Recently deleted. After 30 days it can't be restored, and the daily cleanup
+//   removes it for good.
 // - Membership is looked up on every call, never remembered, so removing a member ends their
 //   access at their next request.
 import { error } from '@sveltejs/kit';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import { copyTitle } from '../project-title.ts';
+import { TRASH_DAYS } from '../trash.ts';
 import { isAllowed } from './allow-list.ts';
 import { projectMembers, projects, ROLES } from './db/project-tables.ts';
 import * as schema from './db/schema.ts';
@@ -45,6 +49,15 @@ export interface ProjectSummary {
 	sharedBy: string | null;
 }
 
+/** A project in the owner's Recently deleted (story 1.8). */
+export interface TrashedProject {
+	id: string;
+	title: string;
+	scriptType: string;
+	/** When it was deleted. It can be restored for 30 days from then. */
+	deletedAt: Date;
+}
+
 /** The answer for a project that doesn't exist and for one that isn't yours: always the same. */
 export const NOT_FOUND = 'Not found';
 export const OWNER_ONLY = "Only the project's owner can do that.";
@@ -62,6 +75,9 @@ export type AddCoWriterResult =
 // the database (which would otherwise refuse it as an error).
 const PROJECT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** A project deleted within the last 30 days, which its owner can still restore. */
+const restorable = () => sql`${projects.deletedAt} > now() - make_interval(days => ${TRASH_DAYS})`;
+
 /**
  * The projects the signed-in writer can reach, and what they may do with them.
  *
@@ -78,7 +94,13 @@ export function projectsFor(db: Database, writer: { id: string }, allowedEmails:
 			.select({ project: projects, role: projectMembers.role })
 			.from(projectMembers)
 			.innerJoin(projects, eq(projects.id, projectMembers.projectId))
-			.where(and(eq(projectMembers.projectId, projectId), eq(projectMembers.userId, writer.id)));
+			.where(
+				and(
+					eq(projectMembers.projectId, projectId),
+					eq(projectMembers.userId, writer.id),
+					isNull(projects.deletedAt)
+				)
+			);
 		if (!membership) error(404, NOT_FOUND);
 		if (need === 'owner' && membership.role !== 'owner') error(403, OWNER_ONLY);
 		return membership;
@@ -115,7 +137,7 @@ export function projectsFor(db: Database, writer: { id: string }, allowedEmails:
 				.innerJoin(projects, eq(projects.id, projectMembers.projectId))
 				.innerJoin(owners, and(eq(owners.projectId, projects.id), eq(owners.role, 'owner')))
 				.innerJoin(users, eq(users.id, owners.userId))
-				.where(eq(projectMembers.userId, writer.id))
+				.where(and(eq(projectMembers.userId, writer.id), isNull(projects.deletedAt)))
 				// The id settles ties, so projects edited at the same moment keep their order.
 				.orderBy(desc(projects.updatedAt), projects.id);
 			return rows.map(({ role, owner, ...project }) => ({
@@ -132,11 +154,21 @@ export function projectsFor(db: Database, writer: { id: string }, allowedEmails:
 		 * it moves to the top of the list (story 1.7).
 		 */
 		async rename(projectId: string, title: string): Promise<void> {
-			await open(projectId);
-			await db
+			if (!PROJECT_ID.test(projectId)) error(404, NOT_FOUND);
+			// One statement checks membership and that it isn't deleted as it saves, so a delete that
+			// lands a moment before can't be renamed over (review, PR #53).
+			const member = db
+				.select({ id: projectMembers.projectId })
+				.from(projectMembers)
+				.where(eq(projectMembers.userId, writer.id));
+			const [renamed] = await db
 				.update(projects)
 				.set({ title, updatedAt: sql`now()` })
-				.where(eq(projects.id, projectId));
+				.where(
+					and(eq(projects.id, projectId), isNull(projects.deletedAt), inArray(projects.id, member))
+				)
+				.returning({ id: projects.id });
+			if (!renamed) error(404, NOT_FOUND);
 		},
 
 		/**
@@ -151,6 +183,57 @@ export function projectsFor(db: Database, writer: { id: string }, allowedEmails:
 				scriptType: project.scriptType,
 				pageCount: project.pageCount
 			});
+		},
+
+		/**
+		 * Owner only. Moves the project to Recently deleted (story 1.8): from the next request nobody
+		 * can open it, the co-writer included, until the owner restores it. Returns it as it was.
+		 */
+		async trash(projectId: string): Promise<Project> {
+			const { project } = await open(projectId, 'owner');
+			await db
+				.update(projects)
+				.set({ deletedAt: sql`now()` })
+				.where(and(eq(projects.id, projectId), isNull(projects.deletedAt)));
+			return project;
+		},
+
+		/** The writer's own projects in Recently deleted, still restorable, last deleted first. */
+		async trashed(): Promise<TrashedProject[]> {
+			const rows = await db
+				.select({
+					id: projects.id,
+					title: projects.title,
+					scriptType: projects.scriptType,
+					deletedAt: projects.deletedAt
+				})
+				.from(projectMembers)
+				.innerJoin(projects, eq(projects.id, projectMembers.projectId))
+				.where(
+					and(eq(projectMembers.userId, writer.id), eq(projectMembers.role, 'owner'), restorable())
+				)
+				.orderBy(desc(projects.deletedAt), projects.id);
+			return rows.map((row) => ({ ...row, deletedAt: row.deletedAt! }));
+		},
+
+		/**
+		 * Owner only. Brings a project back from Recently deleted, as it was, with its co-writer. A
+		 * project that isn't in the owner's Recently deleted, or was deleted over 30 days ago, is
+		 * "not found", and so is one they're only the co-writer of: it stays hidden from them.
+		 */
+		async restore(projectId: string): Promise<{ id: string; title: string }> {
+			if (!PROJECT_ID.test(projectId)) error(404, NOT_FOUND);
+			const owned = db
+				.select({ id: projectMembers.projectId })
+				.from(projectMembers)
+				.where(and(eq(projectMembers.userId, writer.id), eq(projectMembers.role, 'owner')));
+			const [restored] = await db
+				.update(projects)
+				.set({ deletedAt: null })
+				.where(and(eq(projects.id, projectId), restorable(), inArray(projects.id, owned)))
+				.returning({ id: projects.id, title: projects.title });
+			if (!restored) error(404, NOT_FOUND);
+			return restored;
 		},
 
 		/** Owner only. Makes the writer who signs in with `email` the project's co-writer. */
@@ -191,3 +274,15 @@ export function projectsFor(db: Database, writer: { id: string }, allowedEmails:
 }
 
 export type Projects = ReturnType<typeof projectsFor>;
+
+/**
+ * Removes for good every project deleted over 30 days ago, with its memberships (story 1.8), and
+ * says how many. For the daily cleanup job (story 9.4), not for a writer, so it takes no writer.
+ */
+export async function removeExpiredTrash(db: Database): Promise<number> {
+	const removed = await db
+		.delete(projects)
+		.where(sql`${projects.deletedAt} <= now() - make_interval(days => ${TRASH_DAYS})`)
+		.returning({ id: projects.id });
+	return removed.length;
+}

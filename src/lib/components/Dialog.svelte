@@ -5,14 +5,16 @@
 	// browser's own modal dialog, so the page behind can't be reached until it closes, Escape closes
 	// it, and focus goes back to where it was. It opens and closes with `open`; `onclose` says it
 	// closed by itself (Escape). Its contents are drawn only while it's open, so each opening starts
-	// fresh, and the element marked `data-autofocus` starts with focus, its text selected.
+	// fresh, and the element marked `data-autofocus` starts with focus, its text selected. While
+	// `busy`, Escape doesn't close it: what it asked for is already on its way (review, PR #53).
 	type Props = {
 		open: boolean;
 		title: string;
 		onclose: () => void;
+		busy?: boolean;
 		children: Snippet;
 	};
-	let { open, title, onclose, children }: Props = $props();
+	let { open, title, onclose, busy = false, children }: Props = $props();
 
 	const id = $props.id();
 	let dialog = $state<HTMLDialogElement>();
@@ -30,8 +32,14 @@
 <dialog
 	bind:this={dialog}
 	aria-labelledby="{id}-title"
+	aria-busy={busy || undefined}
+	oncancel={(event) => {
+		if (busy) event.preventDefault();
+	}}
 	onclose={() => {
-		if (open) onclose();
+		// The browser says so a moment after it closes. If it has opened again since, as a quick
+		// Enter, Enter can do, that's old news (found in CI, PR #53).
+		if (open && !dialog!.open) onclose();
 	}}
 >
 	{#if open}
@@ -58,5 +66,7 @@
 		margin: 0 0 1rem;
 		font-size: var(--text-xl);
 		line-height: 1.3;
+		/* A title can hold a project's, which can be long with nowhere to break (story 1.8). */
+		overflow-wrap: anywhere;
 	}
 </style>

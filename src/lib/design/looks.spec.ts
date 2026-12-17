@@ -11,6 +11,8 @@ const PAIRS: [Role, Role[], number][] = [
 	['muted', ['workspace', 'surface', 'raised'], 4.5],
 	['accent', ['surface', 'raised'], 4.5],
 	['onAccent', ['accent'], 4.5],
+	['danger', ['workspace', 'surface', 'raised'], 4.5],
+	['onDanger', ['danger'], 4.5],
 	['ink', ['page'], 4.5],
 	['pageMuted', ['page'], 4.5],
 	// The focus ring and other non-text marks need 3:1 (WCAG 1.4.11).

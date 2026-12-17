@@ -53,6 +53,15 @@ export const reviser = (browser: string) => ({
 	name: 'Project Reviser'
 });
 
+/**
+ * A writer who deletes and restores projects (story 1.8), one per browser, kept apart from the
+ * others so their projects never mix. Signed in once by accounts.setup.ts.
+ */
+export const remover = (browser: string) => ({
+	email: `remove-${browser}@example.com`,
+	name: 'Project Remover'
+});
+
 export const E2E_SETTINGS = {
 	APP_ENV: 'sandbox',
 	DATABASE_URL: `postgres://ci@127.0.0.1:${TEST_DATABASE_PORT}/cold_open_sandbox`,
@@ -66,7 +75,8 @@ export const E2E_SETTINGS = {
 		...BROWSERS.map(newcomer),
 		...BROWSERS.map(lister),
 		...BROWSERS.map(creator),
-		...BROWSERS.map(reviser)
+		...BROWSERS.map(reviser),
+		...BROWSERS.map(remover)
 	]
 		.map((a) => a.email)
 		.join(', ')

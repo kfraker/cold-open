@@ -178,6 +178,45 @@ describe('Dialog (story 1.7)', () => {
 		await userEvent.keyboard('{Escape}');
 		expect(onclose).toHaveBeenCalledOnce();
 	});
+
+	it('stays open when opened again straight after closing (CI, PR #53)', async () => {
+		// The browser says a dialog has closed a moment later. That late word mustn't close it again
+		// if it has opened since, as it did when a quick Enter, Enter reopened Rename.
+		const onclose = vi.fn();
+		const dialog = await render(Dialog, {
+			open: true,
+			title: 'Rename project',
+			onclose,
+			children: field('<button type="button">Cancel</button>')
+		});
+		await dialog.rerender({ open: false });
+		await dialog.rerender({ open: true });
+		await new Promise((done) => setTimeout(done, 50));
+		await expect.element(page.getByRole('dialog', { name: 'Rename project' })).toBeVisible();
+		expect(document.querySelector('dialog')!.open).toBe(true);
+		expect(onclose).not.toHaveBeenCalled();
+	});
+
+	it('stays open on Escape while busy, and says so (review, PR #53)', async () => {
+		const onclose = vi.fn();
+		const dialog = await render(Dialog, {
+			open: true,
+			title: 'Delete “Pilot”?',
+			onclose,
+			busy: true,
+			children: field('<button type="button">Cancel</button>')
+		});
+		const shown = page.getByRole('dialog', { name: 'Delete “Pilot”?' });
+		await expect.element(shown).toHaveAttribute('aria-busy', 'true');
+		await userEvent.keyboard('{Escape}');
+		await expect.element(shown).toBeVisible();
+		expect(onclose).not.toHaveBeenCalled();
+
+		await dialog.rerender({ busy: false });
+		await expect.element(shown).not.toHaveAttribute('aria-busy');
+		await userEvent.keyboard('{Escape}');
+		expect(onclose).toHaveBeenCalledOnce();
+	});
 });
 
 describe('Menu (story 1.7)', () => {

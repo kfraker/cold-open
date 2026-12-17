@@ -2,18 +2,21 @@
 	// The project list (story 1.5), where a writer lands after signing in: their own projects and
 	// those shared with them, last edited first, as cards. With none, a short welcome instead. The
 	// app's top bar, without the side panels the editor has. Each card's More menu renames the
-	// project, and duplicates it for its owner (story 1.7).
+	// project, and duplicates and deletes it for its owner (stories 1.7 and 1.8). A link below the
+	// list leads to Recently deleted.
 	import '@fontsource/courier-prime/700.css';
 	import { onMount, tick } from 'svelte';
 	import { applyAction, enhance } from '$app/forms';
-	import { invalidateAll } from '$app/navigation';
+	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { APP_NAME, pageTitle } from '#lib';
 	import { Button, Menu } from '#lib/components/index.ts';
 	import { fullDate, lastEdited } from '#lib/last-edited.ts';
 	import { scriptTypeName } from '#lib/script-types.ts';
+	import { cantRestoreText } from '#lib/trash.ts';
 	import AppShell from '#lib/shell/AppShell.svelte';
 	import type { PageProps, SubmitFunction } from './$types';
+	import DeleteProject from './DeleteProject.svelte';
 	import RenameProject from './RenameProject.svelte';
 
 	let { data }: PageProps = $props();
@@ -21,10 +24,32 @@
 	// The project being renamed, while its dialog is open.
 	let renaming = $state<{ id: string; title: string } | null>(null);
 
-	// After duplicating, a message says the copy was made. It stays on the page, and screen readers
-	// read it as it appears. The list is reloaded directly, so focus stays on the menu's button:
-	// SvelteKit's own update would move it to the top of the page.
-	let copied = $state<string>();
+	// The project being deleted, while its dialog asks to confirm (story 1.8).
+	let deleting = $state<{ id: string; title: string } | null>(null);
+
+	// After duplicating, deleting or undoing a delete, a message says what happened. It stays on the
+	// page, and screen readers read it as it appears. After a delete, it offers Undo. A project
+	// deleted from its own page arrives here with the same message.
+	type Notice = { text: string; undo?: { id: string; title: string } };
+	// svelte-ignore state_referenced_locally
+	let notice = $state<Notice | undefined>(
+		data.deleted ? { text: `Deleted: ${data.deleted.title}`, undo: data.deleted } : undefined
+	);
+	/** Shows a message, emptied first, so the same message twice is still read out (review, PR #52). */
+	async function say(next: Notice) {
+		notice = undefined;
+		await tick();
+		notice = next;
+	}
+	// The address it arrived at says which project was deleted. That's dropped, so reloading the
+	// list later doesn't bring the message back.
+	afterNavigate(() => {
+		if (new URL(location.href).searchParams.has('deleted'))
+			goto(resolve('/'), { replace: true, shallow: true, state: {} });
+	});
+
+	// The list is reloaded directly after each of these, rather than by SvelteKit's own update,
+	// which would move focus to the top of the page.
 	// One copy at a time: choosing Duplicate again before the last one's done does nothing, however
 	// slow the connection (review, PR #52).
 	let duplicating = false;
@@ -34,11 +59,44 @@
 		return async ({ result }) => {
 			duplicating = false;
 			if (result.type === 'success') {
-				// Emptied first, so the same message twice is still read out (review, PR #52).
-				copied = undefined;
-				await tick();
-				copied = String(result.data?.copied);
+				const { copied } = result.data as { copied: string };
+				await say({ text: `Made a copy: ${copied}` });
 				await invalidateAll();
+			} else await applyAction(result);
+		};
+	};
+
+	// Deleted from its card: the card goes, and focus moves to Undo, beside the message.
+	// If the dialog was closed anyway, before the answer came, the message still says what happened,
+	// and a dialog opened since stays open, with focus (review, PR #53).
+	async function deleted(project: { id: string; title: string }) {
+		if (deleting?.id === project.id) deleting = null;
+		await say({ text: `Deleted: ${project.title}`, undo: project });
+		await invalidateAll();
+		await tick();
+		if (!deleting && !renaming) document.getElementById('undo-delete')?.focus();
+	}
+
+	// Undo brings the project back to its place in the list, and focus moves to its card.
+	let restoring = false;
+	const undo: SubmitFunction = ({ cancel }) => {
+		if (restoring) return cancel();
+		restoring = true;
+		const undoing = notice!.undo!;
+		return async ({ result }) => {
+			restoring = false;
+			if (result.type === 'failure') {
+				// Its 30 days ran out while the page was open (review, PR #53).
+				await say({ text: cantRestoreText(undoing.title) });
+				await invalidateAll();
+			} else if (result.type === 'success') {
+				const { id, title } = (result.data as { restored: { id: string; title: string } }).restored;
+				await say({ text: `Restored: ${title}` });
+				await invalidateAll();
+				await tick();
+				document
+					.querySelector<HTMLElement>(`.card a[href="${resolve('/projects/[id]', { id })}"]`)
+					?.focus();
 			} else await applyAction(result);
 		};
 	};
@@ -94,8 +152,16 @@
 			{/if}
 		</header>
 
-		<!-- Always on the page, so screen readers notice when its words change. -->
-		<p class="status" role="status">{copied ? `Made a copy: ${copied}` : ''}</p>
+		<div class="notice" class:shown={notice}>
+			<!-- Always on the page, so screen readers notice when its words change. -->
+			<p role="status">{notice?.text ?? ''}</p>
+			{#if notice?.undo}
+				<form method="POST" action="?/restore" use:enhance={undo}>
+					<input type="hidden" name="id" value={notice.undo.id} />
+					<Button id="undo-delete" type="submit" size="sm">Undo</Button>
+				</form>
+			{/if}
+		</div>
 
 		{#if data.projects.length}
 			<ul class="cards" class:tip-dismissed={tipDismissed}>
@@ -136,12 +202,18 @@
 									onclick={() => (renaming = { id: project.id, title: project.title })}
 									>Rename</button
 								>
-								<!-- Only the owner can duplicate a project (story 1.4). -->
+								<!-- Only the owner can duplicate or delete a project (story 1.4). -->
 								{#if !project.sharedBy}
 									<form method="POST" action="?/duplicate" use:enhance={duplicate}>
 										<input type="hidden" name="id" value={project.id} />
 										<button type="submit">Duplicate</button>
 									</form>
+									<button
+										type="button"
+										class="danger"
+										onclick={() => (deleting = { id: project.id, title: project.title })}
+										>Delete</button
+									>
 								{/if}
 							</Menu>
 						</div>
@@ -158,9 +230,21 @@
 				<a class="new-project" href={resolve('/projects/new')}>New project</a>
 			</section>
 		{/if}
+
+		{#if data.trashCount}
+			<p class="trash-link">
+				<a href={resolve('/recently-deleted')}>Recently deleted ({data.trashCount})</a>
+			</p>
+		{/if}
 	</div>
 
 	<RenameProject project={renaming} action="?/rename" ondone={() => (renaming = null)} />
+	<DeleteProject
+		project={deleting}
+		action="?/delete"
+		ondone={() => (deleting = null)}
+		ondeleted={deleted}
+	/>
 </AppShell>
 
 <style>
@@ -252,19 +336,31 @@
 	.card-menu form {
 		display: contents;
 	}
-	.status {
+	/* The message after duplicating or deleting, with Undo after a delete. */
+	.notice {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+	}
+	.notice.shown {
 		margin: 0 0 1rem;
 		padding: 0.5rem 0.75rem;
 		border: 1px solid var(--border);
 		border-left: 3px solid var(--accent);
 		border-radius: var(--radius);
 		background: var(--surface);
+	}
+	.notice p {
+		flex: 1;
+		margin: 0;
 		overflow-wrap: anywhere;
 	}
-	.status:empty {
-		margin: 0;
-		padding: 0;
-		border: 0;
+	.trash-link {
+		margin: 1.5rem 0 0;
+		font-size: var(--text-sm);
+	}
+	.trash-link a {
+		color: var(--muted);
 	}
 	.scene {
 		display: flex;

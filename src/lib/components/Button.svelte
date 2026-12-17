@@ -3,9 +3,10 @@
 	import type { HTMLButtonAttributes } from 'svelte/elements';
 
 	// A text button. Primary is the one main action in a place, filled with the accent; secondary
-	// is outlined, and fills with the accent while `pressed` (a toggle, announced as pressed).
+	// is outlined, and fills with the accent while `pressed` (a toggle, announced as pressed). Danger
+	// is filled with the look's warning red, for an action that removes something (story 1.8).
 	type Props = HTMLButtonAttributes & {
-		variant?: 'primary' | 'secondary';
+		variant?: 'primary' | 'secondary' | 'danger';
 		size?: 'sm' | 'md';
 		pressed?: boolean;
 		children: Snippet;
@@ -49,7 +50,13 @@
 		background: var(--accent);
 		color: var(--on-accent);
 	}
-	.primary {
+	.danger {
+		border-color: var(--danger);
+		background: var(--danger);
+		color: var(--on-danger);
+	}
+	.primary,
+	.danger {
 		font-weight: 600;
 	}
 	.button:disabled {
