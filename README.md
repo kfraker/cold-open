@@ -2,7 +2,7 @@
 
 A professional script-writing web app. Write feature screenplays, TV scripts, stage plays and audio dramas, and the formatting is applied for you as you type. Each script lives in its own project, with its title page, characters and locations, notes, outline, beat board and revision history. Scripts export to PDF, Final Draft (`.fdx`) and Fountain.
 
-> **Status: accounts and projects (Epic 1).** Planning and the foundation are done. On the test site you can sign in with an allowed Google account, choose a look, see your project list, and create, rename, duplicate, delete and restore projects; writing scripts comes next. This project is being planned and built to a written set of standards from the first commit, and the planning itself is part of the repo. See [What's here so far](#whats-here-so-far).
+> **Status: the editor (Epic 2).** Planning, the foundation, and accounts and projects are done. On the test site you can sign in with an allowed Google account, choose a look, see your project list, and create, rename, duplicate, delete and restore projects. The standard screenplay format the editor will follow is now [written down as data](src/lib/script-types/feature.json), citing a public formatting guide and checked by a schema; the editor itself comes next. This project is being planned and built to a written set of standards from the first commit, and the planning itself is part of the repo. See [What's here so far](#whats-here-so-far).
 
 ## Live link
 [cold-open-bay.vercel.app](https://cold-open-bay.vercel.app) is live, showing a placeholder page for now. A demo you can try without signing up is planned (Epic 9), and the planned address is `coldopen.kfraker.dev`.

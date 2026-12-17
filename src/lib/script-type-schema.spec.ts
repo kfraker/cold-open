@@ -1,0 +1,202 @@
+import { describe, expect, it } from 'vitest';
+import feature from './script-types/feature.json';
+import {
+	charactersPerLine,
+	checkScriptType,
+	linesPerPage,
+	type TextElement
+} from './script-type-schema.ts';
+
+// These tests break the definition on purpose, with values of the wrong kind, so its fields are
+// loosely typed here.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Editable = Record<string, any>;
+
+/** A copy of the feature screenplay, changed by `edit`, then checked. */
+function broken(edit: (definition: Editable) => void): string[] {
+	const definition = structuredClone(feature) as Editable;
+	edit(definition);
+	const result = checkScriptType(definition);
+	expect(result.ok).toBe(false);
+	return result.ok ? [] : result.errors;
+}
+const element = (definition: Editable, id: string) =>
+	definition.elements.find((element: { id: string }) => element.id === id);
+
+describe('the script-type format', () => {
+	it('accepts the feature screenplay', () => {
+		const result = checkScriptType(feature);
+		expect(result).toEqual({ ok: true, type: feature });
+	});
+
+	it('says when the definition is not an object at all', () => {
+		expect(checkScriptType('feature')).toEqual({
+			ok: false,
+			errors: ['The definition: Invalid input: expected object, received string']
+		});
+	});
+
+	it('names each missing or unknown field, with where it is', () => {
+		const errors = broken((definition) => {
+			delete definition.source.title;
+			definition.colour = 'red';
+		});
+		expect(errors).toEqual([
+			'source.title: This is missing.',
+			'The definition: Unrecognized key: "colour"'
+		]);
+	});
+
+	it('names the element by its name when one of its fields is wrong', () => {
+		const errors = broken((definition) => {
+			element(definition, 'dialogue').align = 'justify';
+			element(definition, 'character').caps = 'lower';
+		});
+		expect(errors).toEqual([
+			'elements[2] ("Character").caps: Invalid option: expected one of "upper"|"asWritten"',
+			'elements[4] ("Dialogue").align: Invalid option: expected one of "left"|"center"|"right"'
+		]);
+	});
+
+	it('refuses an element kind it does not know', () => {
+		expect(broken((definition) => (element(definition, 'shot').kind = 'image'))).toEqual([
+			'elements[6] ("Shot").kind: Each element\'s kind must be "text" or "pageBreak".'
+		]);
+	});
+
+	it('refuses measurements off the character and line grid', () => {
+		const errors = broken((definition) => {
+			element(definition, 'dialogue').left = 1.05;
+			element(definition, 'parenthetical').width = -2.5;
+			definition.page.margins.top = 1.1;
+		});
+		expect(errors).toEqual([
+			'page.margins.top: The top margin must be a whole number of lines: a multiple of 1/6 inch.',
+			'elements[3] ("Parenthetical").width: The width must be more than 0.',
+			'elements[4] ("Dialogue").left: The left indent must be a whole number of characters: a multiple of 0.1 inch.'
+		]);
+	});
+
+	it('refuses an element that runs past the right margin', () => {
+		expect(broken((definition) => (element(definition, 'dialogue').width = 5.5))).toEqual([
+			'elements[4] ("Dialogue").width: "Dialogue" runs past the right margin: it ends 6.5 inches from the left margin, but the text is 6 inches wide.'
+		]);
+		expect(broken((definition) => (element(definition, 'character').left = 6))).toEqual([
+			'elements[2] ("Character").left: "Character" runs past the right margin: it ends 6 inches from the left margin, but the text is 6 inches wide.'
+		]);
+	});
+
+	it('shows where a problem is even when an element has no name, or is not an object', () => {
+		expect(
+			broken((definition) => {
+				element(definition, 'dialogue').name = '';
+				definition.elements.push(null);
+			})
+		).toEqual([
+			'elements[4].name: Give it a name.',
+			'elements[10]: Each element\'s kind must be "text" or "pageBreak".'
+		]);
+	});
+
+	it('checks the page as a whole only once every field has the right kind of value', () => {
+		const narrow = (definition: Editable) => {
+			definition.page.margins.left = 3.5;
+			definition.page.margins.right = 4;
+		};
+		expect(broken(narrow)).toContain(
+			'elements[0] ("Scene heading").width: "Scene heading" runs past the right margin: it ends 6 inches from the left margin, but the text is 1 inch wide.'
+		);
+		expect(
+			broken((definition) => {
+				narrow(definition);
+				definition.name = 7;
+			})
+		).toEqual(['name: Invalid input: expected string, received number']);
+	});
+
+	it('refuses margins that leave too little room for text', () => {
+		expect(
+			broken((definition) => {
+				definition.page.margins.left = 4;
+				definition.page.margins.right = 4;
+				definition.page.margins.bottom = 9.5;
+			})
+		).toEqual([
+			'page.margins: The left and right margins leave 0.5 inches for text; leave at least 1 inch.',
+			'page.margins: The top and bottom margins leave 0.5 inches for text; leave at least 1 inch.'
+		]);
+	});
+
+	it('refuses two elements with the same id', () => {
+		expect(broken((definition) => (element(definition, 'shot').id = 'action'))).toEqual([
+			'elements[6] ("Shot").id: Another element already has the id "action".'
+		]);
+	});
+
+	it('needs a starting element that exists and holds text', () => {
+		expect(broken((definition) => (definition.start = 'montage'))).toEqual([
+			'start: There\'s no element with the id "montage" to start with.'
+		]);
+		expect(broken((definition) => (definition.start = 'pageBreak'))).toEqual([
+			'start: A script can\'t start with "Page break": choose an element that holds text.'
+		]);
+	});
+
+	it('checks ids, names, the guide and the element list', () => {
+		const errors = broken((definition) => {
+			definition.id = 'Feature Film';
+			definition.name = '  ';
+			definition.source.url = 'http://example.com';
+			definition.elements = [];
+		});
+		expect(errors).toEqual([
+			'id: Use lower-case letters, digits and hyphens, such as "feature".',
+			'name: Give it a name.',
+			'source.url: Use a full https:// address.',
+			'elements: List at least one element.',
+			'start: There\'s no element with the id "sceneHeading" to start with.'
+		]);
+		expect(broken((definition) => (element(definition, 'shot').id = 'big-shot'))).toEqual([
+			'elements[6] ("Shot").id: Use letters and digits only, starting with a lower-case letter, such as "sceneHeading".'
+		]);
+	});
+});
+
+describe('the feature screenplay', () => {
+	const type = checkScriptType(feature);
+	if (!type.ok) throw new Error(type.errors.join('\n'));
+	const text = (id: string) =>
+		type.type.elements.find((element) => element.id === id) as TextElement;
+
+	it('cites its formatting guide', () => {
+		expect(type.type.source).toEqual({
+			title: 'Basic Screenplay Format',
+			by: 'Chris Huntley, Screenplay.com',
+			url: 'https://screenplay.com/pages/basic-screenplay-format'
+		});
+	});
+
+	it('has every element the story lists, and starts with a scene heading', () => {
+		expect(type.type.elements.map((element) => element.name)).toEqual([
+			'Scene heading',
+			'Action',
+			'Character',
+			'Parenthetical',
+			'Dialogue',
+			'Transition',
+			'Shot',
+			'General',
+			'Centred text',
+			'Page break'
+		]);
+		expect(type.type.start).toBe('sceneHeading');
+	});
+
+	it('fits the standard page: 54 lines, 60 characters across, 35 for dialogue', () => {
+		expect(linesPerPage(type.type)).toBe(54);
+		expect(charactersPerLine(type.type, text('action'))).toBe(60);
+		expect(charactersPerLine(type.type, text('dialogue'))).toBe(35);
+		expect(charactersPerLine(type.type, text('parenthetical'))).toBe(25);
+		expect(charactersPerLine(type.type, text('character'))).toBe(37);
+	});
+});

@@ -117,7 +117,7 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
   - Only the owner can delete a project. Deleting asks for confirmation, then moves the project to Recently deleted, where the owner can restore it for 30 days. The co-writer loses access while it's deleted.
   - After 30 days, the daily cleanup job removes it permanently. *(Added 2026-12-16: the cleanup itself is built and tested here, and from day 30 the project can't be restored or seen even before it runs. The scheduled job that runs it each day is 9.4's.)*
   - A deleted project's URLs return "not found."
-  - *Status: built on `story-1.8-delete-trash`; waiting for review. The owner chose Delete at the end of each card's More menu and beside Rename on the project page, in a warning red added to every look; a small dialog to confirm, with Cancel ready; a message with Undo after deleting; and Recently deleted as a page of its own, linked below the project list, with Restore only (nothing removed early).*
+  - *Status: merged to `dev` in #53 (2026-12-17), and migration 0006 applied to the sandbox. The owner chose Delete at the end of each card's More menu and beside Rename on the project page, in a warning red added to every look; a small dialog to confirm, with Cancel ready; a message with Undo after deleting; and Recently deleted as a page of its own, linked below the project list, with Restore only (nothing removed early).*
 
 ## Epic 2: Editor core (feature screenplay)
 *Status: planned. Depends on spike 2.S.* Write a screenplay with formatting applied as you type, saved in a form that merges changes from two writers or two devices. Flows: F09–F16, F44, F45.
@@ -137,13 +137,15 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
   - It also has a forced page break and centred text, which Fountain scripts use (3.7).
   - Its source formatting guide is cited in the definition.
   - The definition passes the schema check, and a broken definition fails with a clear error.
-  - The definition names its starting element (a scene heading). A new project (1.6) opens in the editor on an empty script whose first element is that one. *(Moved from 1.6 on 2026-12-14.)*
+  - The definition names its starting element (a scene heading). *(Was also "a new project (1.6) opens in the editor on an empty script whose first element is that one", moved here from 1.6 on 2026-12-14; moved on to 2.2 on 2026-12-17, the first story with an editor.)*
+  - *Status: built on `story-2.1-screenplay-type`; waiting for review. The owner chose to build it before spike 2.S, which it doesn't depend on, and Screenplay.com's "Basic Screenplay Format" as the guide. The definition is `src/lib/script-types/feature.json`, checked by `src/lib/script-type-schema.ts`.*
 - **2.2 Element nodes in the editor** (M).
   - Each paragraph is one element and shows that element's margins, caps and spacing.
   - The current element's name shows in the toolbar and the details panel.
   - Pasting from other apps keeps only the text, plus bold, italic and underline (2.11), read from the pasted HTML through an allow-list; nothing else from it is kept (threat T3, with hostile styled-paste tests). The pasted text becomes action, or dialogue if the cursor is in dialogue (threat T3).
   - The browser's own spell check works in the editor, tested by checking that it's switched on.
   - The project can be renamed from the editor, with the same dialog as the project list (1.7). *(Moved from 1.7 on 2026-12-16.)*
+  - A new project (1.6) opens in the editor on an empty script whose first element is the type's starting element (a scene heading for a feature screenplay). *(Moved from 2.1 on 2026-12-17.)*
 - **2.3 Enter and Tab move between elements** (M).
   - Enter and Tab follow the type definition. For example: Enter after a scene heading gives action, Enter after a character gives dialogue, and Tab on an empty action line gives a character.
   - Every rule in the definition is covered by a test generated from the definition itself.

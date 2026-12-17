@@ -63,3 +63,4 @@ What changed in each version, in plain language, one line per change. The [chang
 - You can now create a project: give it a title, choose the script type, and it opens. A blank title is refused with a message beside the field. Clicking Create twice makes only one project.
 - You can now rename a project from its card's menu or its page, and duplicate one of your own: the copy is called "(copy)" and is yours alone.
 - You can now delete a project you own, after a check that asks first. Undo brings it straight back, and Recently deleted keeps it for 30 days so you can restore it.
+- Wrote down the standard feature screenplay format the editor will follow (margins, capitals and spacing for each part of a script), based on a public formatting guide, with checks that catch a broken format.

@@ -13,14 +13,14 @@ Every goal a person can achieve in Cold Open, and the devices each one must be p
 | F02 | Be refused sign-in with an account that isn't on the allow-list | D, P | 1.2 | Covered |
 | F03 | Sign out | D, P | 1.2 | Covered |
 | F04 | See my projects, newest first, or a welcome when there are none | D, P | 1.5 | Covered |
-| F05 | Create a project with a title and script type, and open it to start writing | D, P | 1.6, 2.1 | Covered |
+| F05 | Create a project with a title and script type, and open it to start writing | D, P | 1.6, 2.1, 2.2 | Covered |
 | F06 | Rename a project | D, P | 1.7 | Covered |
 | F07 | Duplicate a project | D, P | 1.7 | Covered |
 | F08 | Delete a project, then restore it from Recently deleted | D, P | 1.8 | Covered |
 | F36 | Switch theme and collapse or open the side panels, and find them as I left them | D, P | 1.1 | Covered |
 | F37 | Choose a look when I first sign in, change it from Settings, and see it on my other devices | D, P | 1.1, 1.3 | Covered |
 
-F05 until story 2.1: the new project opens on a placeholder page, since the editor arrives in Epic 2. The test proves the title and type, the blank-title message, ownership and opening the project; 2.1 extends it to the empty script that opens in the editor.
+F05 until story 2.2: the new project opens on a placeholder page, since the editor arrives in Epic 2. The test proves the title and type, the blank-title message, ownership and opening the project; 2.2 extends it to the empty script that opens in the editor (moved from 2.1 on 2026-12-17).
 
 F07 until Epics 2 and 6: a copy has the title, script type and page count, which is all a project has so far. Copying the script, title page, notes and cards is tested by the stories that add them (2.6, 6.1, 6.5, 6.6).
 
