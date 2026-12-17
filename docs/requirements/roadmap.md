@@ -120,7 +120,7 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
   - *Status: merged to `dev` in #53 (2026-12-17), and migration 0006 applied to the sandbox. The owner chose Delete at the end of each card's More menu and beside Rename on the project page, in a warning red added to every look; a small dialog to confirm, with Cancel ready; a message with Undo after deleting; and Recently deleted as a page of its own, linked below the project list, with Restore only (nothing removed early).*
 
 ## Epic 2: Editor core (feature screenplay)
-*Status: planned. Depends on spike 2.S.* Write a screenplay with formatting applied as you type, saved in a form that merges changes from two writers or two devices. Flows: F09–F16, F44, F45.
+*Status: in progress (2.1). Stories 2.2 onward depend on spike 2.S; 2.1 doesn't.* Write a screenplay with formatting applied as you type, saved in a form that merges changes from two writers or two devices. Flows: F09–F16, F44, F45.
 
 - **2.S Co-editing spike** (M, timeboxed to 3 sittings, throwaway code). Chooses the document model for writing together and for merging offline changes, before the editor is built on it.
   - Compares ProseMirror's own collaboration (the server puts everyone's steps in order, and each browser adjusts its own to fit) with Yjs (copies that can always be merged; used by TipTap's free Collaboration extension). Only free, open-source parts, with their licences checked.

@@ -1,7 +1,8 @@
 // The script types available so far (product brief: feature screenplay first; TV, stage play, audio
 // drama and writers' own types in later epics). Each is a definition in the script-type format
-// (script-type-schema.ts), and a project stores the type's id. The tests check every definition
-// against the format, so the checker itself isn't sent to the browser.
+// (script-type-schema.ts), and a project stores the type's id. The tests check that every definition
+// passes the format unchanged (the format refuses rather than tidies), so the app can use the JSON
+// as it is, and the checker itself isn't sent to the browser.
 import type { ScriptType } from './script-type-schema.ts';
 import feature from './script-types/feature.json';
 

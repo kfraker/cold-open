@@ -39,12 +39,48 @@ describe('the script-type format', () => {
 	it('names each missing or unknown field, with where it is', () => {
 		const errors = broken((definition) => {
 			delete definition.source.title;
+			delete definition.source.url;
+			delete element(definition, 'shot').kind;
 			definition.colour = 'red';
 		});
 		expect(errors).toEqual([
 			'source.title: This is missing.',
+			'source.url: This is missing.',
+			'elements[6] ("Shot").kind: This is missing: "text" or "pageBreak".',
 			'The definition: Unrecognized key: "colour"'
 		]);
+	});
+
+	it('refuses blank text and spaces at either end, rather than trimming them', () => {
+		const errors = broken((definition) => {
+			definition.name = 'Feature screenplay ';
+			definition.summary = '';
+			definition.source.title = ' ';
+			definition.source.by = '';
+			element(definition, 'action').note = '  ';
+		});
+		expect(errors).toEqual([
+			'name: Take out the spaces at the start or end.',
+			'summary: Give it a one-line summary.',
+			'source.title: Give the title of the guide.',
+			'source.by: Say who wrote or published the guide.',
+			'elements[1] ("Action").note: Write the note, or leave it out.'
+		]);
+	});
+
+	it('accepts margins that leave exactly 1 inch, which floating point makes 0.9999…', () => {
+		const definition = structuredClone(feature) as Editable;
+		definition.page.margins = { top: 4.5, bottom: 5.5, left: 4.4, right: 3.1 };
+		definition.elements = [{ ...element(definition, 'action'), width: 1 }];
+		definition.start = 'action';
+		expect(checkScriptType(definition).ok).toBe(true);
+		definition.elements[0].width = 1.1;
+		expect(checkScriptType(definition)).toEqual({
+			ok: false,
+			errors: [
+				'elements[0] ("Action").width: "Action" runs past the right margin: it ends 1.1 inches from the left margin, but the text is 1 inch wide.'
+			]
+		});
 	});
 
 	it('names the element by its name when one of its fields is wrong', () => {
@@ -82,7 +118,7 @@ describe('the script-type format', () => {
 			'elements[4] ("Dialogue").width: "Dialogue" runs past the right margin: it ends 6.5 inches from the left margin, but the text is 6 inches wide.'
 		]);
 		expect(broken((definition) => (element(definition, 'character').left = 6))).toEqual([
-			'elements[2] ("Character").left: "Character" runs past the right margin: it ends 6 inches from the left margin, but the text is 6 inches wide.'
+			'elements[2] ("Character").left: "Character" starts at or past the right margin: it\'s indented 6 inches, but the text is 6 inches wide.'
 		]);
 	});
 
@@ -136,6 +172,9 @@ describe('the script-type format', () => {
 	it('needs a starting element that exists and holds text', () => {
 		expect(broken((definition) => (definition.start = 'montage'))).toEqual([
 			'start: There\'s no element with the id "montage" to start with.'
+		]);
+		expect(broken((definition) => (definition.start = 'Scene Heading'))).toEqual([
+			'start: Use letters and digits only, starting with a lower-case letter, such as "sceneHeading".'
 		]);
 		expect(broken((definition) => (definition.start = 'pageBreak'))).toEqual([
 			'start: A script can\'t start with "Page break": choose an element that holds text.'

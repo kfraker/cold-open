@@ -18,8 +18,25 @@ const id = z
 		ID,
 		'Use letters and digits only, starting with a lower-case letter, such as "sceneHeading".'
 	);
-const name = z.string().trim().min(1, 'Give it a name.').max(60, 'Keep it to 60 characters.');
-const note = z.string().trim().min(1).max(300, 'Keep it to 300 characters.');
+/**
+ * Text that isn't blank and has no spaces at either end. It's refused rather than trimmed, so the
+ * checked definition and the one the app uses are always the same.
+ */
+const words = (blank: string, most: number) =>
+	z
+		.string()
+		.max(most, `Keep it to ${most} characters.`)
+		.superRefine((text, context) => {
+			if (!text.trim()) context.addIssue({ code: 'custom', message: blank });
+			else if (text !== text.trim())
+				context.addIssue({ code: 'custom', message: 'Take out the spaces at the start or end.' });
+		});
+const name = words('Give it a name.', 60);
+const note = words('Write the note, or leave it out.', 300);
+
+/** A message for a field that's there but wrong; a missing one says so (see `checkScriptType`). */
+const unlessMissing = (message: string) => (issue: { input?: unknown }) =>
+	issue.input === undefined ? undefined : message;
 
 /** True if `inches` is a whole number of steps of 1/`per` inch. */
 const onGrid = (inches: number, per: number) =>
@@ -67,7 +84,10 @@ const pageBreakElement = z.strictObject({
 });
 
 const element = z.discriminatedUnion('kind', [textElement, pageBreakElement], {
-	error: 'Each element\'s kind must be "text" or "pageBreak".'
+	error: (issue) =>
+		Object(issue.input) === issue.input && !('kind' in Object(issue.input))
+			? 'This is missing: "text" or "pageBreak".'
+			: 'Each element\'s kind must be "text" or "pageBreak".'
 });
 
 export const scriptTypeSchema = z
@@ -76,16 +96,12 @@ export const scriptTypeSchema = z
 			.string()
 			.regex(/^[a-z][a-z0-9-]*$/, 'Use lower-case letters, digits and hyphens, such as "feature".'),
 		name,
-		summary: z
-			.string()
-			.trim()
-			.min(1, 'Give it a one-line summary.')
-			.max(120, 'Keep it to 120 characters.'),
+		summary: words('Give it a one-line summary.', 120),
 		/** The formatting guide the type follows (risk R4: one public guide per built-in type). */
 		source: z.strictObject({
-			title: name,
-			by: name,
-			url: z.url({ protocol: /^https$/, error: 'Use a full https:// address.' })
+			title: words('Give the title of the guide.', 120),
+			by: words('Say who wrote or published the guide.', 120),
+			url: z.url({ protocol: /^https$/, error: unlessMissing('Use a full https:// address.') })
 		}),
 		page: z.strictObject({
 			size: z.enum(Object.keys(PAGE_SIZES) as ['letter']),
@@ -101,20 +117,22 @@ export const scriptTypeSchema = z
 		elements: z.array(element).min(1, 'List at least one element.')
 	})
 	.superRefine((type, context) => {
+		// In whole characters and lines, so values on the grid compare exactly.
 		const page = PAGE_SIZES[type.page.size];
 		const { top, bottom, left, right } = type.page.margins;
-		const textWidth = page.width - left - right;
-		if (textWidth < 1)
+		const textWidth = characters(page.width) - characters(left) - characters(right);
+		const textHeight = lines(page.height) - lines(top) - lines(bottom);
+		if (textWidth < CHARACTERS_PER_INCH)
 			context.addIssue({
 				code: 'custom',
 				path: ['page', 'margins'],
-				message: `The left and right margins leave ${inches(textWidth)} for text; leave at least 1 inch.`
+				message: `The left and right margins leave ${inches(textWidth / CHARACTERS_PER_INCH)} for text; leave at least 1 inch.`
 			});
-		if (page.height - top - bottom < 1)
+		if (textHeight < LINES_PER_INCH)
 			context.addIssue({
 				code: 'custom',
 				path: ['page', 'margins'],
-				message: `The top and bottom margins leave ${inches(page.height - top - bottom)} for text; leave at least 1 inch.`
+				message: `The top and bottom margins leave ${inches(textHeight / LINES_PER_INCH)} for text; leave at least 1 inch.`
 			});
 
 		const seen = new Set<string>();
@@ -126,16 +144,25 @@ export const scriptTypeSchema = z
 					message: `Another element already has the id "${element.id}".`
 				});
 			seen.add(element.id);
-			if (element.kind !== 'text' || textWidth < 1) return;
-			const end = element.left + (element.width ?? 0);
-			if (element.left >= textWidth || end > textWidth + 1e-9)
+			if (element.kind !== 'text' || textWidth < CHARACTERS_PER_INCH) return;
+			const wide = `the text is ${inches(textWidth / CHARACTERS_PER_INCH)} wide`;
+			const indent = characters(element.left);
+			if (element.width === undefined) {
+				if (indent >= textWidth)
+					context.addIssue({
+						code: 'custom',
+						path: ['elements', index, 'left'],
+						message: `"${element.name}" starts at or past the right margin: it's indented ${inches(element.left)}, but ${wide}.`
+					});
+			} else if (indent + characters(element.width) > textWidth)
 				context.addIssue({
 					code: 'custom',
-					path: ['elements', index, element.width === undefined ? 'left' : 'width'],
-					message: `"${element.name}" runs past the right margin: it ends ${inches(Math.max(end, element.left))} from the left margin, but the text is ${inches(textWidth)} wide.`
+					path: ['elements', index, 'width'],
+					message: `"${element.name}" runs past the right margin: it ends ${inches((indent + characters(element.width)) / CHARACTERS_PER_INCH)} from the left margin, but ${wide}.`
 				});
 		});
 
+		if (!ID.test(type.start)) return; // already said
 		const start = type.elements.find((element) => element.id === type.start);
 		if (!start || start.kind !== 'text')
 			context.addIssue({
@@ -172,17 +199,22 @@ export function checkScriptType(definition: unknown): CheckResult {
 export function charactersPerLine(type: ScriptType, element: TextElement): number {
 	const { width } = PAGE_SIZES[type.page.size];
 	const { left, right } = type.page.margins;
-	const inchesWide = element.width ?? width - left - right - element.left;
-	return Math.round(inchesWide * CHARACTERS_PER_INCH);
+	if (element.width !== undefined) return characters(element.width);
+	return characters(width) - characters(left) - characters(right) - characters(element.left);
 }
 
 /** How many lines fit on a page. */
 export function linesPerPage(type: ScriptType): number {
 	const { height } = PAGE_SIZES[type.page.size];
-	return Math.round((height - type.page.margins.top - type.page.margins.bottom) * LINES_PER_INCH);
+	return lines(height) - lines(type.page.margins.top) - lines(type.page.margins.bottom);
 }
 
-const inches = (value: number) => `${+value.toFixed(2)} inch${value === 1 ? '' : 'es'}`;
+const characters = (inches: number) => Math.round(inches * CHARACTERS_PER_INCH);
+const lines = (inches: number) => Math.round(inches * LINES_PER_INCH);
+function inches(value: number): string {
+	const shown = +value.toFixed(2);
+	return `${shown} inch${shown === 1 ? '' : 'es'}`;
+}
 
 /** A path such as `elements[2] ("Dialogue").width`, naming the element when it has a name. */
 function where(definition: unknown, path: PropertyKey[]): string {
