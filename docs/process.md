@@ -60,6 +60,12 @@ Work is done with Claude Code as the build partner. The owner acts as product ow
   The code review found nine issues, and eight were fixed. Among them: the license check could pass a package that required GPL, and Firefox and WebKit report a request cancelled by navigation as a failure. Repeating the new tests found three more bugs in the tests themselves before they were committed.
 
 - **Re-plan for co-writing (2026-12-07):** before Epic 2, the owner had the 60-plus stories checked for real-time collaboration, because they write with a partner. It was missing: the plan had made co-writing a non-goal. The owner chose to make it core: a spike to choose a document model that merges changes (2.S), members and roles in 1.4, a Writing together epic after v0.1.0, and basic Fountain import before v0.1.0. Former Epics 4–9 became 5–10.
+- **Spike 2.S:** a throwaway prototype compared two ways of writing together before the editor was built on either.
+  - Two writers, in separate browser profiles, edited a 150-page script with random edits, live and offline, in Chromium, Firefox and WebKit.
+  - Yjs, the popular choice, failed: an open bug in its undo made copies disagree for good. ProseMirror's own collaboration kept them identical in every run.
+  - Finding the cause took four experiments, each ruling one thing out, down to a single piece of text Yjs had placed impossibly.
+  - The tests' own bugs were found and fixed before their results were used: words counted as lost because one was typed inside another, and a hang caused by test pages left open.
+  - The owner chose the model, reworded "nothing lost" to "nothing lost silently", and chose a held-open stream on the free plans.
 
 ## Lessons
 - Ask about design and naming. Don't fill them in. The first draft assumed a look, and the owner caught it.

@@ -120,7 +120,7 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
   - *Status: merged to `dev` in #53 (2026-12-17), and migration 0006 applied to the sandbox. The owner chose Delete at the end of each card's More menu and beside Rename on the project page, in a warning red added to every look; a small dialog to confirm, with Cancel ready; a message with Undo after deleting; and Recently deleted as a page of its own, linked below the project list, with Restore only (nothing removed early).*
 
 ## Epic 2: Editor core (feature screenplay)
-*Status: in progress (2.1). Stories 2.2 onward depend on spike 2.S; 2.1 doesn't.* Write a screenplay with formatting applied as you type, saved in a form that merges changes from two writers or two devices. Flows: F09–F16, F44, F45.
+*Status: in progress. 2.1 is merged and spike 2.S is done (ProseMirror's own collaboration, 2026-12-18), so 2.2 onward can start.* Write a screenplay with formatting applied as you type, saved in a form that merges changes from two writers or two devices. Flows: F09–F16, F44, F45.
 
 - **2.S Co-editing spike** (M, timeboxed to 3 sittings, throwaway code). Chooses the document model for writing together and for merging offline changes, before the editor is built on it.
   - Compares ProseMirror's own collaboration (the server puts everyone's steps in order, and each browser adjusts its own to fit) with Yjs (copies that can always be merged; used by TipTap's free Collaboration extension). Only free, open-source parts, with their licences checked.
@@ -131,6 +131,7 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
   - The model records which writer made each change, so a compare can show it (7.3).
   - The live connection must fit the free plans already in use (Vercel Hobby and Neon Free), measured for two writers. If it can't, the write-up sets out the options and the owner decides: a new free service, or near-live syncing every few seconds (open item).
   - A write-up in `docs/spikes/` with a go/change decision by the owner, recorded in the decision log. The chosen model shapes 2.6, 2.7 and the data model.
+  - *Status: done (2026-12-18). [Write-up](../spikes/2S-co-editing.md); code on the unmerged `spike/collab` branch. Owner's decision: change. ProseMirror's own collaboration (Yjs's copies disagreed for good in 5 of 13 runs, from an open bug in its undo); "nothing lost" becomes "nothing lost silently"; a held-open stream on the free plans while both writers have the script open, for about 10 hours a month. The timings were measured locally, not on Vercel; 4.2 measures them on the preview.*
 
 - **2.1 Screenplay type definition** (M).
   - The feature screenplay is defined in the script-type format from the [decision log](../decisions.md): scene heading, action, character, parenthetical, dialogue, transition, shot and general. Each element has its margins, caps, spacing and alignment.
@@ -138,7 +139,7 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
   - Its source formatting guide is cited in the definition.
   - The definition passes the schema check, and a broken definition fails with a clear error.
   - The definition names its starting element (a scene heading). *(Was also "a new project (1.6) opens in the editor on an empty script whose first element is that one", moved here from 1.6 on 2026-12-14; moved on to 2.2 on 2026-12-17, the first story with an editor.)*
-  - *Status: built on `story-2.1-screenplay-type`; waiting for review. The owner chose to build it before spike 2.S, which it doesn't depend on, and Screenplay.com's "Basic Screenplay Format" as the guide. The definition is `src/lib/script-types/feature.json`, checked by `src/lib/script-type-schema.ts`.*
+  - *Status: merged to `dev` in #54 (2026-12-18). The owner chose to build it before spike 2.S, which it doesn't depend on, and Screenplay.com's "Basic Screenplay Format" as the guide. The definition is `src/lib/script-types/feature.json`, checked by `src/lib/script-type-schema.ts`.*
 - **2.2 Element nodes in the editor** (M).
   - Each paragraph is one element and shows that element's margins, caps and spacing.
   - The current element's name shows in the toolbar and the details panel.
@@ -158,7 +159,9 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
   - In a scene heading, `INT.`, `EXT.` and `INT./EXT.`, known locations and times of day (`DAY`, `NIGHT`, and so on) are suggested.
   - Suggestions are a proper listbox: arrow keys move, Enter or Tab accepts, Escape closes, and screen readers announce them.
 - **2.6 Autosave and save status** (M).
-  - Changes are saved about 1 second after typing pauses, in the form chosen by spike 2.S.
+  - Changes are saved about 1 second after typing pauses, as ProseMirror steps (spike 2.S), each with the writer who made it.
+  - Every save request has a time limit, and a stalled request is retried, so a lost answer never leaves changes unsent (spike 2.S).
+  - The server folds older steps into a saved copy regularly, keeping who wrote what, so the stored list stays small (spike 2.S: about 3 MB an hour of heavy typing otherwise).
   - The status reads "Saved," "Saving…" or "Offline – saved on this device," and screen readers announce it politely.
   - A failed save retries with back-off, and the status never says "Saved" until the server has confirmed it.
   - If the sign-in expires while writing, changes stay on the device and the writer is asked to sign in again. The device copy survives the Google sign-in redirect, the writer comes back to the same place in the script, and the changes then sync. Tested with a session that expires mid-edit.
@@ -168,11 +171,11 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
   - Every change is written to IndexedDB before it's sent.
   - With the network cut, writing continues, and the changes sync when it's back.
   - Reloading or crashing the tab, then reopening the project, shows every change, online or offline.
-  - If the browser copy and the server copy have both changed, for example after another tab or device was used, the changes are merged, with nothing lost and no dialog. Before merging changes made offline, the server copy is saved as a snapshot, so the merge can be undone. The `revisions` table starts here; automatic snapshots come in 7.1 and restoring in 7.4.
+  - If the browser copy and the server copy have both changed, for example after another tab or device was used, the changes are merged with no dialog and nothing lost silently: anything the merge has to drop, because it was in text deleted in the other copy, is listed for the writer, who can restore it from the snapshot (decision log, 2026-12-18). Before merging changes made offline, the server copy is saved as a snapshot, so the merge can be undone. The `revisions` table starts here; automatic snapshots come in 7.1 and restoring in 7.4.
   - Browser tests cover going offline, reloading, a crashed tab, reconnecting, and merging changes made in two places.
 - **2.8 Undo and redo** (S).
   - Undo and redo work by shortcut and toolbar, including for element changes and auto-completed text.
-  - Undo only undoes your own changes, never changes that arrived from another tab, device or your co-writer.
+  - Undo only undoes your own changes, never changes that arrived from another tab, device or your co-writer. Undoing your own typing also removes anything typed inside it since (spike 2.S, decision log 2026-12-18); the help says so.
 - **2.9 Writing on phones** (M).
   - On phone sizes, a toolbar above the keyboard offers an element picker and "next element" in place of Tab.
   - The cursor stays visible above the on-screen keyboard.
@@ -211,7 +214,7 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
 - **3.2 Page view** (M).
   - The editor shows page edges and page numbers (top right, from page 2), matching the layout engine exactly.
   - Bold, italic and underline show as written. They don't move page breaks, because every character on the grid has the same width.
-  - Page breaks are recalculated about 150 ms after typing pauses, and move along with the text in between.
+  - Page breaks are recalculated about 150 ms after typing pauses, and move along with the text in between. After an incoming change that re-based local typing, they're recalculated straight away (spike 2.S).
   - Every break, including one that splits a speech, spans the full page width.
   - Arrow keys, selection and copying work across page breaks. Copied text never includes (MORE), the (CONT'D) added at a page break, or page numbers.
   - Writing in page view still meets the typing target.
@@ -256,7 +259,8 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
   - The project appears in the co-writer's list straight away, marked with the owner's name. No email is sent.
   - The owner can remove the co-writer, and the co-writer can leave. Either way, an open editor shows a message and closes the project, and the copy in that browser is deleted.
 - **4.2 Write at the same time** (L).
-  - Two writers in the same script see each other's changes within 1 second at the 95th percentile on a normal connection.
+  - Two writers in the same script see each other's changes within 1 second at the 95th percentile on a normal connection, measured on the `dev` preview.
+  - Changes travel over a held-open stream (Server-Sent Events) from a Vercel Function, open only while both writers have the script open, which checks the database for new steps a few times a second. It reconnects before Vercel's 5-minute limit, and there's one stream per open script (spike 2.S).
   - Typing still meets the 50 ms target while changes arrive, and page breaks update for both. The typing benchmark adds a run with changes arriving.
   - Large changes, such as pasting or deleting many lines, merge correctly with the other writer's typing.
   - If the connection drops, writing carries on as offline writing (2.7), and the save status says so.
@@ -272,7 +276,7 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
   - Comments are plain text (threat T3) and never appear in a PDF or an export.
   - Work by keyboard and with screen readers.
 - **4.5 Write apart, merge later** (M).
-  - Both writers write offline, for hours if need be, then reconnect. Everything merges with nothing lost, including changes to the same paragraph and comments made offline.
+  - Both writers write offline, for hours if need be, then reconnect. Everything merges with nothing lost silently (as in 2.7), including changes to the same paragraph and comments made offline.
   - As in 2.7, the server copy is saved as a snapshot before offline changes are merged.
   - Tested with reloads, a crashed tab and a long time offline on each side.
 - **4.6 Co-writing safety and load check** (S).
