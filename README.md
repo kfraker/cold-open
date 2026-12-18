@@ -57,6 +57,7 @@ This section only describes what's actually running.
 - [Releasing](docs/releasing.md): versions, database change rules, rollback, and backups.
 - [Risks](docs/risks.md) and [how this project is run](docs/process.md).
 - [Spike 0.S](docs/spikes/0S-layout.md): a throwaway prototype that proved the editor's page layout is accurate and fast enough before real code depended on it.
+- [Spike 2.S](docs/spikes/2S-co-editing.md): a throwaway prototype that tested two ways for two writers to edit one script, live and offline, and chose the one that always ends with identical copies.
 - [Decision log](docs/decisions.md): key decisions and why they were made.
 - [Contributing](CONTRIBUTING.md): how to run it locally, branches, commits, pull requests, and the Definitions of Ready and Done.
 - [Changelog](CHANGELOG.md) (technical) and [release notes](RELEASE_NOTES.md) (plain language).

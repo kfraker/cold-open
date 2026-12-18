@@ -12,7 +12,7 @@ How Cold Open connects to each external service, and what each costs. This file 
 | Neon (Free) | Postgres: `main` (real), `dev` (sandbox), separate demo database | 0.8, Epic 9 | Sandbox and production set up in story 0.8: see [Neon](#neon) below. Demo database not yet. |
 | Google Cloud | OAuth client for sign-in | 1.2 | Being set up for local and the `dev` preview: see [Google sign-in](#google-sign-in) below. Live comes with the first release that includes sign-in. |
 | kfraker.dev DNS | `coldopen.kfraker.dev` pointing at Vercel | 3.8 | Not yet |
-| Live connection for co-writing | Sends each writer's changes to the other | 2.S, 4.2 | To be chosen by spike 2.S, within the free plans above if possible. A new service needs the owner's decision. |
+| Live connection for co-writing | Sends each writer's changes to the other | 2.S, 4.2 | Chosen in spike 2.S (2026-12-18): a held-open stream (Server-Sent Events) from a Vercel Function, open only while both writers have the script open, checking Neon for new changes a few times a second. No new service. Fits roughly 28–90 hours a month of both writers typing hard; about 10 expected. Built in 4.2. |
 | Codecov | Coverage reports on pull requests | Optional follow-up | Not connected. Needs the owner to sign in at codecov.io. The coverage floor works without it ([why](decisions.md#ci-pipeline-design-2026-11-03)). |
 | Sentry | Error alerts | before v0.1.0 | Not yet |
 | UptimeRobot | Uptime check | before v0.1.0 | Not yet |
