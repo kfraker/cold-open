@@ -1,0 +1,116 @@
+{
+  "id": "feature",
+  "name": "Feature screenplay",
+  "summary": "A film script in standard screenplay format, about a page a minute.",
+  "source": {
+    "title": "Basic Screenplay Format",
+    "by": "Chris Huntley, Screenplay.com",
+    "url": "https://screenplay.com/pages/basic-screenplay-format"
+  },
+  "page": {
+    "size": "letter",
+    "margins": { "top": 1, "bottom": 1, "left": 1.5, "right": 1 }
+  },
+  "start": "sceneHeading",
+  "elements": [
+    {
+      "kind": "text",
+      "id": "sceneHeading",
+      "name": "Scene heading",
+      "left": 0,
+      "width": 6,
+      "align": "left",
+      "caps": "upper",
+      "spaceBefore": 1,
+      "note": "The guide allows 1 or 2 blank lines before a scene heading and asks for one choice; this type uses 1."
+    },
+    {
+      "kind": "text",
+      "id": "action",
+      "name": "Action",
+      "left": 0,
+      "width": 6,
+      "align": "left",
+      "caps": "asWritten",
+      "spaceBefore": 1
+    },
+    {
+      "kind": "text",
+      "id": "character",
+      "name": "Character",
+      "left": 2.3,
+      "align": "left",
+      "caps": "upper",
+      "spaceBefore": 1,
+      "note": "The guide gives no width, so the name may run to the right margin."
+    },
+    {
+      "kind": "text",
+      "id": "parenthetical",
+      "name": "Parenthetical",
+      "left": 1.5,
+      "width": 2.5,
+      "align": "left",
+      "caps": "asWritten",
+      "spaceBefore": 0
+    },
+    {
+      "kind": "text",
+      "id": "dialogue",
+      "name": "Dialogue",
+      "left": 1,
+      "width": 3.5,
+      "align": "left",
+      "caps": "asWritten",
+      "spaceBefore": 0
+    },
+    {
+      "kind": "text",
+      "id": "transition",
+      "name": "Transition",
+      "left": 0,
+      "width": 6,
+      "align": "right",
+      "caps": "upper",
+      "spaceBefore": 1
+    },
+    {
+      "kind": "text",
+      "id": "shot",
+      "name": "Shot",
+      "left": 0,
+      "width": 6,
+      "align": "left",
+      "caps": "upper",
+      "spaceBefore": 1
+    },
+    {
+      "kind": "text",
+      "id": "general",
+      "name": "General",
+      "left": 0,
+      "width": 6,
+      "align": "left",
+      "caps": "asWritten",
+      "spaceBefore": 1,
+      "note": "Not in the guide: a plain paragraph laid out like action, for text that is none of the other elements."
+    },
+    {
+      "kind": "text",
+      "id": "centered",
+      "name": "Centred text",
+      "left": 0,
+      "width": 6,
+      "align": "center",
+      "caps": "asWritten",
+      "spaceBefore": 1,
+      "note": "Not in the guide: centred text as Fountain writes it (>THE END<), from the Fountain syntax at https://fountain.io/syntax."
+    },
+    {
+      "kind": "pageBreak",
+      "id": "pageBreak",
+      "name": "Page break",
+      "note": "Not in the guide: a forced page break as Fountain writes it (===), from the Fountain syntax at https://fountain.io/syntax."
+    }
+  ]
+}

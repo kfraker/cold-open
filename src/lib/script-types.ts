@@ -1,13 +1,12 @@
 // The script types available so far (product brief: feature screenplay first; TV, stage play, audio
-// drama and writers' own types in later epics). A project stores the type's id.
+// drama and writers' own types in later epics). Each is a definition in the script-type format
+// (script-type-schema.ts), and a project stores the type's id. The tests check that every definition
+// passes the format unchanged (the format refuses rather than tidies), so the app can use the JSON
+// as it is, and the checker itself isn't sent to the browser.
+import type { ScriptType } from './script-type-schema.ts';
+import feature from './script-types/feature.json';
 
-export const SCRIPT_TYPES = [
-	{
-		id: 'feature',
-		name: 'Feature screenplay',
-		summary: 'A film script in standard screenplay format, about a page a minute.'
-	}
-] as const;
+export const SCRIPT_TYPES: readonly ScriptType[] = [feature as ScriptType];
 
 /** A script type's name, for showing. An id that isn't known (yet) is shown as it is. */
 export function scriptTypeName(id: string): string {
