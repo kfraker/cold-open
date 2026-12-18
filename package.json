@@ -48,7 +48,7 @@
     "@sveltejs/vite-plugin-svelte": "7.3.1",
     "@tiptap/core": "3.33.1",
     "@tiptap/pm": "3.33.1",
-    "@types/node": "24.19.2",
+    "@types/node": "26.6.11",
     "@vitest/browser-playwright": "5.1.0",
     "@vitest/coverage-v8": "5.1.0",
     "chrome-launcher": "1.2.3",
