@@ -1,0 +1,31 @@
+{
+  "model": "pm",
+  "transport": "poll",
+  "poll": "500",
+  "batch": "250",
+  "rtt": "100",
+  "pages": 150,
+  "latency": {
+    "n": 60,
+    "missing": 0,
+    "p50": 535.10009765625,
+    "p95": 645.300048828125,
+    "max": 719.300048828125
+  },
+  "session": {
+    "seconds": 61,
+    "requests": 1263,
+    "requestsPerHour": 74158,
+    "byPath": {
+      "/pm/pull": 761,
+      "/pm/doc": 2,
+      "/stats": 6,
+      "/pm/push": 502
+    },
+    "kbInPerHour": 5425,
+    "kbOutPerHour": 14560,
+    "serverCpuMsPerHour": 7017,
+    "storedLogKb": 67,
+    "yMergedKb": 359
+  }
+}

@@ -1,0 +1,164 @@
+{
+  "model": "pm",
+  "transport": "sse",
+  "poll": "1000",
+  "batch": "0",
+  "rtt": "0",
+  "pages": 150,
+  "load": [
+    {
+      "model": "pm",
+      "elements": 2725,
+      "loadMs": 94
+    },
+    {
+      "model": "pm",
+      "elements": 2725,
+      "loadMs": 123
+    }
+  ],
+  "converge": {
+    "runs": [
+      {
+        "seed": 1,
+        "identical": true,
+        "kindsA": {
+          "insert": 121,
+          "join": 42,
+          "type": 27,
+          "undo": 28,
+          "delete": 32,
+          "mark": 21,
+          "split": 29
+        },
+        "kindsB": {
+          "insert": 115,
+          "split": 32,
+          "mark": 35,
+          "type": 39,
+          "delete": 26,
+          "undo": 32,
+          "join": 21
+        }
+      },
+      {
+        "seed": 2,
+        "identical": true,
+        "kindsA": {
+          "insert": 107,
+          "join": 49,
+          "delete": 30,
+          "type": 35,
+          "undo": 24,
+          "mark": 21,
+          "split": 34
+        },
+        "kindsB": {
+          "insert": 131,
+          "mark": 25,
+          "type": 26,
+          "undo": 30,
+          "split": 31,
+          "delete": 24,
+          "join": 33
+        }
+      },
+      {
+        "seed": 3,
+        "identical": true,
+        "kindsA": {
+          "insert": 113,
+          "type": 33,
+          "undo": 29,
+          "mark": 25,
+          "split": 45,
+          "join": 30,
+          "delete": 25
+        },
+        "kindsB": {
+          "insert": 118,
+          "mark": 30,
+          "delete": 31,
+          "undo": 31,
+          "type": 27,
+          "join": 37,
+          "split": 26
+        }
+      }
+    ],
+    "countersA": {
+      "pushes": 646,
+      "refused": 105,
+      "pulls": 0,
+      "received": 1767
+    },
+    "countersB": {
+      "pushes": 640,
+      "refused": 180,
+      "pulls": 0,
+      "received": 1767
+    }
+  },
+  "attribution": {
+    "tokensInScript": 563,
+    "credited": 567,
+    "wrong": 0,
+    "sampleWrong": []
+  },
+  "typing": {
+    "start": {
+      "keystrokes": 119,
+      "p50": 6,
+      "p95": 8,
+      "max": 11
+    },
+    "middle": {
+      "keystrokes": 119,
+      "p50": 6,
+      "p95": 8,
+      "max": 11
+    },
+    "end": {
+      "keystrokes": 119,
+      "p50": 7,
+      "p95": 8,
+      "max": 9
+    },
+    "incomingChanges": 562,
+    "breaksDuring": {
+      "remote": 199,
+      "missing": 0
+    },
+    "breaksAfter": {
+      "pages": 159,
+      "shown": 158,
+      "expected": 158
+    },
+    "identical": true
+  },
+  "offlineRandom": {
+    "editsEach": 1500,
+    "tokensA": 578,
+    "tokensB": 620,
+    "identical": true
+  },
+  "undoSample": {
+    "before": [
+      " A13x (quietly) B21x ",
+      "Drops across bright before after? Again table under outside! Waits closes keys until letter inside  A6x runs stops outside she.",
+      "Opens under narrow nobody outside outside nothing door quietly.  A22x Long stops hides letter turns bright inside."
+    ],
+    "afterUndo": [
+      "(quietly) B21x ",
+      "She narrow long across under quietly door a across. While radio runs someone long  B9x table drops long? Someone runs long nobody keys listens nothing  B7x drops rain everyone inside because finds? Waits familiar engine nobody before never everyone across.",
+      "Rain finds almost because old-fashioned across finds half-open quietly stops. Window lifts narrow turns radio they familiar  B16x engine half-open!"
+    ]
+  },
+  "undo": {
+    "tokensA": 30,
+    "tokensB": 30,
+    "aLeftAfterUndo": 0,
+    "bKeptAfterUndo": 29,
+    "aBackAfterRedo": 30
+  }
+}

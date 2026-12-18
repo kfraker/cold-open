@@ -1,0 +1,55 @@
+{
+  "model": "pm",
+  "transport": "sse",
+  "poll": "1000",
+  "rtt": "0",
+  "pages": 150,
+  "offlineLoss-delete": {
+    "identical": true,
+    "bRemovals": {
+      "delete": 60
+    },
+    "typedA": 153,
+    "lostA": 19,
+    "typedB": 100,
+    "lostB": 0,
+    "attribution": {
+      "tokensInScript": 222,
+      "credited": 222,
+      "wrong": 0,
+      "sampleWrong": []
+    }
+  },
+  "offlineLoss-join": {
+    "identical": true,
+    "bRemovals": {
+      "join": 6
+    },
+    "typedA": 153,
+    "lostA": 12,
+    "typedB": 100,
+    "lostB": 0,
+    "attribution": {
+      "tokensInScript": 228,
+      "credited": 228,
+      "wrong": 0,
+      "sampleWrong": []
+    }
+  },
+  "offlineLoss-deleteElement": {
+    "identical": true,
+    "bRemovals": {
+      "deleteElement": 6
+    },
+    "typedA": 153,
+    "lostA": 142,
+    "typedB": 100,
+    "lostB": 0,
+    "attribution": {
+      "tokensInScript": 111,
+      "credited": 111,
+      "wrong": 0,
+      "sampleWrong": []
+    }
+  }
+}

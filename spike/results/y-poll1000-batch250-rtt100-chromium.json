@@ -1,0 +1,30 @@
+{
+  "model": "y",
+  "transport": "poll",
+  "poll": "1000",
+  "batch": "250",
+  "rtt": "100",
+  "pages": 150,
+  "latency": {
+    "n": 60,
+    "missing": 0,
+    "p50": 882.5,
+    "p95": 1352.099853515625,
+    "max": 1395.5
+  },
+  "session": {
+    "seconds": 63,
+    "requests": 541,
+    "requestsPerHour": 30960,
+    "byPath": {
+      "/y/pull": 256,
+      "/stats": 6,
+      "/y/push": 286
+    },
+    "kbInPerHour": 1184,
+    "kbOutPerHour": 2485,
+    "serverCpuMsPerHour": 4791,
+    "storedLogKb": 355,
+    "yMergedKb": 352
+  }
+}

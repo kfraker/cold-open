@@ -1,0 +1,209 @@
+{
+  "model": "y",
+  "transport": "sse",
+  "poll": "1000",
+  "batch": "0",
+  "rtt": "0",
+  "pages": 150,
+  "load": [
+    {
+      "model": "y",
+      "elements": 2725,
+      "loadMs": 198
+    },
+    {
+      "model": "y",
+      "elements": 2725,
+      "loadMs": 230
+    }
+  ],
+  "converge": {
+    "runs": [
+      {
+        "seed": 1,
+        "identical": true,
+        "kindsA": {
+          "insert": 122,
+          "join": 42,
+          "type": 26,
+          "undo": 28,
+          "delete": 30,
+          "mark": 23,
+          "split": 29
+        },
+        "kindsB": {
+          "insert": 113,
+          "split": 33,
+          "mark": 34,
+          "type": 41,
+          "delete": 24,
+          "undo": 33,
+          "join": 22
+        },
+        "ySameUpdates": true,
+        "yCopiesEqual": true,
+        "editorADiffersFromItsYCopy": 0,
+        "editorBDiffersFromItsYCopy": 0,
+        "firstA": [],
+        "firstB": []
+      },
+      {
+        "seed": 2,
+        "identical": false,
+        "kindsA": {
+          "insert": 109,
+          "join": 47,
+          "delete": 30,
+          "type": 36,
+          "undo": 24,
+          "mark": 19,
+          "split": 35
+        },
+        "kindsB": {
+          "insert": 131,
+          "mark": 25,
+          "type": 26,
+          "undo": 31,
+          "split": 30,
+          "delete": 24,
+          "join": 33
+        },
+        "ySameUpdates": true,
+        "yCopiesEqual": false,
+        "editorADiffersFromItsYCopy": 0,
+        "editorBDiffersFromItsYCopy": 0,
+        "firstA": [],
+        "firstB": []
+      },
+      {
+        "seed": 3,
+        "identical": false,
+        "kindsA": {
+          "insert": 113,
+          "type": 33,
+          "undo": 29,
+          "mark": 25,
+          "split": 45,
+          "join": 30,
+          "delete": 25
+        },
+        "kindsB": {
+          "insert": 120,
+          "mark": 30,
+          "delete": 30,
+          "undo": 32,
+          "type": 26,
+          "join": 36,
+          "split": 26
+        },
+        "ySameUpdates": true,
+        "yCopiesEqual": false,
+        "editorADiffersFromItsYCopy": 0,
+        "editorBDiffersFromItsYCopy": 0,
+        "firstA": [],
+        "firstB": []
+      }
+    ],
+    "countersA": {
+      "pushes": 843,
+      "pulls": 0,
+      "received": 1676,
+      "pushedBytes": 77221
+    },
+    "countersB": {
+      "pushes": 833,
+      "pulls": 0,
+      "received": 1676,
+      "pushedBytes": 72998
+    }
+  },
+  "attribution": {
+    "tokensInScript": 56,
+    "credited": 56,
+    "wrong": 31,
+    "sampleWrong": [
+      {
+        "token": "A116x",
+        "writer": "B"
+      },
+      {
+        "token": "A117x",
+        "writer": "B"
+      },
+      {
+        "token": "B41x",
+        "writer": "A"
+      },
+      {
+        "token": "B26x",
+        "writer": "A"
+      },
+      {
+        "token": "B26x",
+        "writer": "A"
+      }
+    ]
+  },
+  "typing": {
+    "start": {
+      "keystrokes": 119,
+      "p50": 14,
+      "p95": 29,
+      "max": 41
+    },
+    "middle": {
+      "keystrokes": 119,
+      "p50": 15,
+      "p95": 28,
+      "max": 41
+    },
+    "end": {
+      "keystrokes": 119,
+      "p50": 14,
+      "p95": 31,
+      "max": 39
+    },
+    "incomingChanges": 556,
+    "breaksDuring": {
+      "remote": 199,
+      "missing": 0
+    },
+    "breaksAfter": {
+      "pages": 159,
+      "shown": 158,
+      "expected": 158
+    },
+    "identical": true
+  },
+  "offlineRandom": {
+    "editsEach": 1500,
+    "tokensA": 572,
+    "tokensB": 628,
+    "identical": false,
+    "ySameUpdates": true,
+    "yCopiesEqual": false,
+    "editorADiffersFromItsYCopy": 0,
+    "editorBDiffersFromItsYCopy": 0,
+    "firstA": [],
+    "firstB": []
+  },
+  "undoSample": {
+    "before": [
+      " A13x (quietly) B21x ",
+      "Drops across bright before after? Again table under outside! Waits closes keys until letter inside  A6x runs stops outside she.",
+      "Opens under narrow nobody outside outside nothing door quietly.  A22x Long stops hides letter turns bright inside."
+    ],
+    "afterUndo": [
+      "(quietly) B21x ",
+      "She narrow long across under quietly door a across. While radio runs someone long  B9x table drops long? Someone runs long nobody keys listens nothing  B7x drops rain everyone inside because finds? Waits familiar engine nobody before never everyone across.",
+      "Rain finds almost because old-fashioned across finds half-open quietly stops. Window lifts narrow turns radio they familiar  B16x engine half-open!"
+    ]
+  },
+  "undo": {
+    "tokensA": 30,
+    "tokensB": 30,
+    "aLeftAfterUndo": 0,
+    "bKeptAfterUndo": 30,
+    "aBackAfterRedo": 30
+  }
+}
