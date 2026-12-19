@@ -20,6 +20,11 @@ test(
 	'I delete a project, undo it, and restore one from Recently deleted',
 	{ tag: '@F08' },
 	async ({ page }, testInfo) => {
+		// A long journey of eleven steps: delete, undo, delete from the project's page, restore, and
+		// the expired cases. Under the full suite's load, WebKit took all of the usual 30 seconds, every
+		// step still moving (trace, spike 2.S write-up run); alone it passes in 6-10 seconds. So it gets
+		// more time.
+		test.slow();
 		const writer = remover(testInfo.project.name);
 		await clearProjects(writer.email);
 		const pilot = await addProject({
