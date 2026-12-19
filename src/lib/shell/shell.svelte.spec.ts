@@ -278,7 +278,10 @@ describe('AppShell', () => {
 		await expect.element(details).toBeVisible();
 		await expect.element(details).toHaveFocus();
 		await expect.element(page.getByRole('main')).toHaveAttribute('inert');
+		// The title too, which can hold links and buttons (the editor's project menu).
+		expect(page.getByText('Low Tide').element().closest('.title')).toHaveAttribute('inert');
 		await detailsButton.click();
+		expect(page.getByText('Low Tide').element().closest('.title')).not.toHaveAttribute('inert');
 		await expect.element(details).not.toBeVisible();
 		await expect.element(detailsButton).toHaveFocus();
 		// The navigator still collapses in place.

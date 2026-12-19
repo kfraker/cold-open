@@ -111,10 +111,14 @@ test(
 			await cards.getByRole('link', { name: 'The Heist' }).click();
 			await expect(page.getByRole('heading', { level: 1, name: 'The Heist' })).toBeVisible();
 			await expect(page.getByTestId('app-shell')).toHaveClass(/\bready\b/);
+			// Delete is at the end of the project's menu, beside its title.
+			const menu = page.getByRole('button', { name: 'Project actions for The Heist' });
 			const remove = page.getByRole('button', { name: 'Delete' });
+			await menu.click();
 			await remove.click();
 			await confirm('The Heist').getByRole('button', { name: 'Cancel' }).click();
-			await expect(remove).toBeFocused();
+			await expect(menu).toBeFocused();
+			await menu.click();
 			await remove.click();
 			expect(await axeViolations(page)).toEqual([]);
 			await confirm('The Heist').getByRole('button', { name: 'Delete' }).click();

@@ -62,6 +62,15 @@ export const remover = (browser: string) => ({
 	name: 'Project Remover'
 });
 
+/**
+ * A writer who writes in the editor (story 2.2), one per browser, kept apart from the others so
+ * their projects never mix. Signed in once by accounts.setup.ts.
+ */
+export const scriptwriter = (browser: string) => ({
+	email: `write-${browser}@example.com`,
+	name: 'Script Writer'
+});
+
 export const E2E_SETTINGS = {
 	APP_ENV: 'sandbox',
 	DATABASE_URL: `postgres://ci@127.0.0.1:${TEST_DATABASE_PORT}/cold_open_sandbox`,
@@ -76,7 +85,8 @@ export const E2E_SETTINGS = {
 		...BROWSERS.map(lister),
 		...BROWSERS.map(creator),
 		...BROWSERS.map(reviser),
-		...BROWSERS.map(remover)
+		...BROWSERS.map(remover),
+		...BROWSERS.map(scriptwriter)
 	]
 		.map((a) => a.email)
 		.join(', ')
