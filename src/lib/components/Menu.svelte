@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import Icon, { type IconName } from './Icon.svelte';
 	import IconButton from './IconButton.svelte';
 
 	// A "More" button that shows a short list of actions, such as Rename and Duplicate on a project
@@ -7,12 +8,23 @@
 	// menu, it opens below its button and closes with Escape, a click elsewhere or tabbing out.
 	// Choosing an action closes it and puts focus back on the More button first, so a dialog the
 	// action opens returns focus there too when it closes.
+	//
+	// The element picker (story 2.4) shows its choice on the button: with `button`, the button is
+	// that text and a ▾ instead of an icon. An action marked `aria-current="true"` is the one that
+	// takes focus when the menu opens.
 	type Props = {
 		/** The button's name for screen readers, such as "More actions for Night Shift". */
 		label: string;
+		/** The button's icon, if it has no `button` text. */
+		icon?: IconName;
+		size?: 'sm' | 'md';
+		/** What the button shows instead of an icon. */
+		button?: Snippet;
+		/** Which edge of the button the menu lines up with. */
+		align?: 'start' | 'end';
 		children: Snippet;
 	};
-	let { label, children }: Props = $props();
+	let { label, icon = 'more', size = 'sm', button, align = 'end', children }: Props = $props();
 
 	const id = $props.id();
 	let open = $state(false);
@@ -24,7 +36,8 @@
 		open = true;
 		// Shown at once, so the first action can take focus now.
 		root!.querySelector<HTMLElement>('.menu')!.hidden = false;
-		actions()[0]!.focus();
+		const current = actions().find((action) => action.getAttribute('aria-current') === 'true');
+		(current ?? actions()[0]!).focus();
 	}
 	function hide({ returnFocus }: { returnFocus: boolean }) {
 		open = false;
@@ -61,17 +74,31 @@
 <svelte:window {onpointerdown} {onkeydown} />
 
 <div class="more" bind:this={root} {onfocusout} {onclickcapture}>
-	<IconButton
-		{label}
-		icon="more"
-		size="sm"
-		aria-expanded={open}
-		aria-controls={id}
-		onclick={() => (open ? hide({ returnFocus: false }) : show())}
-	/>
+	{#if button}
+		<button
+			type="button"
+			class="text-button"
+			aria-label={label}
+			aria-expanded={open}
+			aria-controls={id}
+			onclick={() => (open ? hide({ returnFocus: false }) : show())}
+		>
+			{@render button()}
+			<Icon name="chevron-down" />
+		</button>
+	{:else}
+		<IconButton
+			{label}
+			{icon}
+			{size}
+			aria-expanded={open}
+			aria-controls={id}
+			onclick={() => (open ? hide({ returnFocus: false }) : show())}
+		/>
+	{/if}
 	<!-- Focusable, so a click in the menu keeps focus inside it: Safari doesn't focus a button that's
 	     clicked, and would otherwise move focus out, closing the menu before the click lands. -->
-	<div class="menu" {id} hidden={!open} tabindex="-1">
+	<div class={['menu', align]} {id} hidden={!open} tabindex="-1">
 		{@render children()}
 	</div>
 </div>
@@ -83,7 +110,6 @@
 	.menu {
 		position: absolute;
 		top: calc(100% + 0.25rem);
-		right: 0;
 		z-index: 3;
 		display: flex;
 		flex-direction: column;
@@ -93,6 +119,36 @@
 		border-radius: var(--radius);
 		background: var(--surface);
 		box-shadow: var(--shadow-drawer);
+	}
+	.menu.end {
+		right: 0;
+	}
+	.menu.start {
+		left: 0;
+	}
+	.text-button {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		height: 2.5rem;
+		padding: 0 0.5rem;
+		border: 1px solid transparent;
+		border-radius: var(--radius);
+		background: transparent;
+		color: var(--text);
+		font: inherit;
+		white-space: nowrap;
+		cursor: pointer;
+	}
+	.text-button:hover {
+		background: var(--raised);
+	}
+	.text-button[aria-expanded='true'] {
+		border-color: var(--border);
+	}
+	.text-button :global(svg) {
+		width: 1rem;
+		height: 1rem;
 	}
 	.menu[hidden] {
 		display: none;

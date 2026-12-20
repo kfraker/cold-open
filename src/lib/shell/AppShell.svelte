@@ -6,13 +6,18 @@
 <script lang="ts">
 	import { onMount, tick, type Snippet } from 'svelte';
 	import IconButton from '../components/IconButton.svelte';
+	import { isApple, opensShortcuts } from '../editor/shortcuts.ts';
+	import type { ScriptType } from '../script-type-schema.ts';
+	import { SCRIPT_TYPES } from '../script-types.ts';
+	import HelpMenu from './HelpMenu.svelte';
 	import SettingsMenu from './SettingsMenu.svelte';
 	import { getPreferences } from './preferences.svelte.ts';
 
 	// The app's frame (story 1.1): a top bar, the navigator on the left, the workspace, and the
 	// details panel on the right. Pages without side panels (the project list) leave them out. On a desktop the side panels collapse, and the writer finds them as
 	// they left them. In narrower windows they become drawers that open over the workspace. The top
-	// bar holds the Settings menu (look and theme) and a quick light/dark toggle.
+	// bar holds the Settings menu (look and theme), a quick light/dark toggle, and the Help menu
+	// with the keyboard shortcuts (story 2.4), which ? and Ctrl or ⌘ + / open too.
 	type Props = {
 		/** Draws this page in a fixed look instead of the writer's (the sandbox mockups). */
 		look?: string;
@@ -37,6 +42,8 @@
 		children: Snippet;
 		/** Below the workspace, such as the phone element bar. Given whether a drawer is open. */
 		bottom?: Snippet<[boolean]>;
+		/** The script type the keyboard shortcuts are listed for: the project's, on its page. */
+		scriptType?: ScriptType;
 	};
 	let {
 		look: fixedLook,
@@ -48,7 +55,8 @@
 		navigator,
 		details,
 		children,
-		bottom
+		bottom,
+		scriptType = SCRIPT_TYPES[0]!
 	}: Props = $props();
 
 	const preferences = getPreferences();
@@ -71,6 +79,10 @@
 	const detailsShown = $derived(detailsIsDrawer ? detailsDrawer : preferences.details === 'open');
 	const drawerOpen = $derived((navIsDrawer && navDrawer) || (detailsIsDrawer && detailsDrawer));
 
+	// Keys are shown as on a Mac once the device is known; Ctrl until then.
+	let apple = $state(false);
+	let shortcuts = $state(false);
+
 	let navPanel = $state<HTMLElement>();
 	let detailsPanel = $state<HTMLElement>();
 	let opener: HTMLElement | null = null;
@@ -87,6 +99,7 @@
 		};
 		updateTheme();
 		updateLayout();
+		apple = isApple(window.navigator.platform);
 		ready = true;
 		light.addEventListener('change', updateTheme);
 		for (const query of [medium, narrow]) query.addEventListener('change', updateLayout);
@@ -126,13 +139,36 @@
 		else if (detailsDrawer) closeDrawers();
 		else openDrawer('details');
 	}
+	// Fields that ? types into. Radio buttons, checkboxes and buttons don't (code review).
+	const TYPED =
+		'textarea, select, input:not([type=radio], [type=checkbox], [type=button], [type=submit], ' +
+		'[type=reset], [type=range], [type=color], [type=file], [type=image])';
+	/** Whether typing there writes text, where ? is a question mark. */
+	function inText(target: EventTarget | null): boolean {
+		if (!(target instanceof HTMLElement)) return false;
+		return target.isContentEditable || target.matches(TYPED);
+	}
+	function onkeydown(event: KeyboardEvent) {
+		if (event.key === 'Escape') closeDrawers();
+		// Not over another dialog, such as Rename, or over itself, nor while a drawer makes the
+		// Help menu inert.
+		else if (
+			!event.defaultPrevented &&
+			!drawerOpen &&
+			!document.querySelector('dialog[open]') &&
+			opensShortcuts(event, apple, inText(event.target))
+		) {
+			event.preventDefault();
+			shortcuts = true;
+		}
+	}
 	function chooseLook(next: string) {
 		preferences.set('look', next);
 		onlookchange?.(next);
 	}
 </script>
 
-<svelte:window onkeydown={(e) => e.key === 'Escape' && closeDrawers()} />
+<svelte:window {onkeydown} />
 
 <div
 	class="app-shell"
@@ -164,6 +200,9 @@
 				onlook={chooseLook}
 				ontheme={(next) => preferences.set('theme', next)}
 			/>
+		</div>
+		<div class="contents" inert={drawerOpen}>
+			<HelpMenu type={scriptType} {apple} bind:shortcuts />
 		</div>
 		<IconButton
 			label={theme === undefined

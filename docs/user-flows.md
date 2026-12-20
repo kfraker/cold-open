@@ -32,7 +32,7 @@ F36 on phones: the side panels are drawers that open over the page, and they alw
 | ID | Flow | Devices | Story | Coverage |
 |---|---|---|---|---|
 | F09 | Write a scene using Enter and Tab (or the phone toolbar) to move between elements | D, P | 2.3, 2.9 | desktop: covered, phone: gap |
-| F10 | Change the current element by shortcut, menu or phone picker | D, P | 2.4, 2.9 | Gap |
+| F10 | Change the current element by shortcut, menu or phone picker | D, P | 2.4, 2.9 | desktop: covered, phone: gap |
 | F11 | Pick a character, location or time of day from auto-complete | D, P | 2.5 | Gap |
 | F12 | Undo and redo changes | D, P | 2.8 | Gap |
 | F13 | See my work saved automatically, with the save status | D, P | 2.6 | Gap |
@@ -43,6 +43,8 @@ F36 on phones: the side panels are drawers that open over the page, and they alw
 | F45 | Find text in the script and replace it, one match or all at once | D, P | 2.12 | Gap |
 
 F09 on phones until story 2.9: phones have no Tab key, so the phone test arrives with the element toolbar that replaces it. On a desktop, the test writes a scene with Enter and Tab in Chromium, Firefox and WebKit.
+
+F10 on phones until story 2.9: the phone picker comes with the phone toolbar. On a desktop, the test changes elements with Ctrl + a number and the top bar's picker, and opens the keyboard shortcuts from the Help menu, with ? and with Ctrl + /, in Chromium, Firefox and WebKit.
 
 ## Pages and PDF (Epic 3, Epic 8)
 | ID | Flow | Devices | Story | Coverage |
@@ -143,5 +145,8 @@ Imports are desktop only for v1.0.0: script files are rarely on a phone, and pho
 **F09** Write a scene using Enter and Tab (or the phone toolbar) to move between elements
 - `editor.e2e.ts › I write a scene with Enter and Tab moving between elements, and can leave the script by keyboard`
 
+**F10** Change the current element by shortcut, menu or phone picker
+- `editor.e2e.ts › I change an element with Ctrl + a number or the picker, and look up the keyboard shortcuts`
+
 ## Summary
-**21 of 88 flow-by-device pairs covered (24%).** 10 of 46 flows are covered on every device they need.
+**22 of 88 flow-by-device pairs covered (25%).** 10 of 46 flows are covered on every device they need.

@@ -120,7 +120,7 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
   - *Status: merged to `dev` in #53 (2026-12-17), and migration 0006 applied to the sandbox. The owner chose Delete at the end of each card's More menu and beside Rename on the project page, in a warning red added to every look; a small dialog to confirm, with Cancel ready; a message with Undo after deleting; and Recently deleted as a page of its own, linked below the project list, with Restore only (nothing removed early).*
 
 ## Epic 2: Editor core (feature screenplay)
-*Status: in progress. 2.1 and 2.2 are merged, spike 2.S is done (ProseMirror's own collaboration, 2026-12-18), and 2.3 is in review.* Write a screenplay with formatting applied as you type, saved in a form that merges changes from two writers or two devices. Flows: F09–F16, F44, F45.
+*Status: in progress. 2.1, 2.2 and 2.3 are merged, spike 2.S is done (ProseMirror's own collaboration, 2026-12-18), and 2.4 is in review.* Write a screenplay with formatting applied as you type, saved in a form that merges changes from two writers or two devices. Flows: F09–F16, F44, F45.
 
 - **2.S Co-editing spike** (M, timeboxed to 3 sittings, throwaway code). Chooses the document model for writing together and for merging offline changes, before the editor is built on it.
   - Compares ProseMirror's own collaboration (the server puts everyone's steps in order, and each browser adjusts its own to fit) with Yjs (copies that can always be merged; used by TipTap's free Collaboration extension). Only free, open-source parts, with their licences checked.
@@ -152,10 +152,11 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
   - Enter and Tab follow the type definition. For example: Enter after a scene heading gives action, Enter after a character gives dialogue, and Tab on an empty action line gives a character.
   - Every rule in the definition is covered by a test generated from the definition itself.
   - Pressing Enter on an empty element cycles to the next sensible element, and Backspace at the start of an empty element removes it.
-  - *Status: in review (2026-12-20). The owner chose (2026-12-19) the rules most screenwriting apps share for Enter, Tab on an empty line (with Tab at the end of a speech starting a parenthetical), Enter on an empty line going back to the flow, and Escape then Tab to leave the script (decision log). Since phones have no Tab key, F09 is tested on phones with their toolbar in 2.9. The typing benchmark now types into the real editor.*
+  - *Status: merged (#60, 2026-12-20). The owner chose (2026-12-19) the rules most screenwriting apps share for Enter, Tab on an empty line (with Tab at the end of a speech starting a parenthetical), Enter on an empty line going back to the flow, and Escape then Tab to leave the script (decision log). Since phones have no Tab key, F09 is tested on phones with their toolbar in 2.9. The typing benchmark now types into the real editor.*
 - **2.4 Change an element directly** (S).
   - Keyboard shortcuts (`Ctrl`/`⌘` + 1–8) and a toolbar menu change the current element type.
   - A shortcut cheat sheet opens from the help menu and with `?`.
+  - *Status: in review (2026-12-20). The owner chose (2026-12-20) Ctrl/⌘ + 1–8 while typing in the script, an "Element: Dialogue ▾" button with a list showing each shortcut, a new Help menu beside Settings, and `?` outside the script with Ctrl/⌘ + `/` anywhere (decision log). The numbers follow the type's order of elements. F10 is tested on desktops; the phone picker comes in 2.9.*
 - **2.5 Auto-complete** (M).
   - In a character element, names already in the script are suggested, and after a name, the extensions (V.O.), (O.S.) and (CONT'D). An extension is stored as part of the character element, not as typed text (see 3.1 for (CONT'D)).
   - In a scene heading, `INT.`, `EXT.` and `INT./EXT.`, known locations and times of day (`DAY`, `NIGHT`, and so on) are suggested.

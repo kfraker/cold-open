@@ -7,7 +7,8 @@
 	import { onMount } from 'svelte';
 	import type { ScriptType } from '../script-type-schema.ts';
 	import { elementStyles } from './element-styles.ts';
-	import { currentElement, emptyScript, scriptExtensions } from './script-schema.ts';
+	import { currentElement, emptyScript, scriptExtensions, setElement } from './script-schema.ts';
+	import { elementShortcuts, isApple } from './shortcuts.ts';
 
 	// The script editor (story 2.2): a white page, US Letter, in 12pt Courier Prime, where each
 	// paragraph is one element of the script type, shown with its margins, capitals and spacing.
@@ -26,6 +27,30 @@
 
 	let mount = $state<HTMLElement>();
 	const help = $props.id();
+	let editor: Editor | undefined;
+	// The help line names the keys as the device has them, once it's known, and only the numbers
+	// the type has elements for.
+	let mod = $state('Control');
+	const helpText = $derived.by(() => {
+		const count = elementShortcuts(type).length;
+		const digits = count > 1 ? `so do ${mod} 1 to ${count}` : `so does ${mod} 1`;
+		return (
+			`Enter and Tab change the element, and ${digits}. To leave the script, press Escape, ` +
+			`then Tab. ${mod} slash lists the keyboard shortcuts.`
+		);
+	});
+
+	/**
+	 * Changes the lines the selection touches to element `id` (story 2.4), and goes back to them.
+	 * The page's controls call it once the editor is built.
+	 */
+	export function changeElement(id: string) {
+		editor!
+			.chain()
+			.focus()
+			.command(({ state, dispatch }) => setElement(id)(state, dispatch))
+			.run();
+	}
 
 	onMount(() => {
 		// The elements' styles come from the type, so they're added as a style sheet of their own.
@@ -33,7 +58,8 @@
 		sheet.replaceSync(elementStyles(type, '.script-text'));
 		document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
 
-		const editor = new Editor({
+		mod = isApple(navigator.platform) ? 'Command' : 'Control';
+		editor = new Editor({
 			element: mount!,
 			extensions: scriptExtensions(type),
 			content: content ?? emptyScript(type),
@@ -54,15 +80,13 @@
 		onelement(currentElement(editor.state));
 
 		return () => {
-			editor.destroy();
+			editor!.destroy();
 			document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== sheet);
 		};
 	});
 </script>
 
-<p id={help} class="visually-hidden">
-	Enter and Tab change the element. To leave the script, press Escape, then Tab.
-</p>
+<p id={help} class="visually-hidden">{helpText}</p>
 <div class="page-frame">
 	<div class="page" bind:this={mount} data-testid="script-page"></div>
 </div>

@@ -2,7 +2,7 @@
 // drawn right from the first paint, and the look applies to every page. The mockup is the shell's
 // first page; the editor and project list come later.
 import { findLook } from '../src/lib/design/looks.ts';
-import { expect, test } from './fixtures';
+import { axeViolations, expect, test } from './fixtures';
 import type { Page } from '@playwright/test';
 
 /** A `#rrggbb` colour as the browser reports it, `rgb(r, g, b)`. */
@@ -15,6 +15,31 @@ const rgb = (hex: string) =>
 async function openShell(page: Page, url = '/mockups/typewriter') {
 	await page.goto(url);
 	await expect(page.getByTestId('app-shell')).toHaveClass(/\bready\b/);
+}
+
+/** The Settings menu, apart from the Help menu beside it (story 2.4). */
+const settingsMenu = (page: Page) =>
+	page.locator('.menu').filter({ has: page.getByRole('radio', { name: 'Golden hour' }) });
+
+/**
+ * Story 2.4: the Help menu fits on the screen, and so does the keyboard shortcuts dialog it opens
+ * across, which closes back to Help.
+ */
+async function expectHelpFits(page: Page) {
+	const help = page.getByRole('button', { name: 'Help' });
+	await help.click();
+	const item = page.getByRole('button', { name: 'Keyboard shortcuts' });
+	await expect(page.locator('.menu').filter({ has: item })).toBeInViewport({ ratio: 1 });
+	await item.click();
+	const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+	await expect(sheet).toBeVisible();
+	const box = (await sheet.boundingBox())!;
+	expect(box.x).toBeGreaterThanOrEqual(0);
+	expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+	expect(await axeViolations(page)).toEqual([]);
+	await sheet.getByRole('button', { name: 'Close' }).click();
+	await expect(sheet).toBeHidden();
+	await expect(help).toBeFocused();
 }
 
 test(
@@ -113,8 +138,7 @@ test('the Settings menu fits on a phone screen', async ({ page, isMobile }) => {
 	test.skip(!isMobile, 'For phones');
 	await openShell(page);
 	await page.getByRole('button', { name: 'Settings' }).click();
-	const menu = page.locator('.menu');
-	await expect(menu).toBeInViewport({ ratio: 1 });
+	await expect(settingsMenu(page)).toBeInViewport({ ratio: 1 });
 	await page.getByRole('radio', { name: 'Golden hour' }).click();
 	await expect(page).toHaveURL(/\/mockups\/golden-hour$/);
 });
@@ -127,9 +151,16 @@ for (const width of [320, 375]) {
 		await page.setViewportSize({ width, height: 640 });
 		await openShell(page);
 		await page.getByRole('button', { name: 'Settings' }).click();
-		await expect(page.locator('.menu')).toBeInViewport({ ratio: 1 });
+		await expect(settingsMenu(page)).toBeInViewport({ ratio: 1 });
+		await page.keyboard.press('Escape');
+		await expectHelpFits(page);
 	});
 }
+
+test('the Help menu and keyboard shortcuts fit on the screen', async ({ page }) => {
+	await openShell(page);
+	await expectHelpFits(page);
+});
 
 // Each look used to add a history entry, so leaving after previewing them took one Back per look.
 test('previewing looks takes one Back to leave', async ({ page }) => {

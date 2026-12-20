@@ -2,11 +2,15 @@
 	// A project's page: the script editor (story 2.2). The top bar has the project's title with its
 	// menu, which renames it (story 1.7) and, for its owner, deletes it (story 1.8), going back to the
 	// list; the save status; and the current element. The details panel shows the element and the
-	// project. Saving comes in story 2.6, so until then the status says nothing is saved.
+	// project. Saving comes in story 2.6, so until then the status says nothing is saved. The current
+	// element is a picker that changes it (story 2.4), as Ctrl or ⌘ + 1–8 do in the script.
 	import { resolve } from '$app/paths';
+	import { onMount } from 'svelte';
 	import { pageTitle } from '#lib';
 	import { Menu } from '#lib/components/index.ts';
+	import ElementPicker from '#lib/editor/ElementPicker.svelte';
 	import { elementName } from '#lib/editor/element-styles.ts';
+	import { isApple } from '#lib/editor/shortcuts.ts';
 	import ScriptEditor from '#lib/editor/ScriptEditor.svelte';
 	import { scriptType } from '#lib/script-types.ts';
 	import AppShell from '#lib/shell/AppShell.svelte';
@@ -21,6 +25,11 @@
 	let element = $state<string>();
 	const current = $derived(element === undefined ? undefined : elementName(type, element));
 
+	let editor = $state<ScriptEditor>();
+	// Shortcuts are shown as on a Mac once the device is known.
+	let apple = $state(false);
+	onMount(() => (apple = isApple(navigator.platform)));
+
 	let renaming = $state(false);
 	let deleting = $state(false);
 </script>
@@ -29,7 +38,7 @@
 	<title>{pageTitle(data.project.title)}</title>
 </svelte:head>
 
-<AppShell>
+<AppShell scriptType={type}>
 	{#snippet title()}
 		<a class="back" href={resolve('/')}>Your projects</a>
 		<h1 class="script-title">{data.project.title}</h1>
@@ -42,12 +51,12 @@
 		</Menu>
 	{/snippet}
 
-	{#snippet tools()}
+	{#snippet tools(drawerOpen)}
 		<p class="status" data-testid="save-status">Not saved yet</p>
-		<p class="element" data-testid="toolbar-element">
-			<span class="eyebrow">Element</span>
-			<span>{current ?? ''}</span>
-		</p>
+		<!-- Inert while a drawer is open, as everything behind a drawer is (code review). -->
+		<div class="element" inert={drawerOpen}>
+			<ElementPicker {type} current={element} {apple} onpick={(id) => editor!.changeElement(id)} />
+		</div>
 	{/snippet}
 
 	{#snippet details()}
@@ -65,7 +74,7 @@
 		</div>
 	{/snippet}
 
-	<ScriptEditor {type} label="Script" onelement={(id) => (element = id)} />
+	<ScriptEditor bind:this={editor} {type} label="Script" onelement={(id) => (element = id)} />
 
 	<RenameProject
 		project={renaming ? { id: params.id, title: data.project.title } : null}
@@ -99,16 +108,8 @@
 	.script-title + :global(*) {
 		align-self: center;
 	}
-	.status,
-	.element {
+	.status {
 		margin: 0;
-	}
-	.element {
-		display: flex;
-		align-items: baseline;
-		gap: 0.5rem;
-		min-width: 9rem;
-		white-space: nowrap;
 	}
 	.details-body section + section {
 		margin-top: 1.125rem;
