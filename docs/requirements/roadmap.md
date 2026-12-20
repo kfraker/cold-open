@@ -156,7 +156,7 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
 - **2.4 Change an element directly** (S).
   - Keyboard shortcuts (`Ctrl`/`⌘` + 1–8) and a toolbar menu change the current element type.
   - A shortcut cheat sheet opens from the help menu and with `?`.
-  - *Status: in review (2026-12-20). The owner chose (2026-12-20) Ctrl/⌘ + 1–8 while typing in the script, an "Element: Dialogue ▾" button with a list showing each shortcut, a new Help menu beside Settings, and `?` outside the script with Ctrl/⌘ + `/` anywhere (decision log). The numbers follow the type's order of elements. F10 is tested on desktops; the phone picker comes in 2.9.*
+  - *Status: in review (2026-12-20). The owner chose (2026-12-20) Ctrl/⌘ + 1–8 while typing in the script, an "Element: Dialogue ▾" button with a list showing each shortcut, a new Help menu beside Settings (hidden on phones), and `?` outside the script with Ctrl/⌘ + `/` anywhere (decision log). The numbers follow the type's order of elements. F10 is tested on desktops; the phone picker comes in 2.9.*
 - **2.5 Auto-complete** (M).
   - In a character element, names already in the script are suggested, and after a name, the extensions (V.O.), (O.S.) and (CONT'D). An extension is stored as part of the character element, not as typed text (see 3.1 for (CONT'D)).
   - In a scene heading, `INT.`, `EXT.` and `INT./EXT.`, known locations and times of day (`DAY`, `NIGHT`, and so on) are suggested.

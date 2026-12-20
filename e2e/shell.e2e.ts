@@ -22,15 +22,21 @@ const settingsMenu = (page: Page) =>
 	page.locator('.menu').filter({ has: page.getByRole('radio', { name: 'Golden hour' }) });
 
 /**
- * Story 2.4: the Help menu fits on the screen, and so does the keyboard shortcuts dialog it opens
- * across, which closes back to Help.
+ * Story 2.4: the Help menu fits on the screen, and so does the keyboard shortcuts dialog it opens,
+ * which closes back to Help. Phones have no room for Help in the top bar, and its shortcuts need a
+ * keyboard, so it's hidden there (owner's choice), but ? still opens the dialog.
  */
-async function expectHelpFits(page: Page) {
+async function expectHelpFits(page: Page, phone: boolean) {
 	const help = page.getByRole('button', { name: 'Help' });
-	await help.click();
-	const item = page.getByRole('button', { name: 'Keyboard shortcuts' });
-	await expect(page.locator('.menu').filter({ has: item })).toBeInViewport({ ratio: 1 });
-	await item.click();
+	if (phone) {
+		await expect(help).toBeHidden();
+		await page.keyboard.press('?');
+	} else {
+		await help.click();
+		const item = page.getByRole('button', { name: 'Keyboard shortcuts' });
+		await expect(page.locator('.menu').filter({ has: item })).toBeInViewport({ ratio: 1 });
+		await item.click();
+	}
 	const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
 	await expect(sheet).toBeVisible();
 	const box = (await sheet.boundingBox())!;
@@ -39,7 +45,7 @@ async function expectHelpFits(page: Page) {
 	expect(await axeViolations(page)).toEqual([]);
 	await sheet.getByRole('button', { name: 'Close' }).click();
 	await expect(sheet).toBeHidden();
-	await expect(help).toBeFocused();
+	if (!phone) await expect(help).toBeFocused();
 }
 
 test(
@@ -153,13 +159,17 @@ for (const width of [320, 375]) {
 		await page.getByRole('button', { name: 'Settings' }).click();
 		await expect(settingsMenu(page)).toBeInViewport({ ratio: 1 });
 		await page.keyboard.press('Escape');
-		await expectHelpFits(page);
+		await expectHelpFits(page, true);
 	});
 }
 
-test('the Help menu and keyboard shortcuts fit on the screen', async ({ page }) => {
+test('the Help menu and keyboard shortcuts fit on the screen', async ({ page, isMobile }) => {
 	await openShell(page);
-	await expectHelpFits(page);
+	// With Help in the top bar, a phone's title ran under the save status.
+	const title = (await page.getByRole('heading', { name: 'Low Tide' }).boundingBox())!;
+	const status = (await page.getByTestId('save-status').boundingBox())!;
+	expect(title.x + title.width).toBeLessThanOrEqual(status.x);
+	await expectHelpFits(page, !!isMobile);
 });
 
 // Each look used to add a history entry, so leaving after previewing them took one Back per look.

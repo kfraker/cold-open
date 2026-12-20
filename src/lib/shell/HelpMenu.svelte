@@ -5,7 +5,7 @@
 	import { shortcutSheet } from '../editor/shortcuts.ts';
 	import type { ScriptType } from '../script-type-schema.ts';
 
-	// The top bar's Help menu (story 2.4). For now it has one item, the keyboard shortcuts, which
+	// The top bar's Help menu (story 2.4), on tablets and desktops. For now it has one item, the keyboard shortcuts, which
 	// opens the cheat sheet; the shell also opens it with ? and Ctrl or ⌘ + /. The sheet is built
 	// from the script type, so it lists that type's elements and rules.
 	type Props = {
@@ -20,9 +20,13 @@
 	const sheet = $derived(shortcutSheet(type, apple));
 </script>
 
-<Menu label="Help" icon="help" size="md">
-	<button type="button" onclick={() => (shortcuts = true)}>Keyboard shortcuts</button>
-</Menu>
+<!-- Hidden on phones, where the top bar has no room and the shortcuts need a keyboard (owner's
+     choice); ? still opens the sheet there, so it stays outside. -->
+<div class="help">
+	<Menu label="Help" icon="help" size="md">
+		<button type="button" onclick={() => (shortcuts = true)}>Keyboard shortcuts</button>
+	</Menu>
+</div>
 
 <Dialog open={shortcuts} title="Keyboard shortcuts" onclose={() => (shortcuts = false)}>
 	<div class="sheet" data-testid="shortcut-sheet">
@@ -49,6 +53,14 @@
 </Dialog>
 
 <style>
+	.help {
+		display: contents;
+	}
+	@media (max-width: 49.99rem) {
+		.help {
+			display: none;
+		}
+	}
 	.sheet section + section {
 		margin-top: 1rem;
 	}
