@@ -23,6 +23,8 @@ The look, the theme and which panels are open are kept in cookies on the device 
 
 **Project list** (`/`, story 1.5): the app's top bar without the side panels, with Sign out beside Settings. Projects are cards in a grid, last edited first, three or four across on a desktop; on a phone, one per row, with a small title page beside the details. Each card shows a small title page in the look's colours, the title, the script type and page count, and when it was last edited ("2 hours ago", "yesterday", then the date; hover or focus shows the full date and time, and Escape hides it). A project shared with you has a "Shared by" pill in the accent colour. With no projects, a short welcome and a "New project" button.
 
+**Editor** (`/projects/<id>`, story 2.2): the white script page on the workspace, actual size or smaller if there isn't room. The top bar has "Your projects", the script's title and a ⋯ project menu (Rename, and Delete for the owner, in the warning red), "Not saved yet" until saving arrives (2.6), and the current element ("Element: Dialogue"; the picker comes in 2.4). The details panel shows the element and the project's type. There's no navigator until it has scenes to list. On a phone the title takes the top bar's room (the project list is a Back away), the element shows in the details drawer, and the phone toolbar comes in 2.9.
+
 ## Looks and themes
 
 A look is a pair of palettes, light and dark, and nothing else. All seven share one layout, font and set of shapes.

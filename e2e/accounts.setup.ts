@@ -18,6 +18,7 @@ import {
 	PARTNER,
 	remover,
 	reviser,
+	scriptwriter,
 	WRITER
 } from './settings.ts';
 
@@ -36,7 +37,8 @@ for (const account of [
 	...BROWSERS.map(lister),
 	...BROWSERS.map(creator),
 	...BROWSERS.map(reviser),
-	...BROWSERS.map(remover)
+	...BROWSERS.map(remover),
+	...BROWSERS.map(scriptwriter)
 ]) {
 	test(`${account.email} has signed in once`, async ({ playwright }) => {
 		const request = await playwright.request.newContext({ baseURL: E2E_SETTINGS.BETTER_AUTH_URL });

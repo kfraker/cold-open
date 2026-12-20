@@ -10,5 +10,10 @@ export const SCRIPT_TYPES: readonly ScriptType[] = [feature as ScriptType];
 
 /** A script type's name, for showing. An id that isn't known (yet) is shown as it is. */
 export function scriptTypeName(id: string): string {
-	return SCRIPT_TYPES.find((type) => type.id === id)?.name ?? id;
+	return scriptType(id)?.name ?? id;
+}
+
+/** A script type by its id, or undefined if there's none (yet). */
+export function scriptType(id: string): ScriptType | undefined {
+	return SCRIPT_TYPES.find((type) => type.id === id);
 }

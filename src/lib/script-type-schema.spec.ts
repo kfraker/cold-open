@@ -169,6 +169,12 @@ describe('the script-type format', () => {
 		]);
 	});
 
+	it("needs a page break's id to be pageBreak, which the editor uses for it", () => {
+		expect(broken((definition) => (element(definition, 'pageBreak').id = 'forcedBreak'))).toEqual([
+			'elements[9] ("Page break").id: A page break\'s id must be "pageBreak".'
+		]);
+	});
+
 	it('needs a starting element that exists and holds text', () => {
 		expect(broken((definition) => (definition.start = 'montage'))).toEqual([
 			'start: There\'s no element with the id "montage" to start with.'

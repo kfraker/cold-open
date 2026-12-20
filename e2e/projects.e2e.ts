@@ -213,7 +213,12 @@ test.describe('creating a project', () => {
 				await expect(page.getByRole('heading', { level: 1, name: 'The Long Night' })).toBeVisible();
 				await expect(page).toHaveTitle('The Long Night · Cold Open');
 				await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/);
-				await expect(page.getByText('Feature screenplay.', { exact: true })).toBeVisible();
+				// It opens in the editor on an empty script, ready to write its first scene heading.
+				const script = page.getByRole('textbox', { name: 'Script' });
+				await expect(script).toBeFocused();
+				await expect(script.locator('[data-type]')).toHaveCount(1);
+				await expect(script.locator('[data-type]')).toHaveAttribute('data-type', 'sceneHeading');
+				await expect(script).toHaveText('');
 			});
 
 			await test.step('it is on my projects, as the owner', async () => {
@@ -366,15 +371,19 @@ test.describe('renaming and duplicating a project', () => {
 					page.getByRole('heading', { level: 1, name: 'Pilot, Take Two' })
 				).toBeVisible();
 				await expect(page.getByTestId('app-shell')).toHaveClass(/\bready\b/);
-				const rename = page.getByRole('button', { name: 'Rename' });
-				await rename.click();
+				// Rename is in the project's menu, beside its title.
+				const menu = page.getByRole('button', { name: 'Project actions for Pilot, Take Two' });
+				await menu.click();
+				await page.getByRole('button', { name: 'Rename' }).click();
 				await expect(title).toHaveValue('Pilot, Take Two');
 				await title.fill('The Pilot');
 				await title.press('Enter');
 				await expect(page.getByRole('heading', { level: 1, name: 'The Pilot' })).toBeVisible();
 				await expect(page).toHaveTitle('The Pilot · Cold Open');
 				await expect(dialog).toBeHidden();
-				await expect(rename).toBeFocused();
+				await expect(
+					page.getByRole('button', { name: 'Project actions for The Pilot' })
+				).toBeFocused();
 				expect(await savedTitle(pilot)).toBe('The Pilot');
 				expect(await axeViolations(page)).toEqual([]);
 			});

@@ -75,10 +75,15 @@ const textElement = z.strictObject({
 	note: note.optional()
 });
 
-/** A forced page break: an element with no text, after which a new page starts. */
+/**
+ * A forced page break: an element with no text, after which a new page starts. Its id is always
+ * `pageBreak`, the name the editor gives it.
+ */
 const pageBreakElement = z.strictObject({
 	kind: z.literal('pageBreak'),
-	id,
+	id: z.literal('pageBreak', {
+		error: unlessMissing('A page break\'s id must be "pageBreak".')
+	}),
 	name,
 	note: note.optional()
 });

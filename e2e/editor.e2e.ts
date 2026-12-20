@@ -1,0 +1,188 @@
+// Story 2.2: the script editor. A project opens on its script, where each paragraph is one element
+// of its script type, shown with that element's margins, capitals and spacing. The current element
+// shows in the top bar and the details panel. Pasting from another app keeps only the text, with
+// bold, italic and underline, as action, or dialogue in dialogue (threat T3). The browser's own
+// spell check is on. The project menu beside the title renames it, and deletes it for its owner.
+// Saving comes in story 2.6, so the status says nothing is saved yet. Each browser has its own
+// writer (settings.ts), whose projects are cleared first.
+import type { Locator, Page, TestInfo } from '@playwright/test';
+import { axeViolations, expect, test } from './fixtures';
+import { signIn } from './google';
+import { addProject, clearProjects } from './project-helpers';
+import { PARTNER, scriptwriter } from './settings';
+
+/**
+ * Pastes as the browser would from another app, with these kinds of data on the clipboard: a paste
+ * event, which the editor handles. Firefox ignores a paste event made by a page, so there it goes
+ * to the editor's own paste, which reads the clipboard's data the same way.
+ */
+function paste(script: Locator, data: Record<string, string>) {
+	return script.evaluate((element, data) => {
+		const clipboardData = new DataTransfer();
+		for (const [kind, value] of Object.entries(data)) clipboardData.setData(kind, value);
+		const event = new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true });
+		element.dispatchEvent(event);
+		if (event.defaultPrevented) return;
+		type View = { pasteHTML(html: string): void; pasteText(text: string): void };
+		const { view } = (element as unknown as { editor: { view: View } }).editor;
+		if (data['text/html']) view.pasteHTML(data['text/html']);
+		else view.pasteText(data['text/plain']!);
+	}, data);
+}
+
+/** The elements in the script, by their ids in the script type. */
+const elementTypes = (script: Locator) =>
+	script.locator('[data-type]').evaluateAll((all) => all.map((el) => el.getAttribute('data-type')));
+
+/**
+ * The current element, as the top bar shows it on a desktop and the details panel shows it
+ * everywhere. On a phone the top bar has no room for it, and the details panel is a drawer.
+ */
+async function expectElement(page: Page, testInfo: TestInfo, name: string) {
+	const details = page.getByTestId('details-element');
+	if (testInfo.project.use.isMobile) {
+		await expect(page.getByTestId('toolbar-element')).toBeHidden();
+		await page.getByRole('button', { name: 'Details' }).click();
+		await expect(details).toHaveText(name);
+		await page.keyboard.press('Escape');
+		await expect(details).toBeHidden();
+	} else {
+		await expect(page.getByTestId('toolbar-element')).toHaveText(`Element ${name}`);
+		await expect(details).toHaveText(name);
+	}
+}
+
+test(
+	'I write in the editor: each element is laid out as its type says, and a paste keeps only the text',
+	{ tag: '@F05' },
+	async ({ page }, testInfo) => {
+		const writer = scriptwriter(testInfo.project.name);
+		await clearProjects(writer.email);
+		const id = await addProject({ title: 'Low Tide', owner: writer.email, minutesAgo: 5 });
+		const script = page.getByRole('textbox', { name: 'Script' });
+
+		await test.step('it opens on an empty scene heading, ready to type, with nothing saved yet', async () => {
+			await signIn(page, writer, `/projects/${id}`);
+			await expect(page.getByRole('heading', { level: 1, name: 'Low Tide' })).toBeVisible();
+			await expect(page.getByTestId('app-shell')).toHaveClass(/\bready\b/);
+			await expect(script).toBeFocused();
+			expect(await elementTypes(script)).toEqual(['sceneHeading']);
+			await expect(page.getByTestId('save-status')).toHaveText('Not saved yet');
+			await expectElement(page, testInfo, 'Scene heading');
+		});
+
+		await test.step("the browser's own spell check is on", async () => {
+			await expect(script).toHaveAttribute('spellcheck', 'true');
+			expect(await script.evaluate((element: HTMLElement) => element.spellcheck)).toBe(true);
+		});
+
+		await test.step('a scene heading shows in capitals, and keeps the text as typed', async () => {
+			await script.locator('[data-type]').click();
+			await page.keyboard.type('int. harbor office - night');
+			const heading = script.locator('[data-type="sceneHeading"]');
+			await expect(heading).toHaveCSS('text-transform', 'uppercase');
+			expect(await heading.textContent()).toBe('int. harbor office - night');
+		});
+
+		await test.step('pasted from another app: only the text, bold, italic and underline, as action', async () => {
+			await page.evaluate(() => Object.assign(window, { pasteRan: false }));
+			await paste(script, {
+				'text/html':
+					'<p style="font-size:72px;color:red">, upstairs <b>loft</b></p>' +
+					'<h1 class="title">Rain <em>needles</em> the <u>window</u>.</h1>' +
+					'<img src="x" onerror="window.pasteRan = true">' +
+					'<p><a href="javascript:window.pasteRan = true">A link</a> and <s>struck</s>.</p>' +
+					'<script>window.pasteRan = true</script>'
+			});
+			// The first line joins the scene heading the cursor is in; the rest become action.
+			expect(await elementTypes(script)).toEqual(['sceneHeading', 'action', 'action']);
+			await expect(script.locator('[data-type="sceneHeading"]')).toHaveText(
+				'int. harbor office - night, upstairs loft'
+			);
+			await expect(script.locator('strong')).toHaveText('loft');
+			await expect(script.locator('em')).toHaveText('needles');
+			await expect(script.locator('u')).toHaveText('window');
+			await expect(script.locator('[data-type="action"]').last()).toHaveText('A link and struck.');
+			await expect(script.locator('img, a, s, script, h1, [style], .title')).toHaveCount(0);
+			expect(await page.evaluate(() => (window as unknown as { pasteRan: boolean }).pasteRan)).toBe(
+				false
+			);
+			await expectElement(page, testInfo, 'Action');
+		});
+
+		await test.step('each element has its indent and width, in inches on the page', async () => {
+			// Elements copied within the editor keep what they are.
+			await paste(script, {
+				'text/html':
+					'<div data-pm-slice="0 0 []" data-cold-open=""><p data-type="character">maren</p>' +
+					'<p data-type="parenthetical">(quietly)</p>' +
+					'<p data-type="dialogue">You told them the channel was clear.</p>' +
+					'<p data-type="transition">cut to:</p></div>'
+			});
+			const inch = (await script.boundingBox())!.width / 8.5;
+			const left = async (type: string) => {
+				const box = (await script.locator(`[data-type="${type}"]`).first().boundingBox())!;
+				const page = (await script.boundingBox())!;
+				return (box.x - page.x) / inch;
+			};
+			// 1.5in page margin, plus each element's own indent.
+			expect(await left('action')).toBeCloseTo(1.5, 1);
+			expect(await left('character')).toBeCloseTo(1.5 + 2.3, 1);
+			expect(await left('parenthetical')).toBeCloseTo(1.5 + 1.5, 1);
+			expect(await left('dialogue')).toBeCloseTo(1.5 + 1, 1);
+			const dialogue = (await script.locator('[data-type="dialogue"]').boundingBox())!;
+			expect(dialogue.width / inch).toBeLessThanOrEqual(3.5 + 0.01);
+			await expect(script.locator('[data-type="character"]')).toHaveCSS(
+				'text-transform',
+				'uppercase'
+			);
+			await expect(script.locator('[data-type="transition"]')).toHaveCSS('text-align', 'right');
+		});
+
+		await test.step('pasted into dialogue, it becomes dialogue', async () => {
+			await script.locator('[data-type="dialogue"]').click();
+			await page.keyboard.press('End');
+			await expectElement(page, testInfo, 'Dialogue');
+			await script.locator('[data-type="dialogue"]').click();
+			await page.keyboard.press('End');
+			await paste(script, { 'text/plain': ' It was.\nIt never was.' });
+			expect(await elementTypes(script)).toEqual([
+				'sceneHeading',
+				'action',
+				'action',
+				'character',
+				'parenthetical',
+				'dialogue',
+				'dialogue',
+				'transition'
+			]);
+			expect(await axeViolations(page)).toEqual([]);
+		});
+	}
+);
+
+test(
+	"a co-writer's project menu has Rename but not Delete, and the details say it's shared",
+	{ tag: '@F05' },
+	async ({ page }, testInfo) => {
+		const writer = scriptwriter(testInfo.project.name);
+		await clearProjects(writer.email);
+		const id = await addProject({
+			title: 'Night Shift',
+			owner: PARTNER.email,
+			coWriter: writer.email,
+			minutesAgo: 5
+		});
+		await signIn(page, writer, `/projects/${id}`);
+		await expect(page.getByTestId('app-shell')).toHaveClass(/\bready\b/);
+		const menu = page.getByRole('button', { name: 'Project actions for Night Shift' });
+		await menu.click();
+		await expect(page.getByRole('button', { name: 'Rename' })).toBeFocused();
+		await expect(page.getByRole('button', { name: 'Delete' })).toHaveCount(0);
+		await page.keyboard.press('Escape');
+		await expect(menu).toBeFocused();
+		if (testInfo.project.use.isMobile) await page.getByRole('button', { name: 'Details' }).click();
+		await expect(page.getByText('Feature screenplay, as co-writer')).toBeVisible();
+		expect(await axeViolations(page)).toEqual([]);
+	}
+);

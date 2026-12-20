@@ -120,7 +120,7 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
   - *Status: merged to `dev` in #53 (2026-12-17), and migration 0006 applied to the sandbox. The owner chose Delete at the end of each card's More menu and beside Rename on the project page, in a warning red added to every look; a small dialog to confirm, with Cancel ready; a message with Undo after deleting; and Recently deleted as a page of its own, linked below the project list, with Restore only (nothing removed early).*
 
 ## Epic 2: Editor core (feature screenplay)
-*Status: in progress. 2.1 is merged and spike 2.S is done (ProseMirror's own collaboration, 2026-12-18), so 2.2 onward can start.* Write a screenplay with formatting applied as you type, saved in a form that merges changes from two writers or two devices. Flows: F09–F16, F44, F45.
+*Status: in progress. 2.1 is merged, spike 2.S is done (ProseMirror's own collaboration, 2026-12-18), and 2.2 is in review.* Write a screenplay with formatting applied as you type, saved in a form that merges changes from two writers or two devices. Flows: F09–F16, F44, F45.
 
 - **2.S Co-editing spike** (M, timeboxed to 3 sittings, throwaway code). Chooses the document model for writing together and for merging offline changes, before the editor is built on it.
   - Compares ProseMirror's own collaboration (the server puts everyone's steps in order, and each browser adjusts its own to fit) with Yjs (copies that can always be merged; used by TipTap's free Collaboration extension). Only free, open-source parts, with their licences checked.
@@ -147,6 +147,7 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
   - The browser's own spell check works in the editor, tested by checking that it's switched on.
   - The project can be renamed from the editor, with the same dialog as the project list (1.7). *(Moved from 1.7 on 2026-12-16.)*
   - A new project (1.6) opens in the editor on an empty script whose first element is the type's starting element (a scene heading for a feature screenplay). *(Moved from 2.1 on 2026-12-17.)*
+  - *Status: in review (2026-12-19). The owner chose "Not saved yet" in the top bar until 2.6, Rename and Delete in a ⋯ project menu beside the title, the element as a plain label until 2.4's picker, and no navigator until it has something to list (decision log). Pasted text joins the element the cursor is in, and the lines after it become action or dialogue.*
 - **2.3 Enter and Tab move between elements** (M).
   - Enter and Tab follow the type definition. For example: Enter after a scene heading gives action, Enter after a character gives dialogue, and Tab on an empty action line gives a character.
   - Every rule in the definition is covered by a test generated from the definition itself.
@@ -289,6 +290,7 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
 - **5.1 TV single-camera** (M).
   - Adds teaser or cold open, act headings and end-of-act lines. Each act starts on a new page.
   - It's defined, tested and has a cited guide, like the screenplay.
+  - The script type format says which elements text pasted from another app becomes, in place of the `action` and `dialogue` ids the editor looks for now (decision log, 2026-12-19); every built-in type sets it.
 - **5.2 TV multi-camera** (M). *May move to just after v1.0.0 (open item).*
   - Adds caps action, double-spaced dialogue, scene letters, act and scene headings on new pages, and entrances and exits underlined.
 - **5.3 Stage play** (M).

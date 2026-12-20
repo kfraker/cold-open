@@ -154,8 +154,8 @@
 				onclick={toggleNav}
 			/>
 		{/if}
-		<div class="title">{@render title()}</div>
 		<!-- While a drawer is open only the two panel buttons stay usable up here. -->
+		<div class="title" inert={drawerOpen}>{@render title()}</div>
 		{@render tools?.(drawerOpen)}
 		<div class="contents" inert={drawerOpen}>
 			<SettingsMenu
