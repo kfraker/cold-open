@@ -18,9 +18,17 @@ import {
 	type ResolvedPos,
 	type Schema
 } from '@tiptap/pm/model';
-import { NodeSelection, Plugin, PluginKey, type EditorState } from '@tiptap/pm/state';
+import {
+	NodeSelection,
+	Plugin,
+	PluginKey,
+	Selection,
+	type Command,
+	type EditorState,
+	type Transaction
+} from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
-import type { ScriptType } from '../script-type-schema.ts';
+import type { ScriptType, TextElement } from '../script-type-schema.ts';
 
 /** The ids of a script type's text elements, the ones that hold text. */
 export function textElementIds(type: ScriptType): string[] {
@@ -135,7 +143,147 @@ export function scriptExtensions(type: ScriptType): Extensions {
 		}
 	});
 
-	return [Doc, Text, Element, PageBreak, Bold, Italic, Underline, Paste];
+	return [Doc, Text, Element, PageBreak, Bold, Italic, Underline, Paste, keysExtension(type)];
+}
+
+// Enter and Tab (story 2.3), from each element's `keys` in the script type. Tab changes elements
+// inside the script, so it would trap keyboard users there (WCAG 2.1.2): Escape lets the next Tab
+// or Shift+Tab leave, as code editors do, and the editor's description says so.
+/** Keys that leave Escape's way out of the script open: Tab itself, and modifiers on their own. */
+const KEEP_LEAVING = new Set([
+	'Escape',
+	'Tab',
+	'Shift',
+	'Control',
+	'Alt',
+	'AltGraph',
+	'Meta',
+	'CapsLock'
+]);
+
+function keysExtension(type: ScriptType) {
+	const rules = new Map(
+		type.elements
+			.filter((element): element is TextElement => element.kind === 'text')
+			.map((element) => [element.id, element.keys])
+	);
+	// An element the type doesn't know follows the starting element's rules.
+	const keysOf = (node: PmNode) => rules.get(node.attrs.type) ?? rules.get(type.start)!;
+	// Escape was the last key pressed, so Tab and Shift+Tab leave the script.
+	let leaving = false;
+	const reset = () => {
+		leaving = false;
+		return false;
+	};
+
+	/** Sets the element of the line the cursor is in. */
+	const retype =
+		(id: string): Command =>
+		(state, dispatch) => {
+			dispatch?.(state.tr.setNodeAttribute(state.selection.$from.before(), 'type', id));
+			return true;
+		};
+	/**
+	 * Splits the line at the cursor, once any selection is deleted (`tr`); with `id`, the new line
+	 * is that element.
+	 */
+	const split = (
+		state: EditorState,
+		tr: Transaction,
+		dispatch: Parameters<Command>[1],
+		id?: string
+	) => {
+		const { $from } = tr.selection;
+		// Bold, italic or underline carry on into the new line, as ProseMirror's own split does.
+		const marks = state.storedMarks ?? ($from.parentOffset ? $from.marks() : null);
+		tr.split($from.pos, 1, id ? [{ type: $from.parent.type, attrs: { type: id } }] : undefined);
+		if (marks) tr.ensureMarks(marks);
+		dispatch?.(tr.scrollIntoView());
+		return true;
+	};
+	/** The cursor's line, if the cursor is in one and nothing is selected. */
+	const line = (state: EditorState) => {
+		const { selection } = state;
+		return selection.empty && selection.$from.parent.isTextblock ? selection.$from : null;
+	};
+
+	const enter: Command = (state, dispatch) => {
+		if (state.selection instanceof NodeSelection) return false; // a page break: as usual
+		// Selected text goes first, even the whole script, which leaves one empty start element.
+		const tr = state.tr.deleteSelection();
+		const { $from } = tr.selection;
+		const { enter, emptyEnter } = keysOf($from.parent);
+		const isEmpty = state.selection.empty && $from.parent.content.size === 0;
+		if (isEmpty && emptyEnter) return retype(emptyEnter)(state, dispatch);
+		const atEnd = $from.parentOffset === $from.parent.content.size;
+		return split(state, tr, dispatch, atEnd ? enter : undefined);
+	};
+	const tab =
+		(rule: 'tab' | 'shiftTab'): Command =>
+		(state, dispatch) => {
+			if (leaving) return false; // the browser moves focus out
+			const $cursor = line(state);
+			if (!$cursor) return true;
+			const keys = keysOf($cursor.parent);
+			const target = keys[rule];
+			if ($cursor.parent.content.size === 0) return target ? retype(target)(state, dispatch) : true;
+			const atEnd = $cursor.parentOffset === $cursor.parent.content.size;
+			if (rule === 'tab' && atEnd && keys.tabAtEnd)
+				return split(state, state.tr, dispatch, keys.tabAtEnd);
+			return true;
+		};
+	const backspace: Command = (state, dispatch) => {
+		const $cursor = line(state);
+		if (!$cursor || $cursor.parent.content.size > 0) return false;
+		// The last line there is to type in stays, even beside a page break, where ProseMirror's own
+		// Backspace would remove it.
+		let lines = 0;
+		state.doc.forEach((node) => (lines += node.isTextblock ? 1 : 0));
+		if (lines === 1) return true;
+		// An empty line goes, and the cursor goes to the end of the line before, or the start of
+		// the next if it was first.
+		const from = $cursor.before();
+		const tr = state.tr.delete(from, $cursor.after());
+		const bias = from === 0 ? 1 : -1;
+		dispatch?.(tr.setSelection(Selection.near(tr.doc.resolve(from), bias)).scrollIntoView());
+		return true;
+	};
+
+	return Extension.create({
+		name: 'scriptKeys',
+		addKeyboardShortcuts() {
+			const run = (command: Command) => () => command(this.editor.state, this.editor.view.dispatch);
+			return {
+				Enter: run(enter),
+				Tab: run(tab('tab')),
+				'Shift-Tab': run(tab('shiftTab')),
+				Backspace: run(backspace),
+				Escape: () => {
+					leaving = true;
+					return false;
+				}
+			};
+		},
+		addProseMirrorPlugins: () => [
+			new Plugin({
+				key: new PluginKey('scriptLeaving'),
+				props: {
+					// Any other key puts Tab back to changing elements, and so does clicking in the
+					// script or leaving it. A modifier on its own doesn't: screen reader users press
+					// Ctrl to stop speech, for one. This runs before the keymaps, which would stop a
+					// key they handle from reaching a later handler.
+					handleDOMEvents: {
+						keydown(_view, event) {
+							if (!KEEP_LEAVING.has(event.key)) leaving = false;
+							return false;
+						},
+						mousedown: reset,
+						blur: reset
+					}
+				}
+			})
+		]
+	});
 }
 
 /** The attribute this editor puts on the HTML it copies, to know its own elements when pasted. */

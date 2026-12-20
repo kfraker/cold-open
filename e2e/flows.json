@@ -139,7 +139,9 @@
           "stories": "2.12"
         }
       ],
-      "notes": []
+      "notes": [
+        "F09 on phones until story 2.9: phones have no Tab key, so the phone test arrives with the element toolbar that replaces it. On a desktop, the test writes a scene with Enter and Tab in Chromium, Firefox and WebKit."
+      ]
     },
     {
       "name": "Pages and PDF (Epic 3, Epic 8)",

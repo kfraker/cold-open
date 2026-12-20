@@ -31,7 +31,7 @@ F36 on phones: the side panels are drawers that open over the page, and they alw
 ## Writing (Epic 2)
 | ID | Flow | Devices | Story | Coverage |
 |---|---|---|---|---|
-| F09 | Write a scene using Enter and Tab (or the phone toolbar) to move between elements | D, P | 2.3, 2.9 | Gap |
+| F09 | Write a scene using Enter and Tab (or the phone toolbar) to move between elements | D, P | 2.3, 2.9 | desktop: covered, phone: gap |
 | F10 | Change the current element by shortcut, menu or phone picker | D, P | 2.4, 2.9 | Gap |
 | F11 | Pick a character, location or time of day from auto-complete | D, P | 2.5 | Gap |
 | F12 | Undo and redo changes | D, P | 2.8 | Gap |
@@ -41,6 +41,8 @@ F36 on phones: the side panels are drawers that open over the page, and they alw
 | F16 | Write offline while another tab or device changes the script, and find both merged | D, P | 2.7 | Gap |
 | F44 | Make text bold, italic or underlined | D, P | 2.11 | Gap |
 | F45 | Find text in the script and replace it, one match or all at once | D, P | 2.12 | Gap |
+
+F09 on phones until story 2.9: phones have no Tab key, so the phone test arrives with the element toolbar that replaces it. On a desktop, the test writes a scene with Enter and Tab in Chromium, Firefox and WebKit.
 
 ## Pages and PDF (Epic 3, Epic 8)
 | ID | Flow | Devices | Story | Coverage |
@@ -138,5 +140,8 @@ Imports are desktop only for v1.0.0: script files are rarely on a phone, and pho
 **F37** Choose a look when I first sign in, change it from Settings, and see it on my other devices
 - `welcome.e2e.ts › I choose a look when I first sign in, and it follows me to my other devices`
 
+**F09** Write a scene using Enter and Tab (or the phone toolbar) to move between elements
+- `editor.e2e.ts › I write a scene with Enter and Tab moving between elements, and can leave the script by keyboard`
+
 ## Summary
-**20 of 88 flow-by-device pairs covered (23%).** 10 of 46 flows are covered on every device they need.
+**21 of 88 flow-by-device pairs covered (24%).** 10 of 46 flows are covered on every device they need.

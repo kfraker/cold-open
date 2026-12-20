@@ -71,7 +71,9 @@ describe('the script-type format', () => {
 	it('accepts margins that leave exactly 1 inch, which floating point makes 0.9999…', () => {
 		const definition = structuredClone(feature) as Editable;
 		definition.page.margins = { top: 4.5, bottom: 5.5, left: 4.4, right: 3.1 };
-		definition.elements = [{ ...element(definition, 'action'), width: 1 }];
+		definition.elements = [
+			{ ...element(definition, 'action'), width: 1, keys: { enter: 'action' } }
+		];
 		definition.start = 'action';
 		expect(checkScriptType(definition).ok).toBe(true);
 		definition.elements[0].width = 1.1;
@@ -165,7 +167,48 @@ describe('the script-type format', () => {
 
 	it('refuses two elements with the same id', () => {
 		expect(broken((definition) => (element(definition, 'shot').id = 'action'))).toEqual([
-			'elements[6] ("Shot").id: Another element already has the id "action".'
+			'elements[6] ("Shot").id: Another element already has the id "action".',
+			// Its rules now lead back to it, as that id.
+			'elements[6] ("Shot").keys.emptyEnter: Enter on an empty line must change "Shot" to another element.'
+		]);
+	});
+
+	it('needs Enter and Tab to lead to an element that holds text', () => {
+		const errors = broken((definition) => {
+			element(definition, 'dialogue').keys.enter = 'song';
+			element(definition, 'action').keys.tab = 'pageBreak';
+		});
+		expect(errors).toEqual([
+			'elements[1] ("Action").keys.tab: Tab on an empty line can\'t make "Page break": choose an element that holds text.',
+			'elements[4] ("Dialogue").keys.enter: There\'s no element with the id "song" for Enter to make.'
+		]);
+		expect(
+			broken((definition) => {
+				element(definition, 'character').keys.shiftTab = 'Big Shot';
+				delete element(definition, 'shot').keys.enter;
+				element(definition, 'general').keys.space = 'action';
+				delete element(definition, 'centered').keys;
+			})
+		).toEqual([
+			'elements[2] ("Character").keys.shiftTab: Use letters and digits only, starting with a lower-case letter, such as "sceneHeading".',
+			'elements[6] ("Shot").keys.enter: This is missing.',
+			'elements[7] ("General").keys: Unrecognized key: "space"',
+			'elements[8] ("Centred text").keys: This is missing.'
+		]);
+	});
+
+	it('needs Enter and Tab on an empty line to change it to another element', () => {
+		const errors = broken((definition) => {
+			element(definition, 'action').keys.emptyEnter = 'action';
+			element(definition, 'dialogue').keys.tab = 'dialogue';
+			element(definition, 'dialogue').keys.shiftTab = 'dialogue';
+			// Enter at the end of a line can make another of the same, as action does.
+			element(definition, 'shot').keys.enter = 'shot';
+		});
+		expect(errors).toEqual([
+			'elements[1] ("Action").keys.emptyEnter: Enter on an empty line must change "Action" to another element.',
+			'elements[4] ("Dialogue").keys.tab: Tab on an empty line must change "Dialogue" to another element.',
+			'elements[4] ("Dialogue").keys.shiftTab: Shift+Tab on an empty line must change "Dialogue" to another element.'
 		]);
 	});
 

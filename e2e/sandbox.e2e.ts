@@ -163,7 +163,10 @@ test('the sandbox serves the typing benchmark page', async ({ page }) => {
 	await page.goto('/bench/typing?pages=3');
 	await expect(page.getByRole('heading', { level: 1, name: 'Typing benchmark' })).toBeVisible();
 	await expect(page.getByTestId('bench-status')).toContainText('about 3 pages');
-	await expect(page.locator('.ProseMirror .el-scene').first()).toBeVisible();
+	// The real script editor (since story 2.3), opening on the sample's first scene heading.
+	const script = page.getByRole('textbox', { name: 'Sample script' });
+	await expect(script.locator('[data-type="sceneHeading"]').first()).toBeVisible();
+	await expect(page.getByText('Element: sceneHeading')).toBeVisible();
 });
 
 test('the typing benchmark page uses 150 pages when asked for an invalid length', async ({
