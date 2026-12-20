@@ -290,6 +290,7 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
 - **5.1 TV single-camera** (M).
   - Adds teaser or cold open, act headings and end-of-act lines. Each act starts on a new page.
   - It's defined, tested and has a cited guide, like the screenplay.
+  - The script type format says which elements text pasted from another app becomes, in place of the `action` and `dialogue` ids the editor looks for now (decision log, 2026-12-19); every built-in type sets it.
 - **5.2 TV multi-camera** (M). *May move to just after v1.0.0 (open item).*
   - Adds caps action, double-spaced dialogue, scene letters, act and scene headings on new pages, and entrances and exits underlined.
 - **5.3 Stage play** (M).

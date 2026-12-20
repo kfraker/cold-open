@@ -114,7 +114,7 @@ test(
 			// Elements copied within the editor keep what they are.
 			await paste(script, {
 				'text/html':
-					'<div data-pm-slice="0 0 []"><p data-type="character">maren</p>' +
+					'<div data-pm-slice="0 0 []" data-cold-open=""><p data-type="character">maren</p>' +
 					'<p data-type="parenthetical">(quietly)</p>' +
 					'<p data-type="dialogue">You told them the channel was clear.</p>' +
 					'<p data-type="transition">cut to:</p></div>'

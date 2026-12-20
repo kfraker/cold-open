@@ -24,6 +24,7 @@ async function renderEditor(type: ScriptType = feature) {
 const editor = () => (textbox.element() as HTMLElement & { editor: Editor }).editor;
 const elements = () => editor().getJSON().content!;
 const types = () => elements().map((node) => node.attrs?.type ?? node.type);
+const currentType = () => editor().state.selection.$head.parent.attrs.type;
 /** The text of each element. */
 const texts = () => editor().state.doc.children.map((node) => node.textContent);
 
@@ -35,9 +36,20 @@ function paste(data: Record<string, string>) {
 		.element()
 		.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
 }
+/** Copies the selection as the browser would, and returns what went on the clipboard. */
+function copy() {
+	const clipboardData = new DataTransfer();
+	textbox
+		.element()
+		.dispatchEvent(new ClipboardEvent('copy', { clipboardData, bubbles: true, cancelable: true }));
+	return { 'text/html': clipboardData.getData('text/html') };
+}
 /** HTML as this editor copies it, so it keeps its elements. */
 const fromEditor = (body: string) =>
-	`<meta charset="utf-8"><div data-pm-slice="0 0 []">${body}</div>`;
+	`<meta charset="utf-8"><div data-pm-slice="0 0 []" data-cold-open="">${body}</div>`;
+/** HTML as another ProseMirror editor copies it: marked as a slice, but not as this editor's. */
+const fromOtherEditor = (body: string) =>
+	`<meta charset="utf-8"><div data-pm-slice="1 1 []">${body}</div>`;
 const p = (type: string, text: string) => `<p data-type="${type}">${text}</p>`;
 
 afterEach(() => {
@@ -210,6 +222,72 @@ describe('pasting from another app (threat T3)', () => {
 		paste({ 'text/plain': ' There.\nAnd here.' });
 		expect(types()).toEqual(['character', 'dialogue', 'dialogue']);
 		expect(texts()[1]).toBe('Hi. There.');
+	});
+
+	it('keeps the elements of text copied in the editor and pasted back', async () => {
+		await renderEditor();
+		paste({ 'text/html': fromEditor(p('character', 'MAREN') + p('dialogue', 'Hi.')) });
+		editor().commands.selectAll();
+		const copied = copy();
+		editor().commands.setTextSelection(editor().state.doc.content.size - 1);
+		paste(copied);
+		expect(types()).toEqual(['character', 'dialogue', 'character', 'dialogue']);
+	});
+
+	it('makes text copied from another editor like this one action, not its own elements', async () => {
+		// Many apps are built on the same editor kit and mark what they copy the same way.
+		await renderEditor();
+		paste({ 'text/plain': 'Rain.' });
+		paste({ 'text/html': fromOtherEditor('<p>First.</p><p>Second.</p>') });
+		expect(types()).toEqual(['sceneHeading', 'action']);
+		expect(texts()).toEqual(['Rain.First.', 'Second.']);
+	});
+
+	it('makes dropped text the element it is dropped on, not the one the cursor is in', async () => {
+		await renderEditor();
+		paste({ 'text/html': fromEditor(p('dialogue', 'Hi.') + p('action', 'Rain.')) });
+		const view = editor().view;
+		view.dispatch(view.state.tr.setSelection(TextSelection.atEnd(view.state.doc)));
+		expect(currentType()).toBe('action');
+		const dialogue = textbox
+			.element()
+			.querySelector('[data-type="dialogue"]')!
+			.getBoundingClientRect();
+		const dataTransfer = new DataTransfer();
+		dataTransfer.setData('text/html', '<p>Dropped.</p><p>Two.</p>');
+		textbox.element().dispatchEvent(
+			new DragEvent('drop', {
+				dataTransfer,
+				clientX: dialogue.right - 1,
+				clientY: dialogue.top + dialogue.height / 2,
+				bubbles: true,
+				cancelable: true
+			})
+		);
+		expect(types()).toEqual(['dialogue', 'dialogue', 'action']);
+		expect(texts()).toEqual(['Hi.Dropped.', 'Two.', 'Rain.']);
+	});
+
+	it('makes text dropped on a page break at the start of the script action', async () => {
+		await renderEditor();
+		paste({ 'text/html': fromEditor('<hr data-type="pageBreak">' + p('dialogue', 'Hi.')) });
+		const view = editor().view;
+		view.dispatch(view.state.tr.setSelection(TextSelection.atEnd(view.state.doc)));
+		expect(currentType()).toBe('dialogue');
+		const rule = textbox.element().querySelector('hr')!.getBoundingClientRect();
+		const dataTransfer = new DataTransfer();
+		dataTransfer.setData('text/html', '<p>Dropped.</p>');
+		textbox.element().dispatchEvent(
+			new DragEvent('drop', {
+				dataTransfer,
+				clientX: rule.left + 1,
+				clientY: rule.top,
+				bubbles: true,
+				cancelable: true
+			})
+		);
+		expect(types()).toEqual(['pageBreak', 'action', 'dialogue']);
+		expect(texts()).toEqual(['', 'Dropped.', 'Hi.']);
 	});
 
 	it('pastes nothing when only a page break was copied from elsewhere', async () => {

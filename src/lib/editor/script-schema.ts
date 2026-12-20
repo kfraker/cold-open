@@ -6,10 +6,18 @@
 //
 // Pasting (threat T3): the schema is the allow-list. Only these nodes and marks can be read from
 // pasted HTML; any other tag, attribute, style, link, image or script is dropped. Text pasted from
-// another app becomes action, or dialogue when the cursor is in dialogue (`pastedElement`). Text
-// copied within the editor keeps its elements, checked against the script type.
+// another app becomes action, or dialogue when pasted or dropped into dialogue (`pastedElement`).
+// Text copied within the editor keeps its elements, checked against the script type.
 import { Extension, Mark, Node, type Extensions } from '@tiptap/core';
-import { Fragment, Slice, type Node as PmNode } from '@tiptap/pm/model';
+import {
+	DOMSerializer,
+	Fragment,
+	Slice,
+	type DOMOutputSpec,
+	type Node as PmNode,
+	type ResolvedPos,
+	type Schema
+} from '@tiptap/pm/model';
 import { NodeSelection, Plugin, PluginKey, type EditorState } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import type { ScriptType } from '../script-type-schema.ts';
@@ -41,8 +49,17 @@ export function emptyScript(type: ScriptType) {
 export function currentElement(state: EditorState): string {
 	const { selection } = state;
 	if (selection instanceof NodeSelection) return selection.node.type.name;
-	const { $head } = selection;
-	const node = $head.parent.isTextblock ? $head.parent : $head.nodeBefore!;
+	return elementAt(selection.$head);
+}
+
+/**
+ * The id of the element at a position. Between elements, it's the one before, or the first at the
+ * very start of the script.
+ */
+function elementAt($pos: ResolvedPos): string {
+	const node = $pos.parent.isTextblock
+		? $pos.parent
+		: $pos.doc.child(Math.max($pos.index() - 1, 0));
 	return node.attrs.type ?? node.type.name;
 }
 
@@ -113,33 +130,75 @@ export function scriptExtensions(type: ScriptType): Extensions {
 
 	const Paste = Extension.create({
 		name: 'paste',
-		addProseMirrorPlugins: () => [pastePlugin(type)]
+		addProseMirrorPlugins() {
+			return [pastePlugin(type, this.editor.schema)];
+		}
 	});
 
 	return [Doc, Text, Element, PageBreak, Bold, Italic, Underline, Paste];
 }
 
-function pastePlugin(type: ScriptType): Plugin {
-	// Whether the HTML being pasted was copied from this editor, which marks it with data-pm-slice.
+/** The attribute this editor puts on the HTML it copies, to know its own elements when pasted. */
+const COPIED = 'data-cold-open';
+
+/**
+ * Writes copied elements as HTML, as usual, and marks them as this editor's. Other editors built on
+ * the same kit (ProseMirror) mark what they copy with data-pm-slice too, so that isn't enough.
+ */
+class ClipboardSerializer extends DOMSerializer {
+	override serializeFragment(
+		fragment: Fragment,
+		options?: { document?: Document },
+		target?: HTMLElement | DocumentFragment
+	) {
+		const dom = super.serializeFragment(fragment, options, target);
+		// Only the copied elements themselves, not the text inside them.
+		if (!target) for (const child of Array.from(dom.children)) child.setAttribute(COPIED, '');
+		return dom;
+	}
+}
+
+function pastePlugin(type: ScriptType, schema: Schema): Plugin {
+	const { nodes, marks } = DOMSerializer.fromSchema(schema);
+	const clipboardSerializer = new ClipboardSerializer(
+		nodes as Record<string, (node: PmNode) => DOMOutputSpec>,
+		marks
+	);
+	// Whether the HTML being pasted was copied from this editor, and where text is being dropped.
 	let fromEditor = false;
-	const reset = () => {
-		fromEditor = false;
-		return false;
-	};
+	let dropAt: number | undefined;
 	return new Plugin({
 		key: new PluginKey('scriptPaste'),
 		props: {
-			handleDOMEvents: { paste: reset, drop: reset },
+			clipboardSerializer,
+			handleDOMEvents: {
+				paste() {
+					fromEditor = false;
+					dropAt = undefined;
+					return false;
+				},
+				drop(view, event) {
+					fromEditor = false;
+					dropAt = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos;
+					return false;
+				}
+			},
 			transformPastedHTML(html) {
-				fromEditor = html.includes('data-pm-slice');
+				fromEditor = html.includes(COPIED);
 				return html;
 			},
 			transformPasted(slice, view) {
 				// Dragging within the editor moves its own elements.
 				const internal = fromEditor || view.dragging !== null;
+				const at = dropAt === undefined ? null : view.state.doc.resolve(dropAt);
 				fromEditor = false;
-				const into = pastedElement(type, currentElement(view.state));
-				return internal ? slice : asElement(slice, view, into);
+				dropAt = undefined;
+				if (internal) return slice;
+				return asElement(
+					slice,
+					view,
+					pastedElement(type, at ? elementAt(at) : currentElement(view.state))
+				);
 			}
 		}
 	});
