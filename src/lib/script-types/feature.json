@@ -22,6 +22,7 @@
       "align": "left",
       "caps": "upper",
       "spaceBefore": 1,
+      "keys": { "enter": "action", "emptyEnter": "action", "tab": "action" },
       "note": "The guide allows 1 or 2 blank lines before a scene heading and asks for one choice; this type uses 1."
     },
     {
@@ -32,7 +33,13 @@
       "width": 6,
       "align": "left",
       "caps": "asWritten",
-      "spaceBefore": 1
+      "spaceBefore": 1,
+      "keys": {
+        "enter": "action",
+        "emptyEnter": "sceneHeading",
+        "tab": "character",
+        "shiftTab": "transition"
+      }
     },
     {
       "kind": "text",
@@ -42,6 +49,12 @@
       "align": "left",
       "caps": "upper",
       "spaceBefore": 1,
+      "keys": {
+        "enter": "dialogue",
+        "emptyEnter": "action",
+        "tab": "transition",
+        "shiftTab": "action"
+      },
       "note": "The guide gives no width, so the name may run to the right margin."
     },
     {
@@ -52,7 +65,13 @@
       "width": 2.5,
       "align": "left",
       "caps": "asWritten",
-      "spaceBefore": 0
+      "spaceBefore": 0,
+      "keys": {
+        "enter": "dialogue",
+        "emptyEnter": "dialogue",
+        "tab": "dialogue",
+        "shiftTab": "dialogue"
+      }
     },
     {
       "kind": "text",
@@ -62,7 +81,14 @@
       "width": 3.5,
       "align": "left",
       "caps": "asWritten",
-      "spaceBefore": 0
+      "spaceBefore": 0,
+      "keys": {
+        "enter": "action",
+        "emptyEnter": "action",
+        "tab": "parenthetical",
+        "shiftTab": "parenthetical",
+        "tabAtEnd": "parenthetical"
+      }
     },
     {
       "kind": "text",
@@ -72,7 +98,13 @@
       "width": 6,
       "align": "right",
       "caps": "upper",
-      "spaceBefore": 1
+      "spaceBefore": 1,
+      "keys": {
+        "enter": "sceneHeading",
+        "emptyEnter": "sceneHeading",
+        "tab": "action",
+        "shiftTab": "character"
+      }
     },
     {
       "kind": "text",
@@ -82,7 +114,8 @@
       "width": 6,
       "align": "left",
       "caps": "upper",
-      "spaceBefore": 1
+      "spaceBefore": 1,
+      "keys": { "enter": "action", "emptyEnter": "action" }
     },
     {
       "kind": "text",
@@ -93,6 +126,7 @@
       "align": "left",
       "caps": "asWritten",
       "spaceBefore": 1,
+      "keys": { "enter": "general", "emptyEnter": "action" },
       "note": "Not in the guide: a plain paragraph laid out like action, for text that is none of the other elements."
     },
     {
@@ -104,6 +138,7 @@
       "align": "center",
       "caps": "asWritten",
       "spaceBefore": 1,
+      "keys": { "enter": "action", "emptyEnter": "action" },
       "note": "Not in the guide: centred text as Fountain writes it (>THE END<), from the Fountain syntax at https://fountain.io/syntax."
     },
     {

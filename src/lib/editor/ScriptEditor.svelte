@@ -3,7 +3,7 @@
 	import '@fontsource/courier-prime/400-italic.css';
 	import '@fontsource/courier-prime/700.css';
 	import '@fontsource/courier-prime/700-italic.css';
-	import { Editor } from '@tiptap/core';
+	import { Editor, type JSONContent } from '@tiptap/core';
 	import { onMount } from 'svelte';
 	import type { ScriptType } from '../script-type-schema.ts';
 	import { elementStyles } from './element-styles.ts';
@@ -19,10 +19,13 @@
 		label: string;
 		/** Told the id of the element the cursor is in, at the start and whenever it may change. */
 		onelement: (id: string) => void;
+		/** The script to open; an empty one if left out. Saved scripts arrive in story 2.6. */
+		content?: JSONContent;
 	};
-	let { type, label, onelement }: Props = $props();
+	let { type, label, onelement, content }: Props = $props();
 
 	let mount = $state<HTMLElement>();
+	const help = $props.id();
 
 	onMount(() => {
 		// The elements' styles come from the type, so they're added as a style sheet of their own.
@@ -33,7 +36,7 @@
 		const editor = new Editor({
 			element: mount!,
 			extensions: scriptExtensions(type),
-			content: emptyScript(type),
+			content: content ?? emptyScript(type),
 			autofocus: 'start',
 			editorProps: {
 				attributes: {
@@ -41,6 +44,7 @@
 					role: 'textbox',
 					'aria-multiline': 'true',
 					'aria-label': label,
+					'aria-describedby': help,
 					// The browser's own spell check, in the browser's language.
 					spellcheck: 'true'
 				}
@@ -56,6 +60,9 @@
 	});
 </script>
 
+<p id={help} class="visually-hidden">
+	Enter and Tab change the element. To leave the script, press Escape, then Tab.
+</p>
 <div class="page-frame">
 	<div class="page" bind:this={mount} data-testid="script-page"></div>
 </div>

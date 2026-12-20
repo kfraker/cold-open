@@ -30,9 +30,12 @@ const KEY_DELAY_MS = 30;
 async function typeAt(page: Page, fraction: number): Promise<Stats> {
 	await page.evaluate((f) => window.__typingBench.cursorAt(f), fraction);
 	await page.evaluate(() => window.__typingBench.reset());
-	// About 100 characters, then two Enters that create a character cue and a speech.
+	// About 100 characters, then a character cue and a speech, as writers make them: Enter after
+	// a speech gives action, Tab turns the empty action into a character, and Enter after the
+	// character gives dialogue (story 2.3).
 	await page.keyboard.type(SENTENCE + SENTENCE.slice(0, 49), { delay: KEY_DELAY_MS });
 	await page.keyboard.press('Enter');
+	await page.keyboard.press('Tab');
 	await page.keyboard.type('MAREN', { delay: KEY_DELAY_MS });
 	await page.keyboard.press('Enter');
 	await page.keyboard.type('Not tonight.', { delay: KEY_DELAY_MS });
@@ -107,7 +110,7 @@ test('typing stays within budget in a 150-page script', async ({ browser }) => {
 	);
 
 	expect([...fastProblems, ...slowProblems], 'The page had errors').toEqual([]);
-	// About 119 keys at each of the three positions. Too few means the measuring broke.
+	// About 120 keys at each of the three positions. Too few means the measuring broke.
 	expect(full.keystrokes, 'Keystrokes measured').toBeGreaterThanOrEqual(3 * 100);
 	expect(
 		full.p95,

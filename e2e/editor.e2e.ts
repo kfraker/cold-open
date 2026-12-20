@@ -186,3 +186,81 @@ test(
 		expect(await axeViolations(page)).toEqual([]);
 	}
 );
+
+// Story 2.3: Enter and Tab move between elements, as the script type's rules say, and Escape lets
+// the next Tab leave the script. Phones have no Tab key: their toolbar comes in story 2.9, which
+// tests this flow there.
+test(
+	'I write a scene with Enter and Tab moving between elements, and can leave the script by keyboard',
+	{ tag: '@F09' },
+	async ({ page }, testInfo) => {
+		test.skip(!!testInfo.project.use.isMobile, 'Phones get their element toolbar in story 2.9.');
+		const writer = scriptwriter(testInfo.project.name);
+		await clearProjects(writer.email);
+		const id = await addProject({ title: 'Lamp Room', owner: writer.email, minutesAgo: 5 });
+		const script = page.getByRole('textbox', { name: 'Script' });
+		await signIn(page, writer, `/projects/${id}`);
+		await expect(page.getByTestId('app-shell')).toHaveClass(/\bready\b/);
+		await expect(script).toBeFocused();
+		const type = (text: string) => page.keyboard.type(text);
+		const press = (key: string) => page.keyboard.press(key);
+
+		await test.step('Enter after a scene heading gives action, and Tab on empty action a character', async () => {
+			await type('int. lighthouse - night');
+			await press('Enter');
+			await expectElement(page, testInfo, 'Action');
+			await type('Waves hit the glass.');
+			await press('Enter');
+			await press('Tab');
+			await expectElement(page, testInfo, 'Character');
+			await type('maren');
+		});
+
+		await test.step('Enter after a character gives dialogue; Tab at its end, a parenthetical', async () => {
+			await press('Enter');
+			await expectElement(page, testInfo, 'Dialogue');
+			await type("We're out of oil.");
+			await press('Tab');
+			await expectElement(page, testInfo, 'Parenthetical');
+			await type('(quietly)');
+			await press('Enter');
+			await type('Then we wait.');
+		});
+
+		await test.step('Enter on an empty line moves on, and Backspace removes an empty line', async () => {
+			await press('Enter');
+			await expectElement(page, testInfo, 'Action');
+			await press('Enter');
+			await expectElement(page, testInfo, 'Scene heading');
+			await press('Backspace');
+			await expectElement(page, testInfo, 'Dialogue');
+			await press('Enter');
+			await press('Tab');
+			await press('Tab');
+			await expectElement(page, testInfo, 'Transition');
+			await type('cut to:');
+			expect(await elementTypes(script)).toEqual([
+				'sceneHeading',
+				'action',
+				'character',
+				'dialogue',
+				'parenthetical',
+				'dialogue',
+				'transition'
+			]);
+			await expect(script.locator('[data-type="transition"]')).toHaveText('cut to:');
+		});
+
+		await test.step('Shift+Tab stays in the script; Escape, then Tab, leaves it', async () => {
+			await press('Shift+Tab');
+			await expect(script).toBeFocused();
+			await press('Escape');
+			await press('Shift+Tab');
+			await expect(script).not.toBeFocused();
+			await expect(script).toHaveAccessibleDescription(
+				'Enter and Tab change the element. To leave the script, press Escape, then Tab.'
+			);
+			expect(await axeViolations(page)).toEqual([]);
+		});
+	}
+);

@@ -56,6 +56,32 @@ const down = (what: string) =>
 			message: `${what} must be a whole number of lines: a multiple of 1/6 inch.`
 		});
 
+/**
+ * What Enter and Tab do in an element (story 2.3), as the ids of the elements they make. Enter at
+ * the end of a line starts a new line; on an empty line, Enter, Tab and Shift+Tab change it; Tab at
+ * the end of a line with text can start a new line too. Enter in the middle of a line splits it,
+ * and both halves keep their element. Without `emptyEnter`, Enter on an empty line starts a new
+ * line as at the end of one; without a Tab rule, Tab does nothing.
+ */
+const keys = z.strictObject({
+	enter: id,
+	emptyEnter: id.optional(),
+	tab: id.optional(),
+	shiftTab: id.optional(),
+	tabAtEnd: id.optional()
+});
+type Keys = z.infer<typeof keys>;
+/** Each rule's key, in words, for messages. */
+const KEY_NAMES: Record<keyof Keys, string> = {
+	enter: 'Enter',
+	emptyEnter: 'Enter on an empty line',
+	tab: 'Tab on an empty line',
+	shiftTab: 'Shift+Tab on an empty line',
+	tabAtEnd: 'Tab at the end of a line'
+};
+/** The rules that change an empty line, so they must change it to another element. */
+const CHANGES_EMPTY_LINE = ['emptyEnter', 'tab', 'shiftTab'] as const;
+
 const textElement = z.strictObject({
 	kind: z.literal('text'),
 	id,
@@ -72,6 +98,7 @@ const textElement = z.strictObject({
 		.int('Use a whole number of blank lines.')
 		.min(0)
 		.max(3, 'Use 3 blank lines at most.'),
+	keys,
 	note: note.optional()
 });
 
@@ -149,6 +176,7 @@ export const scriptTypeSchema = z
 					message: `Another element already has the id "${element.id}".`
 				});
 			seen.add(element.id);
+			if (element.kind === 'text') checkKeys(type, element, index, context);
 			if (element.kind !== 'text' || textWidth < CHARACTERS_PER_INCH) return;
 			const wide = `the text is ${inches(textWidth / CHARACTERS_PER_INCH)} wide`;
 			const indent = characters(element.left);
@@ -178,6 +206,38 @@ export const scriptTypeSchema = z
 					: `There's no element with the id "${type.start}" to start with.`
 			});
 	});
+
+/** Each of an element's Enter and Tab rules must make another element that holds text. */
+function checkKeys(
+	type: { elements: { kind: string; id: string; name: string }[] },
+	element: { id: string; name: string; keys: Keys },
+	index: number,
+	context: z.RefinementCtx
+) {
+	for (const [rule, target] of Object.entries(element.keys) as [keyof Keys, string][]) {
+		const path = ['elements', index, 'keys', rule];
+		const key = KEY_NAMES[rule];
+		const made = type.elements.find((other) => other.id === target);
+		if (!made)
+			context.addIssue({
+				code: 'custom',
+				path,
+				message: `There's no element with the id "${target}" for ${key} to make.`
+			});
+		else if (made.kind !== 'text')
+			context.addIssue({
+				code: 'custom',
+				path,
+				message: `${key} can't make "${made.name}": choose an element that holds text.`
+			});
+		else if (target === element.id && (CHANGES_EMPTY_LINE as readonly string[]).includes(rule))
+			context.addIssue({
+				code: 'custom',
+				path,
+				message: `${key} must change "${element.name}" to another element.`
+			});
+	}
+}
 
 export type ScriptType = z.infer<typeof scriptTypeSchema>;
 export type ScriptElement = ScriptType['elements'][number];
