@@ -36,6 +36,7 @@ F36 on phones: the side panels are drawers that open over the page, and they alw
 | F11 | Pick a character, location or time of day from auto-complete | D, P | 2.5 | Gap |
 | F12 | Undo and redo changes | D, P | 2.8 | Gap |
 | F13 | See my work saved automatically, with the save status | D, P | 2.6 | Gap |
+| F47 | Be asked before leaving a script with unsaved changes, so one click never loses work | D, P | owner's request (2026-12-20), 2.6 | Covered |
 | F14 | Keep writing with no connection, and have it sync when I'm back | D, P | 2.7 | Gap |
 | F15 | Reopen after a reload or crashed tab and find nothing lost | D, P | 2.7 | Gap |
 | F16 | Write offline while another tab or device changes the script, and find both merged | D, P | 2.7 | Gap |
@@ -148,5 +149,8 @@ Imports are desktop only for v1.0.0: script files are rarely on a phone, and pho
 **F10** Change the current element by shortcut, menu or phone picker
 - `editor.e2e.ts › I change an element with Ctrl + a number or the picker, and look up the keyboard shortcuts`
 
+**F47** Be asked before leaving a script with unsaved changes, so one click never loses work
+- `editor.e2e.ts › I am asked before leaving a script with unsaved changes, so one click never loses my work`
+
 ## Summary
-**22 of 88 flow-by-device pairs covered (25%).** 10 of 46 flows are covered on every device they need.
+**24 of 90 flow-by-device pairs covered (27%).** 11 of 47 flows are covered on every device they need.

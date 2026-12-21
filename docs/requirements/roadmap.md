@@ -162,6 +162,7 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
   - In a scene heading, `INT.`, `EXT.` and `INT./EXT.`, known locations and times of day (`DAY`, `NIGHT`, and so on) are suggested.
   - Suggestions are a proper listbox: arrow keys move, Enter or Tab accepts, Escape closes, and screen readers announce them.
 - **2.6 Autosave and save status** (M).
+  - Leaving the script asks first while any change isn't confirmed by the server, as it has since 2026-12-20 for any change at all (decision log). So a confirmed save becomes the editor's new "unchanged" point, and the page's guard is reset if it ever opens another project without being rebuilt (code review, 2026-12-21). *(Added 2026-12-20.)*
   - Changes are saved about 1 second after typing pauses, as ProseMirror steps (spike 2.S), each with the writer who made it.
   - Every save request has a time limit, and a stalled request is retried, so a lost answer never leaves changes unsent (spike 2.S).
   - The server folds older steps into a saved copy regularly, keeping who wrote what, so the stored list stays small (spike 2.S: about 3 MB an hour of heavy typing otherwise).

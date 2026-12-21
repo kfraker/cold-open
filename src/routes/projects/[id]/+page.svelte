@@ -4,10 +4,16 @@
 	// list; the save status; and the current element. The details panel shows the element and the
 	// project. Saving comes in story 2.6, so until then the status says nothing is saved. The current
 	// element is a picker that changes it (story 2.4), as Ctrl or ⌘ + 1–8 do in the script.
+	//
+	// Leaving with unsaved changes asks first (owner's request, 2026-12-20: one click must never
+	// lose work). Within the app, such as "Your projects" or Back, a dialog asks, with Stay focused;
+	// closing the tab, reloading or going to another site gets the browser's own warning. After a
+	// confirmed Delete it doesn't ask again.
+	import { beforeNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
 	import { pageTitle } from '#lib';
-	import { Menu } from '#lib/components/index.ts';
+	import { Button, Dialog, Menu } from '#lib/components/index.ts';
 	import ElementPicker from '#lib/editor/ElementPicker.svelte';
 	import { elementName } from '#lib/editor/element-styles.ts';
 	import { isApple } from '#lib/editor/shortcuts.ts';
@@ -32,6 +38,38 @@
 
 	let renaming = $state(false);
 	let deleting = $state(false);
+
+	/** Whether the script has changes that would be lost by leaving. Saving comes in story 2.6. */
+	let unsaved = $state(false);
+	/** Where the writer asked to go, while the dialog asks whether to leave. */
+	let leavingTo = $state<{ url: URL; delta?: number; unload: boolean } | null>(null);
+	/** The writer chose Leave, so the next navigation goes ahead. */
+	let leaving = false;
+
+	beforeNavigate((navigation) => {
+		if (leaving || !unsaved) return;
+		// Deleted: the project is in Recently deleted, and the writer has already confirmed.
+		if (navigation.to?.url.searchParams.has('deleted')) return;
+		navigation.cancel();
+		// Leaving the app or the tab: cancelling has the browser ask instead.
+		if (navigation.type === 'leave' || !navigation.to) return;
+		// Back and Forward are undone by cancelling, so Leave goes the same number of steps again.
+		const delta = navigation.type === 'popstate' ? navigation.delta : undefined;
+		leavingTo = { url: navigation.to.url, delta, unload: navigation.willUnload };
+	});
+
+	function leave() {
+		const to = leavingTo!;
+		leavingTo = null;
+		leaving = true;
+		// A link that loads a whole new page (another site, or a file) goes as the browser would.
+		if (to.unload) location.assign(to.url);
+		else if (to.delta) history.go(to.delta);
+		// The address the writer was already on their way to, as SvelteKit resolved it. If it
+		// can't go after all, the page stays, and asks again next time.
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		else goto(to.url).catch(() => (leaving = false));
+	}
 </script>
 
 <svelte:head>
@@ -74,7 +112,25 @@
 		</div>
 	{/snippet}
 
-	<ScriptEditor bind:this={editor} {type} label="Script" onelement={(id) => (element = id)} />
+	<ScriptEditor
+		bind:this={editor}
+		{type}
+		label="Script"
+		onelement={(id) => (element = id)}
+		onchange={(changed) => (unsaved = changed)}
+	/>
+
+	<Dialog
+		open={leavingTo !== null}
+		title="Leave without saving?"
+		onclose={() => (leavingTo = null)}
+	>
+		<p class="leave-text">Your changes to this script will be lost.</p>
+		<div class="leave-actions">
+			<Button onclick={() => (leavingTo = null)} data-autofocus>Stay</Button>
+			<Button variant="danger" onclick={leave}>Leave</Button>
+		</div>
+	</Dialog>
 
 	<RenameProject
 		project={renaming ? { id: params.id, title: data.project.title } : null}
@@ -110,6 +166,16 @@
 	}
 	.status {
 		margin: 0;
+	}
+	.leave-text {
+		margin: 0;
+		color: var(--muted);
+	}
+	.leave-actions {
+		display: flex;
+		justify-content: flex-end;
+		gap: 0.75rem;
+		margin-top: 1.25rem;
 	}
 	.details-body section + section {
 		margin-top: 1.125rem;
