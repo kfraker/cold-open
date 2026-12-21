@@ -11,7 +11,7 @@ The layout is one component, the [app shell](#the-app-shell). The mockup on the 
 ## The app shell
 
 `src/lib/shell/AppShell.svelte` draws the frame every app page shares:
-- **Top bar:** the navigator button, the page's title, the page's own tools (such as zoom), Settings, the light/dark toggle and the details button. The look's accent runs along its top edge.
+- **Top bar:** the navigator button, the page's title, the page's own tools (such as zoom), Settings, Help, the light/dark toggle and the details button. Help (story 2.4) has "Keyboard shortcuts", a dialog listing the script type's shortcuts, which `?` (outside text fields) and Ctrl/⌘ + `/` (anywhere) also open. Help is hidden on phones (below 50rem), where the title needs the room and the shortcuts need a keyboard. The look's accent runs along its top edge.
 - **Side panels:** on a desktop they collapse, and the writer finds them as they left them. Below 75rem wide the details panel is a drawer, and below 50rem both are. A drawer takes focus, closes with Escape, its button or the backdrop, and makes everything behind it unusable until it closes. Drawers always start closed, so the page is never covered when the app opens. On a phone the Settings menu lines up with the top bar's right edge, so it fits on the narrowest screens.
 - **Workspace:** scrolls on its own, with a faint wash of the accent at the top.
 
@@ -23,7 +23,7 @@ The look, the theme and which panels are open are kept in cookies on the device 
 
 **Project list** (`/`, story 1.5): the app's top bar without the side panels, with Sign out beside Settings. Projects are cards in a grid, last edited first, three or four across on a desktop; on a phone, one per row, with a small title page beside the details. Each card shows a small title page in the look's colours, the title, the script type and page count, and when it was last edited ("2 hours ago", "yesterday", then the date; hover or focus shows the full date and time, and Escape hides it). A project shared with you has a "Shared by" pill in the accent colour. With no projects, a short welcome and a "New project" button.
 
-**Editor** (`/projects/<id>`, story 2.2): the white script page on the workspace, actual size or smaller if there isn't room. The top bar has "Your projects", the script's title and a ⋯ project menu (Rename, and Delete for the owner, in the warning red), "Not saved yet" until saving arrives (2.6), and the current element ("Element: Dialogue"; the picker comes in 2.4). The details panel shows the element and the project's type. There's no navigator until it has scenes to list. On a phone the title takes the top bar's room (the project list is a Back away), the element shows in the details drawer, and the phone toolbar comes in 2.9. Enter and Tab move between elements as the script type's rules say (2.3); Tab stays in the script, and Escape then Tab leaves it, which screen readers are told through the script's description.
+**Editor** (`/projects/<id>`, story 2.2): the white script page on the workspace, actual size or smaller if there isn't room. The top bar has "Your projects", the script's title and a ⋯ project menu (Rename, and Delete for the owner, in the warning red), "Not saved yet" until saving arrives (2.6), and the element picker ("Element: Dialogue ▾", story 2.4), a list of the elements with the current one ticked and each one's shortcut, which changes the element and goes back to the script. The details panel shows the element and the project's type. There's no navigator until it has scenes to list. On a phone the title takes the top bar's room (the project list is a Back away), the element shows in the details drawer, and the phone toolbar comes in 2.9. Enter and Tab move between elements as the script type's rules say (2.3); Tab stays in the script, and Escape then Tab leaves it, which screen readers are told through the script's description. Ctrl (⌘ on a Mac) + 1–8 changes the element (2.4).
 
 ## Looks and themes
 
@@ -99,10 +99,12 @@ In [`src/lib/components/`](../src/lib/components/). Use these instead of styling
 |---|---|
 | `Button` | A text button. `variant="primary"` is the one main action in a place, filled with the accent. The default, secondary, is outlined; with `pressed` it's a toggle that fills with the accent. `size="sm"` for toolbars. |
 | `IconButton` | A button that shows only an icon. `label` is required, because it's the button's name for screen readers. It's outlined in the accent while `aria-expanded` is true. |
-| `Icon` | A decorative line icon: navigator, details, zoom out, zoom in, sun, moon. |
+| `Icon` | A decorative line icon: navigator, details, zoom out, zoom in, sun, moon, help, chevron down. |
+| `Menu` | A button that opens a list of actions below it, closed by Escape, a click elsewhere or tabbing out, with arrow keys between actions. An icon button (⋯ by default), or a text button with a ▾ when given a `button` snippet. The action marked `aria-current="true"` takes focus when it opens. |
 | `ToggleGroup` | A named row of buttons where one is chosen, announced as pressed. `variant="tabs"` shares the row equally; `"pills"` sits side by side. |
 | `AppShell` | The app's frame (see [The app shell](#the-app-shell)). In `src/lib/shell/`. |
 | `SettingsMenu` | The look and theme menu in the top bar, as native radio buttons. Part of the shell. |
+| `HelpMenu` | The top bar's Help menu and the keyboard shortcuts dialog. Part of the shell. |
 
 Each component has unit tests in a real browser (`components.svelte.spec.ts`, `shell.svelte.spec.ts`). Coverage of `src/lib` stays at 100%.
 

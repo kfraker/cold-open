@@ -15,6 +15,13 @@
 		more: [
 			'M6 12a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM13 12a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM20 12a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z'
 		],
+		// A question mark in a circle: help (story 2.4).
+		help: [
+			'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z',
+			'M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01'
+		],
+		// A small arrow pointing down: a menu opens below (story 2.4).
+		'chevron-down': ['M6 9l6 6 6-6'],
 		// Two sliders.
 		settings: [
 			'M4 7h9M17 7h3M4 17h3M11 17h9',

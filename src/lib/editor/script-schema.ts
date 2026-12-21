@@ -29,6 +29,7 @@ import {
 } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import type { ScriptType, TextElement } from '../script-type-schema.ts';
+import { elementDigit, elementShortcuts, isApple } from './shortcuts.ts';
 
 /** The ids of a script type's text elements, the ones that hold text. */
 export function textElementIds(type: ScriptType): string[] {
@@ -70,6 +71,29 @@ function elementAt($pos: ResolvedPos): string {
 		: $pos.doc.child(Math.max($pos.index() - 1, 0));
 	return node.attrs.type ?? node.type.name;
 }
+
+/**
+ * Changes every line the selection touches to element `id` (story 2.4), from the picker or Ctrl +
+ * 1–8. A selected page break stays as it is.
+ */
+export const setElement =
+	(id: string): Command =>
+	(state, dispatch) => {
+		const { from, to } = state.selection;
+		const tr = state.tr;
+		// The script's own lines only: an element has nothing inside it to change. A selection that
+		// ends at the very start of a line (Shift + Down from the start of the line above) has none
+		// of it selected, so leaves it.
+		state.doc.nodesBetween(from, to, (node, pos) => {
+			const untouched = from < to && to === pos + 1;
+			if (node.isTextblock && !untouched && node.attrs.type !== id) {
+				tr.setNodeAttribute(pos, 'type', id);
+			}
+			return false;
+		});
+		if (tr.docChanged) dispatch?.(tr.scrollIntoView());
+		return true;
+	};
 
 /** An element id from pasted or saved HTML, or the type's starting element if it isn't one. */
 function knownElement(type: ScriptType, id: string | null): string {
@@ -146,9 +170,10 @@ export function scriptExtensions(type: ScriptType): Extensions {
 	return [Doc, Text, Element, PageBreak, Bold, Italic, Underline, Paste, keysExtension(type)];
 }
 
-// Enter and Tab (story 2.3), from each element's `keys` in the script type. Tab changes elements
-// inside the script, so it would trap keyboard users there (WCAG 2.1.2): Escape lets the next Tab
-// or Shift+Tab leave, as code editors do, and the editor's description says so.
+// Enter and Tab (story 2.3), from each element's `keys` in the script type, and Ctrl (⌘ on Apple
+// devices) + 1–8 to change the element (story 2.4). Tab changes elements inside the script, so it
+// would trap keyboard users there (WCAG 2.1.2): Escape lets the next Tab or Shift+Tab leave, as
+// code editors do, and the editor's description says so.
 /** Keys that leave Escape's way out of the script open: Tab itself, and modifiers on their own. */
 const KEEP_LEAVING = new Set([
 	'Escape',
@@ -249,6 +274,8 @@ function keysExtension(type: ScriptType) {
 		return true;
 	};
 
+	const shortcuts = elementShortcuts(type);
+
 	return Extension.create({
 		name: 'scriptKeys',
 		addKeyboardShortcuts() {
@@ -279,6 +306,16 @@ function keysExtension(type: ScriptType) {
 						},
 						mousedown: reset,
 						blur: reset
+					},
+					// Read from the key's place rather than as a keymap entry, so keyboards whose
+					// digits need Shift work too. While typing in the script, these keys don't switch
+					// the browser's tabs, as they would elsewhere.
+					handleKeyDown(view, event) {
+						const digit = elementDigit(event, isApple(navigator.platform));
+						if (digit === undefined) return false;
+						const shortcut = shortcuts[digit - 1];
+						if (shortcut) setElement(shortcut.id)(view.state, view.dispatch);
+						return true;
 					}
 				}
 			})

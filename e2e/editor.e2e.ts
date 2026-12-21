@@ -47,7 +47,8 @@ async function expectElement(page: Page, testInfo: TestInfo, name: string) {
 		await page.keyboard.press('Escape');
 		await expect(details).toBeHidden();
 	} else {
-		await expect(page.getByTestId('toolbar-element')).toHaveText(`Element ${name}`);
+		await expect(page.getByRole('button', { name: `Element: ${name}` })).toBeVisible();
+		await expect(page.getByTestId('toolbar-element')).toHaveText(name);
 		await expect(details).toHaveText(name);
 	}
 }
@@ -258,9 +259,87 @@ test(
 			await press('Shift+Tab');
 			await expect(script).not.toBeFocused();
 			await expect(script).toHaveAccessibleDescription(
-				'Enter and Tab change the element. To leave the script, press Escape, then Tab.'
+				'Enter and Tab change the element, and so do Control 1 to 8. To leave the script, press Escape, then Tab. Control slash lists the keyboard shortcuts.'
 			);
 			expect(await axeViolations(page)).toEqual([]);
+		});
+	}
+);
+
+// Story 2.4: Ctrl (⌘ on a Mac) + 1–8 and the top bar's element picker change the current element,
+// and the Help menu, ?, and Ctrl+/ open the keyboard shortcuts. Phones get their element picker in
+// story 2.9, which tests this flow there.
+test(
+	'I change an element with Ctrl + a number or the picker, and look up the keyboard shortcuts',
+	{ tag: '@F10' },
+	async ({ page }, testInfo) => {
+		test.skip(!!testInfo.project.use.isMobile, 'Phones get their element picker in story 2.9.');
+		const writer = scriptwriter(testInfo.project.name);
+		await clearProjects(writer.email);
+		const id = await addProject({ title: 'Signal Box', owner: writer.email, minutesAgo: 5 });
+		const script = page.getByRole('textbox', { name: 'Script' });
+		const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+		await signIn(page, writer, `/projects/${id}`);
+		await expect(page.getByTestId('app-shell')).toHaveClass(/\bready\b/);
+		await expect(script).toBeFocused();
+
+		await test.step('Ctrl + 3 makes the line a character, keeping its text', async () => {
+			await page.keyboard.type('the signalman');
+			await page.keyboard.press('ControlOrMeta+3');
+			await expectElement(page, testInfo, 'Character');
+			await expect(script.locator('[data-type="character"]')).toHaveText('the signalman');
+			await expect(script).toBeFocused();
+		});
+
+		await test.step('The picker lists the elements, and choosing one goes back to the script', async () => {
+			await page.getByRole('button', { name: 'Element: Character' }).click();
+			await expect(page.getByRole('button', { name: /^Character\b/ })).toBeFocused();
+			expect(await axeViolations(page)).toEqual([]);
+			await page.getByRole('button', { name: /^Transition\b/ }).click();
+			await expectElement(page, testInfo, 'Transition');
+			await expect(script).toBeFocused();
+			await page.keyboard.type(' waits');
+			await expect(script.locator('[data-type="transition"]')).toHaveText('the signalman waits');
+		});
+
+		// Below 75rem wide the details panel is a drawer, and everything behind it is unusable.
+		await test.step('The picker is unusable while a drawer is open', async () => {
+			const size = page.viewportSize()!;
+			await page.setViewportSize({ width: 1000, height: size.height });
+			const picker = page.getByRole('button', { name: 'Element: Transition' });
+			await expect(picker).toBeVisible();
+			await page.getByRole('button', { name: 'Details' }).click();
+			expect(await picker.evaluate((button) => button.closest('[inert]') !== null)).toBe(true);
+			await page.keyboard.press('Escape');
+			expect(await picker.evaluate((button) => button.closest('[inert]') !== null)).toBe(false);
+			await page.setViewportSize(size);
+		});
+
+		await test.step('The Help menu opens the keyboard shortcuts', async () => {
+			const help = page.getByRole('button', { name: 'Help' });
+			await help.click();
+			await page.getByRole('button', { name: 'Keyboard shortcuts' }).click();
+			await expect(sheet).toBeVisible();
+			await expect(sheet).toContainText('Scene heading');
+			expect(await axeViolations(page)).toEqual([]);
+			await sheet.getByRole('button', { name: 'Close' }).click();
+			await expect(sheet).toBeHidden();
+			await expect(help).toBeFocused();
+		});
+
+		await test.step('? opens them outside the script, and Ctrl + / inside it', async () => {
+			await page.keyboard.press('?');
+			await expect(sheet).toBeVisible();
+			await page.keyboard.press('Escape');
+			await expect(sheet).toBeHidden();
+			await script.click();
+			await page.keyboard.press('?');
+			await expect(sheet).toBeHidden();
+			await expect(script).toContainText('?');
+			await page.keyboard.press('ControlOrMeta+/');
+			await expect(sheet).toBeVisible();
+			await page.keyboard.press('Escape');
+			await expect(sheet).toBeHidden();
 		});
 	}
 );

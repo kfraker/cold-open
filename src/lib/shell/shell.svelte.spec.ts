@@ -1,5 +1,5 @@
 import { createRawSnippet, type Snippet } from 'svelte';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { cdp, page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import type { Preferences } from '../preferences';
@@ -375,5 +375,111 @@ describe('AppShell', () => {
 		renderShell({}, { banner: flag('Banner'), tools: flag('Tools'), bottom: flag('Bottom') });
 		for (const name of ['Banner', 'Tools', 'Bottom'])
 			await expect.element(page.getByText(`${name} live`)).toBeVisible();
+	});
+});
+
+describe('the Help menu and keyboard shortcuts (story 2.4)', () => {
+	function renderShell() {
+		render(AppShell, {
+			props: {
+				title: text('Low Tide'),
+				details: text('Scene details'),
+				children: text('The script')
+			},
+			context: new Map([[PREFERENCES, new PreferenceStore(DEFAULTS)]])
+		});
+	}
+	const help = page.getByRole('button', { name: 'Help' });
+	const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+	const close = page.getByRole('button', { name: 'Close' });
+
+	it('opens the cheat sheet from the Help menu, and closes it with Close', async () => {
+		renderShell();
+		await help.click();
+		await page.getByRole('button', { name: 'Keyboard shortcuts' }).click();
+		await expect.element(sheet).toBeVisible();
+		await expect.element(close).toHaveFocus();
+		const titles = [...sheet.element().querySelectorAll('h3')].map((h) => h.textContent);
+		expect(titles).toEqual(['Change the element', 'New lines', 'Leaving and help']);
+		// The feature screenplay's keys, as this device (not a Mac) has them.
+		const first = sheet.element().querySelector('.row')!;
+		expect(first.querySelector('dt')!.textContent!.trim()).toBe('Ctrl+1');
+		expect(first.querySelector('dd')!.textContent).toBe('Scene heading');
+		const leave = [...sheet.element().querySelectorAll('.row')].find(
+			(row) => row.querySelector('dd')!.textContent === 'Leave the script'
+		)!;
+		expect(leave.querySelector('dt')!.textContent!.replace(/\s+/g, ' ').trim()).toBe(
+			'Esc, then Tab'
+		);
+
+		await close.click();
+		await expect.element(sheet).not.toBeInTheDocument();
+		await expect.element(help).toHaveFocus();
+	});
+
+	it('opens with ? outside text and closes with Escape', async () => {
+		renderShell();
+		(document.activeElement as HTMLElement | null)?.blur();
+		await userEvent.keyboard('?');
+		await expect.element(sheet).toBeVisible();
+		await userEvent.keyboard('{Escape}');
+		await expect.element(sheet).not.toBeInTheDocument();
+	});
+
+	it('opens for a key sent to the window itself', async () => {
+		renderShell();
+		window.dispatchEvent(new KeyboardEvent('keydown', { key: '?' }));
+		await expect.element(sheet).toBeVisible();
+	});
+
+	it('types ? in a text field, where Ctrl + / opens it', async () => {
+		renderShell();
+		const field = document.body.appendChild(document.createElement('input'));
+		onTestFinished(() => field.remove());
+		field.setAttribute('aria-label', 'Field');
+		await page.getByRole('textbox', { name: 'Field' }).click();
+		await userEvent.keyboard('?');
+		expect(field.value).toBe('?');
+		await expect.element(sheet).not.toBeInTheDocument();
+		await userEvent.keyboard('{Control>}/{/Control}');
+		await expect.element(sheet).toBeVisible();
+	});
+
+	// Settings' looks are radio buttons, which ? doesn't type into (code review).
+	it('opens with ? from a radio button', async () => {
+		renderShell();
+		await page.getByRole('button', { name: 'Settings' }).click();
+		await expect.element(page.getByRole('radio', { name: 'Typewriter' })).toHaveFocus();
+		await userEvent.keyboard('?');
+		await expect.element(sheet).toBeVisible();
+	});
+
+	it('leaves a key another handler has taken, and other keys', async () => {
+		renderShell();
+		const taker = (event: KeyboardEvent) => event.preventDefault();
+		document.body.addEventListener('keydown', taker);
+		onTestFinished(() => document.body.removeEventListener('keydown', taker));
+		(document.activeElement as HTMLElement | null)?.blur();
+		await userEvent.keyboard('?');
+		document.body.removeEventListener('keydown', taker);
+		await userEvent.keyboard('a');
+		await expect.element(sheet).not.toBeInTheDocument();
+	});
+
+	it('doesn’t open over another dialog, or while a drawer is open', async () => {
+		renderShell();
+		const other = document.body.appendChild(document.createElement('dialog'));
+		onTestFinished(() => other.remove());
+		other.innerHTML = '<button>Inside</button>';
+		other.showModal();
+		await userEvent.keyboard('?');
+		await expect.element(sheet).not.toBeInTheDocument();
+		other.close();
+
+		// On a phone, with the details drawer open, the Help menu is inert.
+		await page.viewport(390, 844);
+		await page.getByRole('button', { name: 'Details' }).click();
+		await userEvent.keyboard('?');
+		await expect.element(sheet).not.toBeInTheDocument();
 	});
 });

@@ -98,6 +98,8 @@ test(
 			await onDatabase(
 				(sql) => sql`update users set look = 'retired' where email = ${writer.email}`
 			);
+			// Signed out a moment ago, so the sign-in page may still be loading (CI, iPhone, PR #63).
+			await settle(page);
 			await signIn(page, writer);
 			await expect(page).toHaveURL(/:\d+\/$/);
 			await expect(lookOf(page)).toHaveAttribute('data-look', 'typewriter');
