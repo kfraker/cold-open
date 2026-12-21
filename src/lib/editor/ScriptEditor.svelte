@@ -4,6 +4,7 @@
 	import '@fontsource/courier-prime/700.css';
 	import '@fontsource/courier-prime/700-italic.css';
 	import { Editor, type JSONContent } from '@tiptap/core';
+	import type { Node as PmNode } from '@tiptap/pm/model';
 	import { onMount } from 'svelte';
 	import type { ScriptType } from '../script-type-schema.ts';
 	import { elementStyles } from './element-styles.ts';
@@ -20,10 +21,15 @@
 		label: string;
 		/** Told the id of the element the cursor is in, at the start and whenever it may change. */
 		onelement: (id: string) => void;
+		/**
+		 * Told whether the script differs from the one opened, whenever it may change. Typing and then
+		 * deleting it again leaves it as opened.
+		 */
+		onchange?: (changed: boolean) => void;
 		/** The script to open; an empty one if left out. Saved scripts arrive in story 2.6. */
 		content?: JSONContent;
 	};
-	let { type, label, onelement, content }: Props = $props();
+	let { type, label, onelement, onchange, content }: Props = $props();
 
 	let mount = $state<HTMLElement>();
 	const help = $props.id();
@@ -59,6 +65,8 @@
 		document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
 
 		mod = isApple(navigator.platform) ? 'Command' : 'Control';
+		// The script as opened, set once the editor is built, before anything can be typed.
+		let opened: PmNode;
 		editor = new Editor({
 			element: mount!,
 			extensions: scriptExtensions(type),
@@ -75,8 +83,12 @@
 					spellcheck: 'true'
 				}
 			},
-			onTransaction: ({ editor }) => onelement(currentElement(editor.state))
+			onTransaction: ({ editor, transaction }) => {
+				onelement(currentElement(editor.state));
+				if (transaction.docChanged) onchange?.(!editor.state.doc.eq(opened));
+			}
 		});
+		opened = editor.state.doc;
 		onelement(currentElement(editor.state));
 
 		return () => {

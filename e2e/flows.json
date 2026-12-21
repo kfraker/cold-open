@@ -109,6 +109,12 @@
           "stories": "2.6"
         },
         {
+          "id": "F47",
+          "name": "Be asked before leaving a script with unsaved changes, so one click never loses work",
+          "devices": ["desktop", "phone"],
+          "stories": "owner's request (2026-12-20), 2.6"
+        },
+        {
           "id": "F14",
           "name": "Keep writing with no connection, and have it sync when I'm back",
           "devices": ["desktop", "phone"],

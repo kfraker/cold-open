@@ -343,3 +343,144 @@ test(
 		});
 	}
 );
+
+// Owner's request (2026-12-20): one click must never lose work. Saving comes in story 2.6, so
+// until then any change is unsaved, and leaving asks first.
+test(
+	'I am asked before leaving a script with unsaved changes, so one click never loses my work',
+	{ tag: '@F47' },
+	async ({ page }, testInfo) => {
+		const writer = scriptwriter(testInfo.project.name);
+		await clearProjects(writer.email);
+		const id = await addProject({ title: 'Low Tide', owner: writer.email, minutesAgo: 5 });
+		// A second project keeps the list from being empty after the delete: Firefox's page has
+		// crashed while the accessibility check reads the empty list's welcome (open, see @F04).
+		await addProject({ title: 'Keeper', owner: writer.email, minutesAgo: 50 });
+		const script = page.getByRole('textbox', { name: 'Script' });
+		const ask = page.getByRole('dialog', { name: 'Leave without saving?' });
+		const phone = Boolean(testInfo.project.use.isMobile);
+		/** Opens the project from the list, so Back goes to the list within the app. */
+		const open = async () => {
+			await page.getByRole('link', { name: 'Low Tide' }).click();
+			await expect(page).toHaveURL(new RegExp(`/projects/${id}$`));
+			await expect(page.getByTestId('app-shell')).toHaveClass(/\bready\b/);
+		};
+		/** Leaves for the list as the writer would: "Your projects" on a desktop, Back on a phone. */
+		const leave = async () => {
+			if (phone) await page.goBack();
+			else await page.getByRole('link', { name: 'Your projects' }).click();
+		};
+		const onList = () => expect(page.getByRole('heading', { name: 'Your projects' })).toBeVisible();
+
+		await test.step('with nothing changed, it leaves without asking', async () => {
+			await signIn(page, writer, '/');
+			await page.waitForLoadState('networkidle');
+			await open();
+			await leave();
+			await onList();
+		});
+
+		await test.step('typed and then deleted again, there is nothing to lose', async () => {
+			await open();
+			await script.click();
+			await page.keyboard.type('Gone');
+			await expect(script).toHaveText('Gone');
+			for (let i = 0; i < 4; i++) await page.keyboard.press('Backspace');
+			// On Android, Chrome deletes the text on the page first, and the editor reads the change
+			// back a moment later. A writer can't tap Back that fast; a test can, so it waits for the
+			// editor itself (Pixel 7, every run).
+			await expect
+				.poll(() =>
+					script.evaluate(
+						(element) =>
+							(element as unknown as { editor: { state: { doc: { textContent: string } } } }).editor
+								.state.doc.textContent
+					)
+				)
+				.toBe('');
+			await leave();
+			await onList();
+		});
+
+		await test.step('with changes, it asks, and Stay keeps them', async () => {
+			await open();
+			await script.click();
+			await page.keyboard.type('int. lighthouse - night');
+			await leave();
+			await expect(ask).toBeVisible();
+			await expect(ask).toContainText('Your changes to this script will be lost.');
+			await expect(ask.getByRole('button', { name: 'Stay' })).toBeFocused();
+			expect(await axeViolations(page)).toEqual([]);
+			await ask.getByRole('button', { name: 'Stay' }).click();
+			await expect(ask).toBeHidden();
+			await expect(page).toHaveURL(new RegExp(`/projects/${id}$`));
+			await expect(script).toContainText('int. lighthouse - night');
+			// Escape stays too.
+			await leave();
+			await expect(ask).toBeVisible();
+			await page.keyboard.press('Escape');
+			await expect(ask).toBeHidden();
+			await expect(page).toHaveURL(new RegExp(`/projects/${id}$`));
+		});
+
+		await test.step('closing or reloading the tab gets the browser’s own warning', async () => {
+			const warned = page.waitForEvent('dialog');
+			await page.close({ runBeforeUnload: true });
+			const dialog = await warned;
+			expect(dialog.type()).toBe('beforeunload');
+			await dialog.dismiss();
+			await expect(script).toContainText('int. lighthouse - night');
+		});
+
+		await test.step('Leave goes, and the changes go with it', async () => {
+			await leave();
+			await ask.getByRole('button', { name: 'Leave' }).click();
+			await onList();
+		});
+
+		await test.step('deleting the project, once confirmed, does not ask again', async () => {
+			await open();
+			await script.click();
+			await page.keyboard.type('Draft');
+			await page.getByRole('button', { name: 'Project actions for Low Tide' }).click();
+			await page.getByRole('button', { name: 'Delete' }).click();
+			await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+			await onList();
+			await expect(ask).toBeHidden();
+			// The list says what was deleted, then drops it from the address, as in trash.e2e.ts.
+			await expect(page.getByRole('status')).toHaveText('Deleted: Low Tide');
+			await expect(page).toHaveURL(/\/$/);
+			await expect(page.getByRole('link', { name: 'Keeper' })).toBeVisible();
+		});
+
+		// Found in review: the list's address after a delete (/?deleted=…) stays in the history,
+		// and going Back to it from another project left without asking.
+		await test.step('after a delete, Back from another project with changes still asks', async () => {
+			await page.getByRole('link', { name: 'Keeper' }).click();
+			await expect(page.getByTestId('app-shell')).toHaveClass(/\bready\b/);
+			await script.click();
+			await page.keyboard.type('Still here');
+			await page.goBack();
+			await expect(ask).toBeVisible();
+			await ask.getByRole('button', { name: 'Stay' }).click();
+			await expect(script).toContainText('Still here');
+		});
+
+		// Found in review: Leave, for a link that loads a whole new page (another site, or a file
+		// such as robots.txt), did nothing, and then let the next way out go without asking.
+		await test.step('Leave goes, even to a page outside the app', async () => {
+			await page.evaluate(() => {
+				const link = Object.assign(document.createElement('a'), { href: '/robots.txt' });
+				link.textContent = 'A file';
+				document.querySelector('main')!.append(link);
+			});
+			await page.getByRole('link', { name: 'A file' }).click();
+			await expect(ask).toBeVisible();
+			await ask.getByRole('button', { name: 'Leave' }).click();
+			await expect(page).toHaveURL(/\/robots\.txt$/);
+			// Back to the app, for the accessibility check every test ends with.
+			await page.goto('/');
+			await onList();
+		});
+	}
+);

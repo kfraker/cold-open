@@ -2,7 +2,7 @@ import type { Editor } from '@tiptap/core';
 import { Slice, Fragment } from '@tiptap/pm/model';
 import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import type { ScriptType } from '../script-type-schema.ts';
 import { scriptType } from '../script-types.ts';
@@ -130,6 +130,29 @@ describe('ScriptEditor', () => {
 		await renderEditor();
 		paste({ 'text/html': fromEditor(p('action', 'Rain.') + p('chorus', 'La la.')) });
 		expect(types()).toEqual(['action', 'sceneHeading']);
+	});
+
+	// Owner's request (2026-12-20): the page asks before leaving with changes that would be lost.
+	it('tells the page whether the script differs from the one it opened', async () => {
+		const onchange = vi.fn();
+		await render(ScriptEditor, { type: feature, label: 'Script', onelement: () => {}, onchange });
+		await expect.element(textbox).toHaveFocus();
+		expect(onchange).not.toHaveBeenCalled();
+		await userEvent.keyboard('Gone');
+		expect(onchange).toHaveBeenLastCalledWith(true);
+		await userEvent.keyboard('{Backspace}{Backspace}{Backspace}{Backspace}');
+		expect(onchange).toHaveBeenLastCalledWith(false);
+		// Moving the cursor isn't a change.
+		const calls = onchange.mock.calls.length;
+		await userEvent.keyboard('{ArrowLeft}');
+		expect(onchange).toHaveBeenCalledTimes(calls);
+	});
+
+	it('needs no one told about changes', async () => {
+		await renderEditor();
+		await expect.element(textbox).toHaveFocus();
+		await userEvent.keyboard('Words');
+		expect(texts()).toEqual(['Words']);
 	});
 
 	it('removes its own styles when it closes', async () => {
