@@ -39,6 +39,9 @@ export async function pickGoogleAccount(page: Page, account: FakeAccount): Promi
 export async function signIn(page: Page, account: FakeAccount, path = '/'): Promise<void> {
 	await pickGoogleAccount(page, account);
 	await page.goto(path);
+	// Tapped while the sign-in page was still loading its scripts, leaving it made WebKit report
+	// "Importing a module script failed" (CI, iPhone, PR #63). Let it finish loading first.
+	await page.waitForLoadState('networkidle');
 	await page.getByRole('button', { name: 'Sign in with Google' }).click();
 	await page.waitForURL((url) => url.pathname !== '/sign-in' && !url.pathname.startsWith('/api/'));
 }
