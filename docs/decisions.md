@@ -2,6 +2,12 @@
 
 Key decisions behind Cold Open and why they were made. Newest first. The decisions from initial planning (2026-11-03) were made before any code was written.
 
+## Auto-complete: from the first letter, a small list under the line, most used first (2026-12-21)
+**Decision:** story 2.5, with the owner's choices (2026-12-20). The list opens from the first letter typed in a character name or scene heading. It's a small list under the text being completed. Extensions such as (V.O.) are offered after a space or once a name is chosen, and the most used suggestions come first. Up and Down move, Enter or Tab chooses, Escape closes, and a click or tap chooses. What each element suggests is stored in the script type (`suggest`), as the keys are. An extension is stored apart from the name, shown after it in brackets, and only from the type's own list.
+**Why:** writers expect it from Final Draft and similar apps, and opening from the first letter saves the most typing. Most used first puts the main characters at the top. Keeping the extension apart from the name means the name stays the same for the character list (6.1) and renaming, and (CONT'D) can be added or removed automatically later (3.1). The textbox keeps the focus and points to the active suggestion, which is the pattern screen readers announce best for a list inside text.
+**Also:** on phones, F11 covers scene headings only until the phone toolbar (2.9) can make a character line.
+**Alternatives:** opening after two or three letters, or only on a key; a full-width list or a pop-up box; extensions typed as text; alphabetical or most recent first.
+
 ## Ask before leaving a script with unsaved changes (2026-12-20)
 **Decision:** leaving the project page while the script has changes that aren't saved asks first, on its own pull request before autosave (2.6), with the owner's choices (2026-12-20). Within the app ("Your projects", Back), a dialog asks "Leave without saving? Your changes to this script will be lost.", with Stay focused and Leave. Closing the tab, reloading or going to another site gets the browser's own warning, whose words can't be changed. A confirmed Delete doesn't ask again. Then 2.5 is finished and 2.6 built next.
 **Why:** the owner typed a test page, clicked "Your projects", and lost it with no warning: nothing is saved before 2.6, and one click must never lose work, anywhere. The guard is small and stays useful after 2.6, for changes the server hasn't confirmed (offline, or mid-save).

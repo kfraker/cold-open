@@ -82,6 +82,71 @@ const KEY_NAMES: Record<keyof Keys, string> = {
 /** The rules that change an empty line, so they must change it to another element. */
 const CHANGES_EMPTY_LINE = ['emptyEnter', 'tab', 'shiftTab'] as const;
 
+/** One word or abbreviation with no spaces, such as `INT.` or `V.O.`. */
+const token = (what: string, most: number) =>
+	// Spaces at either end have their own message (`words`).
+	capitals(
+		words(`Write the ${what}.`, most).refine((text) => !/\s/.test(text.trim()), {
+			message: `Write the ${what} without spaces.`
+		}),
+		what
+	);
+
+/** Suggestions are in capitals, as what's typed is compared in capitals. */
+const capitals = (text: z.ZodType<string>, what: string) =>
+	text.refine((text) => text === text.toUpperCase(), {
+		message: `Write the ${what} in capitals.`
+	});
+
+/** A list of suggestions, each listed once, as the editor's list tells them apart by their text. */
+const once = <T extends z.ZodType<string>>(item: T) =>
+	z.array(item).superRefine((list, context) =>
+		list.forEach((text, index) => {
+			if (list.indexOf(text) < index)
+				context.addIssue({
+					code: 'custom',
+					path: [index],
+					message: `"${text}" is listed already.`
+				});
+		})
+	);
+
+/**
+ * What auto-complete suggests in an element (story 2.5). In character names: the names already in
+ * the script, then these extensions, shown in brackets after the name and stored apart from it. In
+ * scene headings: these starts, then the locations already in the script, then these times of day
+ * and the ones already used.
+ */
+const suggest = z.discriminatedUnion(
+	'kind',
+	[
+		z.strictObject({
+			kind: z.literal('characters'),
+			extensions: once(
+				token('extension', 20).refine((text) => !/[()]/.test(text), {
+					message: 'Write the extension without brackets: they are added around it.'
+				})
+			).max(8, 'List 8 extensions at most.')
+		}),
+		z.strictObject({
+			kind: z.literal('sceneHeadings'),
+			starts: once(token('start', 20))
+				.min(1, 'List at least one start, such as "INT.".')
+				.max(8, 'List 8 starts at most.'),
+			times: once(capitals(words('Write the time of day.', 40), 'time of day')).max(
+				20,
+				'List 20 times at most.'
+			)
+		})
+	],
+	{
+		error: (issue) =>
+			Object(issue.input) === issue.input && !('kind' in Object(issue.input))
+				? 'This is missing: "characters" or "sceneHeadings".'
+				: 'Each suggestion kind must be "characters" or "sceneHeadings".'
+	}
+);
+
 const textElement = z.strictObject({
 	kind: z.literal('text'),
 	id,
@@ -99,6 +164,7 @@ const textElement = z.strictObject({
 		.min(0)
 		.max(3, 'Use 3 blank lines at most.'),
 	keys,
+	suggest: suggest.optional(),
 	note: note.optional()
 });
 
@@ -242,6 +308,7 @@ function checkKeys(
 export type ScriptType = z.infer<typeof scriptTypeSchema>;
 export type ScriptElement = ScriptType['elements'][number];
 export type TextElement = Extract<ScriptElement, { kind: 'text' }>;
+export type Suggest = NonNullable<TextElement['suggest']>;
 
 export type CheckResult = { ok: true; type: ScriptType } | { ok: false; errors: string[] };
 

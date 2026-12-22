@@ -33,7 +33,7 @@ F36 on phones: the side panels are drawers that open over the page, and they alw
 |---|---|---|---|---|
 | F09 | Write a scene using Enter and Tab (or the phone toolbar) to move between elements | D, P | 2.3, 2.9 | desktop: covered, phone: gap |
 | F10 | Change the current element by shortcut, menu or phone picker | D, P | 2.4, 2.9 | desktop: covered, phone: gap |
-| F11 | Pick a character, location or time of day from auto-complete | D, P | 2.5 | Gap |
+| F11 | Pick a character, location or time of day from auto-complete | D, P | 2.5, 2.9 | Covered |
 | F12 | Undo and redo changes | D, P | 2.8 | Gap |
 | F13 | See my work saved automatically, with the save status | D, P | 2.6 | Gap |
 | F47 | Be asked before leaving a script with unsaved changes, so one click never loses work | D, P | owner's request (2026-12-20), 2.6 | Covered |
@@ -46,6 +46,8 @@ F36 on phones: the side panels are drawers that open over the page, and they alw
 F09 on phones until story 2.9: phones have no Tab key, so the phone test arrives with the element toolbar that replaces it. On a desktop, the test writes a scene with Enter and Tab in Chromium, Firefox and WebKit.
 
 F10 on phones until story 2.9: the phone picker comes with the phone toolbar. On a desktop, the test changes elements with Ctrl + a number and the top bar's picker, and opens the keyboard shortcuts from the Help menu, with ? and with Ctrl + /, in Chromium, Firefox and WebKit.
+
+F11 on phones until story 2.9: phones pick a scene heading's start, location and time of day by tapping, but can't make a character line until the phone toolbar, so picking a name and its extension is tested on desktops only (Chromium, Firefox and WebKit).
 
 ## Pages and PDF (Epic 3, Epic 8)
 | ID | Flow | Devices | Story | Coverage |
@@ -149,8 +151,11 @@ Imports are desktop only for v1.0.0: script files are rarely on a phone, and pho
 **F10** Change the current element by shortcut, menu or phone picker
 - `editor.e2e.ts › I change an element with Ctrl + a number or the picker, and look up the keyboard shortcuts`
 
+**F11** Pick a character, location or time of day from auto-complete
+- `editor.e2e.ts › I pick a location and a time of day, and a character and their extension, from auto-complete`
+
 **F47** Be asked before leaving a script with unsaved changes, so one click never loses work
 - `editor.e2e.ts › I am asked before leaving a script with unsaved changes, so one click never loses my work`
 
 ## Summary
-**24 of 90 flow-by-device pairs covered (27%).** 11 of 47 flows are covered on every device they need.
+**26 of 90 flow-by-device pairs covered (29%).** 12 of 47 flows are covered on every device they need.

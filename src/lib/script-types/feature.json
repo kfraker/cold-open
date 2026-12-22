@@ -23,6 +23,23 @@
       "caps": "upper",
       "spaceBefore": 1,
       "keys": { "enter": "action", "emptyEnter": "action", "tab": "action" },
+      "suggest": {
+        "kind": "sceneHeadings",
+        "starts": ["INT.", "EXT.", "INT./EXT."],
+        "times": [
+          "DAY",
+          "NIGHT",
+          "MORNING",
+          "AFTERNOON",
+          "EVENING",
+          "DAWN",
+          "DUSK",
+          "CONTINUOUS",
+          "LATER",
+          "MOMENTS LATER",
+          "SAME"
+        ]
+      },
       "note": "The guide allows 1 or 2 blank lines before a scene heading and asks for one choice; this type uses 1."
     },
     {
@@ -55,6 +72,7 @@
         "tab": "transition",
         "shiftTab": "action"
       },
+      "suggest": { "kind": "characters", "extensions": ["V.O.", "O.S.", "CONT'D"] },
       "note": "The guide gives no width, so the name may run to the right margin."
     },
     {
