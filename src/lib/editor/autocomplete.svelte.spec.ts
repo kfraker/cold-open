@@ -61,6 +61,8 @@ const cast: Element[] = [
 	'pageBreak'
 ];
 
+/** The letters in bold in the first suggestion: the ones typed. */
+const boldLetters = () => options.first().element().querySelector('strong')?.textContent;
 /** Copies the selection as the browser would, and returns the text that went on the clipboard. */
 function copyText() {
 	const clipboardData = new DataTransfer();
@@ -91,7 +93,7 @@ describe('the list of suggestions', () => {
 		await expect.element(listbox).toBeVisible();
 		await expect.poll(optionTexts).toEqual(['MAREN', 'MARCUS']);
 		// The typed letters are in bold.
-		expect(options.first().element().querySelector('strong')!.textContent).toBe('M');
+		await expect.poll(boldLetters).toBe('M');
 		await expect.element(selected()).toHaveTextContent('MAREN');
 		await expect.element(textbox).toHaveAttribute('aria-controls', listbox.element().id);
 		await expect
@@ -103,9 +105,12 @@ describe('the list of suggestions', () => {
 			['character', 'OLD MAN'],
 			['character', '']
 		]);
-		await userEvent.keyboard('old  m');
+		// The list is drawn just after each key, so the bold letters catch up a moment later.
+		await userEvent.keyboard('old  ');
 		await expect.element(options.first()).toHaveTextContent('OLD MAN');
-		expect(options.first().element().querySelector('strong')!.textContent).toBe('OLD M');
+		await userEvent.keyboard('m');
+		await expect.element(options.first()).toHaveTextContent('OLD MAN');
+		await expect.poll(boldLetters).toBe('OLD M');
 	});
 
 	it('moves with Up and Down, round from either end, and chooses with Enter', async () => {
@@ -273,15 +278,15 @@ describe('extensions', () => {
 		script([['character', 'MAREN']]);
 		await userEvent.keyboard(' (v');
 		await expect.element(options.first()).toHaveTextContent('(V.O.)');
-		expect(options.first().element().querySelector('strong')!.textContent).toBe('(V');
+		await expect.poll(boldLetters).toBe('(V');
 		script([['character', 'MAREN']]);
 		await userEvent.keyboard(' o');
 		await expect.element(options.first()).toHaveTextContent('(O.S.)');
-		expect(options.first().element().querySelector('strong')!.textContent).toBe('(O');
+		await expect.poll(boldLetters).toBe('(O');
 		script([['character', 'MAREN']]);
 		await userEvent.keyboard(' ');
 		await expect.element(options.first()).toHaveTextContent('(V.O.)');
-		expect(options.first().element().querySelector('strong')!.textContent).toBe('');
+		await expect.poll(boldLetters).toBe('');
 	});
 
 	it('go first with Backspace just after the name, then the name as usual', async () => {
