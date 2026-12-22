@@ -94,7 +94,7 @@
           "id": "F11",
           "name": "Pick a character, location or time of day from auto-complete",
           "devices": ["desktop", "phone"],
-          "stories": "2.5"
+          "stories": "2.5, 2.9"
         },
         {
           "id": "F12",
@@ -147,7 +147,8 @@
       ],
       "notes": [
         "F09 on phones until story 2.9: phones have no Tab key, so the phone test arrives with the element toolbar that replaces it. On a desktop, the test writes a scene with Enter and Tab in Chromium, Firefox and WebKit.",
-        "F10 on phones until story 2.9: the phone picker comes with the phone toolbar. On a desktop, the test changes elements with Ctrl + a number and the top bar's picker, and opens the keyboard shortcuts from the Help menu, with ? and with Ctrl + /, in Chromium, Firefox and WebKit."
+        "F10 on phones until story 2.9: the phone picker comes with the phone toolbar. On a desktop, the test changes elements with Ctrl + a number and the top bar's picker, and opens the keyboard shortcuts from the Help menu, with ? and with Ctrl + /, in Chromium, Firefox and WebKit.",
+        "F11 on phones until story 2.9: phones pick a scene heading's start, location and time of day by tapping, but can't make a character line until the phone toolbar, so picking a name and its extension is tested on desktops only (Chromium, Firefox and WebKit)."
       ]
     },
     {

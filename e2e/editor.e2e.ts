@@ -344,6 +344,91 @@ test(
 	}
 );
 
+// Story 2.5: auto-complete, picked with the keys on a desktop and by a tap on a phone.
+test(
+	'I pick a location and a time of day, and a character and their extension, from auto-complete',
+	{ tag: '@F11' },
+	async ({ page }, testInfo) => {
+		const writer = scriptwriter(testInfo.project.name);
+		await clearProjects(writer.email);
+		const id = await addProject({ title: 'Harbour', owner: writer.email, minutesAgo: 5 });
+		const script = page.getByRole('textbox', { name: 'Script' });
+		const list = page.getByRole('listbox', { name: 'Suggestions' });
+		const options = list.getByRole('option');
+		const phone = Boolean(testInfo.project.use.isMobile);
+		/** Picks a suggestion as the writer would: Enter or Tab on a desktop, a tap on a phone. */
+		const pick = async (name: string, key: 'Enter' | 'Tab') => {
+			if (phone) await list.getByRole('option', { name, exact: true }).tap();
+			else {
+				await expect(list.getByRole('option', { selected: true })).toHaveText(name);
+				await page.keyboard.press(key);
+			}
+		};
+		await signIn(page, writer, `/projects/${id}`);
+		await expect(page.getByTestId('app-shell')).toHaveClass(/\bready\b/);
+		await expect(script).toBeFocused();
+
+		await test.step('a scene heading is built from INT., a known location and a time of day', async () => {
+			await page.keyboard.type('int. kitchen - day');
+			await page.keyboard.press('Enter');
+			await page.keyboard.type('Steam.');
+			// Enter on an empty action line starts the next scene heading.
+			await page.keyboard.press('Enter');
+			await page.keyboard.press('Enter');
+			await page.keyboard.type('i');
+			await expect(list).toBeInViewport();
+			await expect(options).toHaveText(['INT.', 'INT./EXT.']);
+			await expect(script).toHaveAttribute('aria-controls', (await list.getAttribute('id'))!);
+			expect(await axeViolations(page)).toEqual([]);
+			await pick('INT.', 'Enter');
+			await page.keyboard.type('k');
+			await pick('KITCHEN', 'Tab');
+			await page.keyboard.type('n');
+			await pick('NIGHT', 'Enter');
+			await expect(list).toBeHidden();
+			await expect(script.locator('[data-type="sceneHeading"]').last()).toHaveText(
+				'INT. KITCHEN - NIGHT'
+			);
+			await expect(script).toBeFocused();
+		});
+
+		// Phones can make a character line in story 2.9, with their element toolbar; until then they
+		// pick from scene headings only.
+		if (phone) return;
+		await test.step("a character's name, then an extension, kept apart from the name", async () => {
+			await page.keyboard.press('Enter');
+			await page.keyboard.press('ControlOrMeta+3');
+			await page.keyboard.type('maren');
+			await page.keyboard.press('Enter');
+			await page.keyboard.type('Ready?');
+			await page.keyboard.press('Enter');
+			await page.keyboard.press('ControlOrMeta+3');
+			await page.keyboard.type('m');
+			await expect(options).toHaveText(['MAREN']);
+			await expect(page.getByText('1 suggestion', { exact: true })).toBeAttached();
+			await pick('MAREN', 'Enter');
+			await expect(options).toHaveText(['(V.O.)', '(O.S.)', "(CONT'D)"]);
+			await page.keyboard.press('ArrowDown');
+			await pick('(V.O.)', 'Enter');
+			const line = script.locator('[data-type="character"]').last();
+			await expect(line).toHaveText('MAREN');
+			await expect(line).toHaveAttribute('data-extension', 'V.O.');
+			await expect(list).toBeHidden();
+
+			// Escape closes the list and leaves the typing as it is.
+			await page.keyboard.press('Enter');
+			await page.keyboard.press('Enter');
+			await page.keyboard.press('ControlOrMeta+3');
+			await page.keyboard.type('m');
+			await expect(list).toBeVisible();
+			await page.keyboard.press('Escape');
+			await expect(list).toBeHidden();
+			await expect(script).toBeFocused();
+			await expect(script.locator('[data-type="character"]').last()).toHaveText('m');
+		});
+	}
+);
+
 // Owner's request (2026-12-20): one click must never lose work. Saving comes in story 2.6, so
 // until then any change is unsaved, and leaving asks first.
 test(

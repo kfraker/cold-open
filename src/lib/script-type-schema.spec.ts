@@ -248,6 +248,75 @@ describe('the script-type format', () => {
 			'elements[6] ("Shot").id: Use letters and digits only, starting with a lower-case letter, such as "sceneHeading".'
 		]);
 	});
+
+	// Story 2.5: what auto-complete suggests in an element.
+	it('checks the suggestion lists, one problem at a time', () => {
+		const errors = broken((definition) => {
+			element(definition, 'character').suggest.extensions = ['V.O. ', '(O.S.)', 'CONT D', ''];
+			const heading = element(definition, 'sceneHeading').suggest;
+			heading.starts = ['INT. ', 'I E', '(X)'];
+			heading.times = [' DAY', 'MOMENTS LATER', ''];
+		});
+		expect(errors).toEqual([
+			'elements[0] ("Scene heading").suggest.starts[0]: Take out the spaces at the start or end.',
+			'elements[0] ("Scene heading").suggest.starts[1]: Write the start without spaces.',
+			'elements[0] ("Scene heading").suggest.times[0]: Take out the spaces at the start or end.',
+			'elements[0] ("Scene heading").suggest.times[2]: Write the time of day.',
+			'elements[2] ("Character").suggest.extensions[0]: Take out the spaces at the start or end.',
+			'elements[2] ("Character").suggest.extensions[1]: Write the extension without brackets: they are added around it.',
+			'elements[2] ("Character").suggest.extensions[2]: Write the extension without spaces.',
+			'elements[2] ("Character").suggest.extensions[3]: Write the extension.'
+		]);
+	});
+
+	// Found in review: a repeat crashed the editor's list, and lower case was never suggested.
+	it('lists each suggestion once, in capitals', () => {
+		const errors = broken((definition) => {
+			element(definition, 'character').suggest.extensions = ['V.O.', 'v.o.', 'V.O.'];
+			const heading = element(definition, 'sceneHeading').suggest;
+			heading.starts = ['INT.', 'INT.'];
+			heading.times = ['DAY', 'Night', 'DAY'];
+		});
+		expect(errors).toEqual([
+			'elements[0] ("Scene heading").suggest.starts[1]: "INT." is listed already.',
+			'elements[0] ("Scene heading").suggest.times[1]: Write the time of day in capitals.',
+			'elements[0] ("Scene heading").suggest.times[2]: "DAY" is listed already.',
+			'elements[2] ("Character").suggest.extensions[1]: Write the extension in capitals.',
+			'elements[2] ("Character").suggest.extensions[2]: "V.O." is listed already.'
+		]);
+	});
+
+	it('keeps the suggestion lists short', () => {
+		const errors = broken((definition) => {
+			element(definition, 'character').suggest.extensions = 'ABCDEFGHI'.split('');
+			const heading = element(definition, 'sceneHeading').suggest;
+			heading.starts = 'ABCDEFGHI'.split('');
+			heading.times = 'ABCDEFGHIJKLMNOPQRSTU'.split('');
+		});
+		expect(errors).toEqual([
+			'elements[0] ("Scene heading").suggest.starts: List 8 starts at most.',
+			'elements[0] ("Scene heading").suggest.times: List 20 times at most.',
+			'elements[2] ("Character").suggest.extensions: List 8 extensions at most.'
+		]);
+		expect(
+			broken((definition) => (element(definition, 'sceneHeading').suggest.starts = []))
+		).toEqual([
+			'elements[0] ("Scene heading").suggest.starts: List at least one start, such as "INT.".'
+		]);
+	});
+
+	it('needs a known kind of suggestion, and nothing else', () => {
+		const errors = broken((definition) => {
+			delete element(definition, 'character').suggest.kind;
+			element(definition, 'action').suggest = { kind: 'places' };
+			element(definition, 'shot').suggest = { kind: 'characters', extensions: [], extra: 1 };
+		});
+		expect(errors).toEqual([
+			'elements[1] ("Action").suggest.kind: Each suggestion kind must be "characters" or "sceneHeadings".',
+			'elements[2] ("Character").suggest.kind: This is missing: "characters" or "sceneHeadings".',
+			'elements[6] ("Shot").suggest: Unrecognized key: "extra"'
+		]);
+	});
 });
 
 describe('the feature screenplay', () => {
@@ -255,6 +324,18 @@ describe('the feature screenplay', () => {
 	if (!type.ok) throw new Error(type.errors.join('\n'));
 	const text = (id: string) =>
 		type.type.elements.find((element) => element.id === id) as TextElement;
+
+	it("suggests INT., EXT. and INT./EXT., times of day, and (V.O.), (O.S.) and (CONT'D)", () => {
+		expect(text('sceneHeading').suggest).toEqual({
+			kind: 'sceneHeadings',
+			starts: ['INT.', 'EXT.', 'INT./EXT.'],
+			times: expect.arrayContaining(['DAY', 'NIGHT', 'CONTINUOUS'])
+		});
+		expect(text('character').suggest).toEqual({
+			kind: 'characters',
+			extensions: ['V.O.', 'O.S.', "CONT'D"]
+		});
+	});
 
 	it('cites its formatting guide', () => {
 		expect(type.type.source).toEqual({

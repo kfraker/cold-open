@@ -8,6 +8,9 @@
 // pasted HTML; any other tag, attribute, style, link, image or script is dropped. Text pasted from
 // another app becomes action, or dialogue when pasted or dropped into dialogue (`pastedElement`).
 // Text copied within the editor keeps its elements, checked against the script type.
+//
+// A character line can have an extension, such as V.O. (story 2.5): stored apart from its text,
+// shown after it in brackets, and kept only from the type's own list.
 import { Extension, Mark, Node, type Extensions } from '@tiptap/core';
 import {
 	DOMSerializer,
@@ -29,7 +32,9 @@ import {
 } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import type { ScriptType, TextElement } from '../script-type-schema.ts';
+import { autocomplete } from './autocomplete.ts';
 import { elementDigit, elementShortcuts, isApple } from './shortcuts.ts';
+import { suggestRule } from './suggest.ts';
 
 /** The ids of a script type's text elements, the ones that hold text. */
 export function textElementIds(type: ScriptType): string[] {
@@ -72,12 +77,28 @@ function elementAt($pos: ResolvedPos): string {
 	return node.attrs.type ?? node.type.name;
 }
 
+/** The extensions a type's character names can have, such as V.O. (story 2.5). */
+function extensionsOf(type: ScriptType): string[] {
+	return type.elements.flatMap((element) =>
+		element.kind === 'text' && element.suggest?.kind === 'characters'
+			? element.suggest.extensions
+			: []
+	);
+}
+
+/** Changes the line at `pos` to element `id`, dropping its extension if `id` can't have one. */
+function retypeAt(type: ScriptType, tr: Transaction, pos: number, node: PmNode, id: string) {
+	tr.setNodeAttribute(pos, 'type', id);
+	if (node.attrs.extension && suggestRule(type, id)?.kind !== 'characters')
+		tr.setNodeAttribute(pos, 'extension', null);
+}
+
 /**
  * Changes every line the selection touches to element `id` (story 2.4), from the picker or Ctrl +
  * 1–8. A selected page break stays as it is.
  */
 export const setElement =
-	(id: string): Command =>
+	(type: ScriptType, id: string): Command =>
 	(state, dispatch) => {
 		const { from, to } = state.selection;
 		const tr = state.tr;
@@ -86,9 +107,8 @@ export const setElement =
 		// of it selected, so leaves it.
 		state.doc.nodesBetween(from, to, (node, pos) => {
 			const untouched = from < to && to === pos + 1;
-			if (node.isTextblock && !untouched && node.attrs.type !== id) {
-				tr.setNodeAttribute(pos, 'type', id);
-			}
+			if (node.isTextblock && !untouched && node.attrs.type !== id)
+				retypeAt(type, tr, pos, node, id);
 			return false;
 		});
 		if (tr.docChanged) dispatch?.(tr.scrollIntoView());
@@ -133,8 +153,12 @@ const Underline = Mark.create({
 const Doc = Node.create({ name: 'doc', topNode: true, content: 'block+' });
 const Text = Node.create({ name: 'text', group: 'inline' });
 
-/** The editor's extensions for a script type: its document, marks and paste rules. */
-export function scriptExtensions(type: ScriptType): Extensions {
+/**
+ * The editor's extensions for a script type: its document, marks, keys, paste rules and
+ * auto-complete, whose list has the id `listId`.
+ */
+export function scriptExtensions(type: ScriptType, listId = 'suggestions'): Extensions {
+	const extensions = extensionsOf(type);
 	const Element = Node.create({
 		name: 'element',
 		group: 'block',
@@ -145,6 +169,18 @@ export function scriptExtensions(type: ScriptType): Extensions {
 				default: type.start,
 				parseHTML: (node) => knownElement(type, node.getAttribute('data-type')),
 				renderHTML: (attributes) => ({ 'data-type': attributes.type, class: 'element' })
+			},
+			extension: {
+				default: null,
+				// Only on an element that can have one, such as a character, and only from its list.
+				parseHTML: (node) => {
+					const extension = node.getAttribute('data-extension');
+					const element = knownElement(type, node.getAttribute('data-type'));
+					const allowed = suggestRule(type, element)?.kind === 'characters';
+					return allowed && extension !== null && extensions.includes(extension) ? extension : null;
+				},
+				renderHTML: (attributes) =>
+					attributes.extension ? { 'data-extension': attributes.extension } : {}
 			}
 		}),
 		parseHTML: () => [{ tag: 'p' }],
@@ -167,7 +203,18 @@ export function scriptExtensions(type: ScriptType): Extensions {
 		}
 	});
 
-	return [Doc, Text, Element, PageBreak, Bold, Italic, Underline, Paste, keysExtension(type)];
+	return [
+		Doc,
+		Text,
+		Element,
+		PageBreak,
+		Bold,
+		Italic,
+		Underline,
+		Paste,
+		keysExtension(type),
+		autocomplete(type, listId)
+	];
 }
 
 // Enter and Tab (story 2.3), from each element's `keys` in the script type, and Ctrl (⌘ on Apple
@@ -205,7 +252,10 @@ function keysExtension(type: ScriptType) {
 	const retype =
 		(id: string): Command =>
 		(state, dispatch) => {
-			dispatch?.(state.tr.setNodeAttribute(state.selection.$from.before(), 'type', id));
+			const { $from } = state.selection;
+			const tr = state.tr;
+			retypeAt(type, tr, $from.before(), $from.parent, id);
+			dispatch?.(tr);
 			return true;
 		};
 	/**
@@ -222,6 +272,8 @@ function keysExtension(type: ScriptType) {
 		// Bold, italic or underline carry on into the new line, as ProseMirror's own split does.
 		const marks = state.storedMarks ?? ($from.parentOffset ? $from.marks() : null);
 		tr.split($from.pos, 1, id ? [{ type: $from.parent.type, attrs: { type: id } }] : undefined);
+		// Split in the middle, both halves would keep the extension; it goes with the end of the line.
+		if (!id && $from.parent.attrs.extension) tr.setNodeAttribute($from.before(), 'extension', null);
 		if (marks) tr.ensureMarks(marks);
 		dispatch?.(tr.scrollIntoView());
 		return true;
@@ -259,7 +311,14 @@ function keysExtension(type: ScriptType) {
 		};
 	const backspace: Command = (state, dispatch) => {
 		const $cursor = line(state);
-		if (!$cursor || $cursor.parent.content.size > 0) return false;
+		if (!$cursor) return false;
+		// Just after a name, the extension goes first, all at once (story 2.5).
+		const atEnd = $cursor.parentOffset === $cursor.parent.content.size;
+		if (atEnd && $cursor.parent.attrs.extension) {
+			dispatch?.(state.tr.setNodeAttribute($cursor.before(), 'extension', null));
+			return true;
+		}
+		if ($cursor.parent.content.size > 0) return false;
 		// The last line there is to type in stays, even beside a page break, where ProseMirror's own
 		// Backspace would remove it.
 		let lines = 0;
@@ -314,7 +373,7 @@ function keysExtension(type: ScriptType) {
 						const digit = elementDigit(event, isApple(navigator.platform));
 						if (digit === undefined) return false;
 						const shortcut = shortcuts[digit - 1];
-						if (shortcut) setElement(shortcut.id)(view.state, view.dispatch);
+						if (shortcut) setElement(type, shortcut.id)(view.state, view.dispatch);
 						return true;
 					}
 				}
@@ -356,6 +415,25 @@ function pastePlugin(type: ScriptType, schema: Schema): Plugin {
 		key: new PluginKey('scriptPaste'),
 		props: {
 			clipboardSerializer,
+			// As text for other apps, a line's extension goes after it in brackets. Without one, the
+			// usual text ('' leaves it to ProseMirror).
+			clipboardTextSerializer(slice, view) {
+				let extended = false;
+				slice.content.forEach((node) => (extended ||= Boolean(node.attrs.extension)));
+				if (!extended) return '';
+				const lines: string[] = [];
+				slice.content.forEach((node, _offset, index) => {
+					if (!node.isTextblock) return;
+					// A line copied only in part leaves its extension out; all of its text is enough.
+					const { $to } = view.state.selection;
+					const last = index === slice.content.childCount - 1;
+					const whole =
+						!last || slice.openEnd === 0 || $to.parentOffset === $to.parent.content.size;
+					const { extension } = node.attrs;
+					lines.push(node.textContent + (extension && whole ? ` (${extension})` : ''));
+				});
+				return lines.join('\n\n');
+			},
 			handleDOMEvents: {
 				paste() {
 					fromEditor = false;
