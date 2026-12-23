@@ -83,3 +83,5 @@ What changed in each version, in plain language, one line per change. The [chang
 - What you write offline now merges with changes made meanwhile on another device. If some of your text was typed into lines deleted on the other device, a notice above the script lists it, with a Copy button for each piece, and a copy of the script from before the merge is saved.
 - After a long time offline, your changes still merge, even once the server has tidied away the changes made in between.
 - Fixed errors when the connection dropped while a script was opening.
+- Deleting a project now saves the last words typed first, so restoring it brings back everything.
+- Fixed a menu opened while a script was still opening closing straight away.

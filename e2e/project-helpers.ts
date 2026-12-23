@@ -93,3 +93,12 @@ export const savedTitle = (id: string) =>
 		const [row] = await sql<{ title: string }[]>`select title from projects where id = ${id}`;
 		return row?.title;
 	});
+
+/** How many changes the server has saved to a project's script (story 2.6), 0 for none. */
+export const savedVersion = (id: string) =>
+	onDatabase(async (sql) => {
+		const [row] = await sql<
+			{ version: number }[]
+		>`select version from scripts where project_id = ${id}`;
+		return row?.version ?? 0;
+	});

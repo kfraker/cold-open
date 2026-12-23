@@ -20,7 +20,9 @@
 	// never lose work): within the app, such as "Your projects" or Back, it saves first and goes once
 	// the server confirms, asking only if that fails or takes over 3 seconds (owner's choice,
 	// 2026-12-22). Closing the tab, reloading or going to another site gets the browser's own warning.
-	// After a confirmed Delete it doesn't ask again.
+	// After a confirmed Delete it doesn't ask again. Delete saves first, for up to the same 3 seconds,
+	// so the copy in Recently deleted has every word; a save sent after the delete was refused, as
+	// the project was gone (owner's choice, 2026-12-23; found in CI on the iPhone 14).
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { pageTitle } from '#lib';
@@ -116,12 +118,17 @@
 		};
 	});
 
+	/** Saves what the server doesn't have yet, waiting up to LEAVE_WAIT. Says whether it's all saved. */
+	function saveFirst(saving: Saver): Promise<boolean> {
+		const waited = new Promise<boolean>((done) => setTimeout(() => done(false), LEAVE_WAIT));
+		return Promise.race([saving.flush(), waited]);
+	}
+
 	/** Another tab took the script: saves what this one has, or keeps it on the device, and stops. */
 	async function handOver() {
 		const handing = saver;
 		if (handing) {
-			const waited = new Promise<boolean>((done) => setTimeout(() => done(false), LEAVE_WAIT));
-			await Promise.race([handing.flush(), waited]);
+			await saveFirst(handing);
 			await handing.keepOnDevice();
 		}
 		// Out of the script first: losing focus as the editor is taken off the page told of a
@@ -265,9 +272,8 @@
 		const delta = navigation.type === 'popstate' ? navigation.delta : undefined;
 		const to = { url: navigation.to.url, delta, unload: navigation.willUnload };
 		waitingToLeave = true;
-		const waited = new Promise<boolean>((done) => setTimeout(() => done(false), LEAVE_WAIT));
 		const leavingSaver = saver;
-		void Promise.race([saver.flush(), waited]).then(async (saved) => {
+		void saveFirst(saver).then(async (saved) => {
 			if (saved) {
 				waitingToLeave = false;
 				go(to);
@@ -484,6 +490,9 @@
 		project={deleting ? { id: params.id, title: data.project.title } : null}
 		action="?/delete"
 		ondone={() => (deleting = false)}
+		before={async () => {
+			if (saver) await saveFirst(saver);
+		}}
 	/>
 </AppShell>
 

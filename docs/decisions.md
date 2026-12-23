@@ -2,6 +2,11 @@
 
 Key decisions behind Cold Open and why they were made. Newest first. The decisions from initial planning (2026-11-03) were made before any code was written.
 
+## Delete saves the script first (2026-12-23)
+**Decision:** the owner chose (2026-12-23) that deleting a project from its page saves any words not yet sent first, waiting up to 3 seconds as leaving does, then deletes. If saving fails, it deletes anyway, and the words stay on the device.
+**Why:** found in CI on the iPhone 14: words typed just before a delete were sent after it and refused, so the copy in Recently deleted, which can be restored, lacked them.
+**Alternatives:** stopping saving and deleting at once, leaving the words only on that device (no wait, but a restore elsewhere misses them).
+
 ## Offline writing and merging: lost text in a notice, and opening offline later (2026-12-22)
 **Decision:** story 2.7, with the owner's choices (2026-12-22):
 - **Text a merge couldn't keep is listed in a notice above the script,** until the writer closes it: "Merged – 1 piece of your text couldn't be kept", saying it was in lines deleted elsewhere and that a copy of the script from before the merge was saved, with each piece in quotation marks and a Copy button. Writing carries on underneath. Screen readers hear it once, with "Saved".

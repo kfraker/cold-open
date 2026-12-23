@@ -455,6 +455,28 @@ describe('a saved script (story 2.6)', () => {
 		}
 	});
 
+	it('leaves the cursor where the writer put it just after the script was built', async () => {
+		// Found in CI (iPhone 14): TipTap focuses a moment after the editor is built, which took the
+		// cursor from a menu tapped in between, and closed it.
+		const button = document.createElement('button');
+		button.textContent = 'Elsewhere';
+		document.body.append(button);
+		try {
+			await render(ScriptEditor, {
+				type: feature,
+				label: 'Script',
+				onelement: () => {},
+				script: { doc: saved, version: 7, clientID: 'tab' },
+				onready: () => button.focus()
+			});
+			await expect.element(textbox).toBeVisible();
+			await new Promise((done) => setTimeout(done, 50));
+			expect(document.activeElement).toBe(button);
+		} finally {
+			button.remove();
+		}
+	});
+
 	it('makes the changes kept on the device again, with the cursor where it was', async () => {
 		const onready = vi.fn<(editor: SavingEditor) => void>();
 		await render(ScriptEditor, {

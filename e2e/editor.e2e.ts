@@ -8,7 +8,7 @@
 import type { Locator, Page, TestInfo } from '@playwright/test';
 import { axeViolations, expect, test } from './fixtures';
 import { signIn } from './google';
-import { addProject, clearProjects } from './project-helpers';
+import { addProject, clearProjects, savedVersion } from './project-helpers';
 import { PARTNER, scriptwriter } from './settings';
 
 /**
@@ -558,8 +558,11 @@ test.describe('leaving', () => {
 				await onList();
 			});
 
-			await test.step('deleting the project, once confirmed, does not ask again', async () => {
+			// Found in CI (iPhone 14): the save of words typed just before, sent after the delete, was
+			// refused, so the copy in Recently deleted lacked them. Delete now saves first.
+			await test.step('deleting the project, once confirmed, saves first and does not ask', async () => {
 				await open();
+				const before = await savedVersion(id);
 				await script.click();
 				await page.keyboard.type('Draft');
 				await page.getByRole('button', { name: 'Project actions for Low Tide' }).click();
@@ -567,6 +570,7 @@ test.describe('leaving', () => {
 				await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
 				await onList();
 				await expect(ask).toBeHidden();
+				expect(await savedVersion(id)).toBeGreaterThan(before);
 				// The list says what was deleted, then drops it from the address, as in trash.e2e.ts.
 				await expect(page.getByRole('status')).toHaveText('Deleted: Low Tide');
 				await expect(page).toHaveURL(/\/$/);
