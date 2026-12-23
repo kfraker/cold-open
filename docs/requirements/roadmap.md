@@ -171,6 +171,7 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
   - If the sign-in expires while writing, changes stay on the device and the writer is asked to sign in again. The device copy survives the Google sign-in redirect, the writer comes back to the same place in the script, and the changes then sync. Tested with a session that expires mid-edit.
   - They sync only if the account still has access to the project. If the writer was removed or taken off the allow-list meanwhile, nothing is sent, and the device copy is handled as for a removed co-writer (threat T14).
   - Duplicating a project (1.7) copies its saved script. *(Moved from 1.7 on 2026-12-16.)*
+  - *Status: in review (2026-12-22). The owner chose (2026-12-22) the status as words only, a dialog when the sign-in ends, saving before leaving and asking only if that fails or takes over 3 seconds, and starting the device copy here: changes are kept on the device while they can't be sent, and 2.7 keeps every change there (decision log). New flow F48 covers the sign-in ending.*
 - **2.7 Browser copy, offline writing and recovery** (M).
   - Every change is written to IndexedDB before it's sent.
   - With the network cut, writing continues, and the changes sync when it's back.

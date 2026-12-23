@@ -8,6 +8,8 @@ import { ms, report } from './summary';
 // - Chromium at full speed fails the build when the 95th percentile is over the budget.
 // - The same run with the CPU 4× slower (a budget laptop or mid-range phone) is reported in the
 //   run summary, not enforced, as decided after the spike.
+// - Both again while saving fails as if offline (story 2.6), so each change is also kept on the
+//   device as it's typed, are reported, not enforced.
 
 interface Stats {
 	keystrokes: number;
@@ -49,14 +51,45 @@ function percentile(values: number[], p: number): number {
 	return sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))];
 }
 
-async function run(page: Page) {
-	await page.goto(`/bench/typing?pages=${TYPING_PAGES}`);
+async function run(page: Page, saving = '') {
+	await page.goto(`/bench/typing?pages=${TYPING_PAGES}${saving && `&saving=${saving}`}`);
 	await expect(page.getByTestId('bench-status')).toContainText('loaded in', { timeout: 60_000 });
 	const loadMs = await page.evaluate(() => window.__typingBench.loadMs);
+	if (saving) {
+		// A first change, and the save after it fails: from then on each change is kept at once.
+		await page.evaluate(() => window.__typingBench.cursorAt(0.5));
+		await page.keyboard.type('.');
+		await expect(page.getByTestId('bench-saving')).toHaveText('Saving: offline');
+	}
 	const positions: Record<string, Stats> = {};
 	for (const [name, fraction] of POSITIONS) positions[name] = await typeAt(page, fraction);
 	const all = Object.values(positions).flatMap((s) => s.samples);
+	// Offline, the changes were kept on the device as typed: the steps in its copy, to check.
+	const keptSteps = saving
+		? await page.evaluate(
+				() =>
+					new Promise<number>((resolve, reject) => {
+						const open = indexedDB.open('cold-open');
+						open.onerror = () => reject(open.error);
+						open.onsuccess = () => {
+							try {
+								const get = open.result
+									.transaction('unsent')
+									.objectStore('unsent')
+									.get(['bench', 'bench']);
+								get.onerror = () => reject(get.error);
+								get.onsuccess = () =>
+									resolve((get.result as { steps: unknown[] } | undefined)?.steps.length ?? 0);
+							} catch (error) {
+								// Nothing was ever kept: the store isn't there.
+								reject(error);
+							}
+						};
+					})
+			)
+		: 0;
 	return {
+		keptSteps,
 		loadMs,
 		keystrokes: all.length,
 		p50: percentile(all, 0.5),
@@ -81,17 +114,24 @@ function row(label: string, r: Run, limit: string) {
 }
 
 test('typing stays within budget in a 150-page script', async ({ browser }) => {
-	const fast = await browser.newPage();
-	const fastProblems = watchPage(fast);
-	const full = await run(fast);
-	await fast.close();
-
-	const slow = await browser.newPage();
-	const slowProblems = watchPage(slow);
-	const cdp = await slow.context().newCDPSession(slow);
-	await cdp.send('Emulation.setCPUThrottlingRate', { rate: SLOW_CPU_RATE });
-	const throttled = await run(slow);
-	await slow.close();
+	test.slow();
+	// Each page's problems, as they're found.
+	const problems: string[][] = [];
+	async function measure(slowCpu: boolean, saving = '') {
+		const page = await browser.newPage();
+		problems.push(watchPage(page));
+		if (slowCpu) {
+			const cdp = await page.context().newCDPSession(page);
+			await cdp.send('Emulation.setCPUThrottlingRate', { rate: SLOW_CPU_RATE });
+		}
+		const result = await run(page, saving);
+		await page.close();
+		return result;
+	}
+	const full = await measure(false);
+	const throttled = await measure(true);
+	const fullOffline = await measure(false, 'offline');
+	const throttledOffline = await measure(true, 'offline');
 
 	const passed = full.p95 <= TYPING_P95_MS;
 	report(
@@ -104,12 +144,27 @@ test('typing stays within budget in a 150-page script', async ({ browser }) => {
 			'| Chromium | 50th percentile | 95th percentile | Worst | 95th at start / middle / end | Script load | Limit |',
 			'|---|---|---|---|---|---|---|',
 			row('Full speed', full, `${TYPING_P95_MS} ms at the 95th percentile (enforced)`),
-			row(`CPU ${SLOW_CPU_RATE}× slower`, throttled, 'Reported, not enforced')
+			row(`CPU ${SLOW_CPU_RATE}× slower`, throttled, 'Reported, not enforced'),
+			row('Full speed, offline', fullOffline, 'Reported, not enforced'),
+			row(`CPU ${SLOW_CPU_RATE}× slower, offline`, throttledOffline, 'Reported, not enforced'),
+			'',
+			'Offline: every save fails, so each change is kept on the device as it is typed.'
 		].join('\n'),
-		{ budgetP95Ms: TYPING_P95_MS, pages: TYPING_PAGES, full, throttled }
+		{
+			budgetP95Ms: TYPING_P95_MS,
+			pages: TYPING_PAGES,
+			full,
+			throttled,
+			fullOffline,
+			throttledOffline
+		}
 	);
 
-	expect([...fastProblems, ...slowProblems], 'The page had errors').toEqual([]);
+	expect(problems.flat(), 'The page had errors').toEqual([]);
+	// Offline, nearly every change was kept on the device: at least the last two positions' keys,
+	// typed after the first save failed. Too few means saving wasn't measured.
+	for (const run of [fullOffline, throttledOffline])
+		expect(run.keptSteps, 'Changes kept on the device').toBeGreaterThanOrEqual(2 * 100);
 	// About 120 keys at each of the three positions. Too few means the measuring broke.
 	expect(full.keystrokes, 'Keystrokes measured').toBeGreaterThanOrEqual(3 * 100);
 	expect(

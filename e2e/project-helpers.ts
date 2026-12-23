@@ -53,6 +53,21 @@ export function addProject(project: {
 	});
 }
 
+/** Gives a project a saved script (story 2.6): these lines of action, as its saved copy. */
+export const addScript = (id: string, lines: string[]) =>
+	onDatabase(async (sql) => {
+		const doc = {
+			type: 'doc',
+			content: lines.map((text) => ({
+				type: 'element',
+				attrs: { type: 'action', extension: null },
+				content: [{ type: 'text', text }]
+			}))
+		};
+		await sql`insert into scripts (project_id, doc, authors, saved_version, version)
+			values (${id}, ${sql.json(doc)}, ${sql.json([])}, 0, 0)`;
+	});
+
 /** Waits for a page to finish loading before leaving it (WebKit, story 0.5). */
 export const settle = (page: Page) => page.waitForLoadState('networkidle');
 

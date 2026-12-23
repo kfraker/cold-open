@@ -1,6 +1,7 @@
 import type { Editor } from '@tiptap/core';
 import { Slice, Fragment } from '@tiptap/pm/model';
 import { NodeSelection, TextSelection } from '@tiptap/pm/state';
+import { sendableSteps } from 'prosemirror-collab';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
@@ -8,6 +9,7 @@ import type { ScriptType } from '../script-type-schema.ts';
 import { scriptType } from '../script-types.ts';
 import ScriptEditor from './ScriptEditor.svelte';
 import { pastedElement } from './script-schema.ts';
+import type { SavingEditor } from './saving.ts';
 
 // The script editor (story 2.2) in a real browser: each element's look, the current element, and
 // pasting (threat T3), through real paste events.
@@ -132,20 +134,16 @@ describe('ScriptEditor', () => {
 		expect(types()).toEqual(['action', 'sceneHeading']);
 	});
 
-	// Owner's request (2026-12-20): the page asks before leaving with changes that would be lost.
-	it('tells the page whether the script differs from the one it opened', async () => {
+	// Story 2.6: the page saves each change.
+	it('tells the page each time the script changes, and not when the cursor moves', async () => {
 		const onchange = vi.fn();
 		await render(ScriptEditor, { type: feature, label: 'Script', onelement: () => {}, onchange });
 		await expect.element(textbox).toHaveFocus();
 		expect(onchange).not.toHaveBeenCalled();
-		await userEvent.keyboard('Gone');
-		expect(onchange).toHaveBeenLastCalledWith(true);
-		await userEvent.keyboard('{Backspace}{Backspace}{Backspace}{Backspace}');
-		expect(onchange).toHaveBeenLastCalledWith(false);
-		// Moving the cursor isn't a change.
-		const calls = onchange.mock.calls.length;
+		await userEvent.keyboard('Go');
+		expect(onchange).toHaveBeenCalledTimes(2);
 		await userEvent.keyboard('{ArrowLeft}');
-		expect(onchange).toHaveBeenCalledTimes(calls);
+		expect(onchange).toHaveBeenCalledTimes(2);
 	});
 
 	it('needs no one told about changes', async () => {
@@ -360,5 +358,130 @@ describe('pastedElement', () => {
 			elements: feature.elements.filter((element) => element.id !== 'dialogue')
 		};
 		expect(pastedElement(noDialogue, 'dialogue')).toBe('action');
+	});
+});
+
+describe('a saved script (story 2.6)', () => {
+	const saved = {
+		type: 'doc',
+		content: [
+			{
+				type: 'element',
+				attrs: { type: 'sceneHeading' },
+				content: [{ type: 'text', text: 'INT. BAR' }]
+			},
+			{ type: 'element', attrs: { type: 'action' }, content: [{ type: 'text', text: 'Rain.' }] }
+		]
+	};
+
+	it('opens as saved, and keeps track of the changes the server hasn’t confirmed', async () => {
+		const onready = vi.fn<(editor: SavingEditor) => void>();
+		await render(ScriptEditor, {
+			type: feature,
+			label: 'Script',
+			onelement: () => {},
+			script: { doc: saved, version: 7, clientID: 'tab' },
+			onready
+		});
+		expect(texts()).toEqual(['INT. BAR', 'Rain.']);
+		expect(onready).toHaveBeenCalledTimes(1);
+		const view = onready.mock.calls[0]![0];
+		expect(sendableSteps(view.state)).toBeNull();
+		await userEvent.keyboard('X');
+		expect(sendableSteps(view.state)).toMatchObject({ version: 7, clientID: 'tab' });
+		// What saving dispatches reaches the editor.
+		view.dispatch(view.state.tr.insertText('!', 1));
+		expect(texts()[0]).toBe('!XINT. BAR');
+	});
+
+	it('leaves the cursor where the writer put it while the script was opening', async () => {
+		// Found in a full run: a menu opened as the script opened lost the cursor to it, and closed.
+		const button = document.createElement('button');
+		button.textContent = 'Elsewhere';
+		document.body.append(button);
+		try {
+			for (const unsent of [
+				undefined,
+				{
+					doc: JSON.stringify(saved),
+					version: 7,
+					clientID: 'tab',
+					steps: [],
+					selection: { anchor: 3, head: 3 }
+				}
+			]) {
+				button.focus();
+				const { unmount } = await render(ScriptEditor, {
+					type: feature,
+					label: 'Script',
+					onelement: () => {},
+					script: { doc: saved, version: 7, clientID: 'tab', unsent }
+				});
+				await expect.element(textbox).toBeVisible();
+				await new Promise((done) => setTimeout(done, 50));
+				expect(document.activeElement).toBe(button);
+				await unmount();
+			}
+		} finally {
+			button.remove();
+		}
+	});
+
+	it('makes the changes kept on the device again, with the cursor where it was', async () => {
+		const onready = vi.fn<(editor: SavingEditor) => void>();
+		await render(ScriptEditor, {
+			type: feature,
+			label: 'Script',
+			onelement: () => {},
+			script: {
+				doc: saved,
+				version: 7,
+				clientID: 'tab',
+				unsent: {
+					doc: JSON.stringify(saved),
+					version: 7,
+					clientID: 'tab',
+					steps: [
+						{
+							stepType: 'replace',
+							from: 16,
+							to: 16,
+							slice: { content: [{ type: 'text', text: ' Hail.' }] }
+						}
+					],
+					selection: { anchor: 22, head: 22 }
+				}
+			},
+			onready
+		});
+		expect(texts()).toEqual(['INT. BAR', 'Rain. Hail.']);
+		const view = onready.mock.calls[0]![0];
+		expect(sendableSteps(view.state)?.steps).toHaveLength(1);
+		await expect.element(textbox).toHaveFocus();
+		await userEvent.keyboard('!');
+		expect(texts()[1]).toBe('Rain. Hail.!');
+	});
+
+	it('puts the cursor at the end of the script if it was further than the script goes', async () => {
+		await render(ScriptEditor, {
+			type: feature,
+			label: 'Script',
+			onelement: () => {},
+			script: {
+				doc: saved,
+				version: 7,
+				clientID: 'tab',
+				unsent: {
+					doc: JSON.stringify(saved),
+					version: 7,
+					clientID: 'tab',
+					steps: [],
+					selection: { anchor: 500, head: -3 }
+				}
+			}
+		});
+		await expect.element(textbox).toHaveFocus();
+		const { from, to } = editor().state.selection;
+		expect([from, to]).toEqual([1, editor().state.doc.content.size - 1]);
 	});
 });

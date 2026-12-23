@@ -50,6 +50,13 @@
       "when": 1797434861410,
       "tag": "0006_projects_trash",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797978796022,
+      "tag": "0007_scripts",
+      "breakpoints": true
     }
   ]
 }

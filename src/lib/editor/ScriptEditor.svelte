@@ -3,19 +3,23 @@
 	import '@fontsource/courier-prime/400-italic.css';
 	import '@fontsource/courier-prime/700.css';
 	import '@fontsource/courier-prime/700-italic.css';
-	import { Editor, type JSONContent } from '@tiptap/core';
-	import type { Node as PmNode } from '@tiptap/pm/model';
+	import { Editor, Extension, type JSONContent } from '@tiptap/core';
+	import { TextSelection } from '@tiptap/pm/state';
+	import { Step } from '@tiptap/pm/transform';
+	import { collab } from 'prosemirror-collab';
 	import { onMount } from 'svelte';
 	import type { ScriptType } from '../script-type-schema.ts';
 	import { choose, openList, optionId, type OpenList } from './autocomplete.ts';
 	import { elementStyles } from './element-styles.ts';
 	import { currentElement, emptyScript, scriptExtensions, setElement } from './script-schema.ts';
+	import type { SavingEditor, Unsent } from './saving.ts';
 	import { elementShortcuts, isApple } from './shortcuts.ts';
 
 	// The script editor (story 2.2): a white page, US Letter, in 12pt Courier Prime, where each
 	// paragraph is one element of the script type, shown with its margins, capitals and spacing.
-	// It's built in the browser once the page has loaded. Saving comes in story 2.6. Auto-complete
-	// (story 2.5) shows its suggestions in a list under the text being completed.
+	// It's built in the browser once the page has loaded. Auto-complete (story 2.5) shows its
+	// suggestions in a list under the text being completed. Given a saved script (story 2.6), it
+	// keeps track of the changes the server hasn't confirmed, for the page to save (saving.ts).
 	type Props = {
 		/** The project's script type. */
 		type: ScriptType;
@@ -23,15 +27,20 @@
 		label: string;
 		/** Told the id of the element the cursor is in, at the start and whenever it may change. */
 		onelement: (id: string) => void;
-		/**
-		 * Told whether the script differs from the one opened, whenever it may change. Typing and then
-		 * deleting it again leaves it as opened.
-		 */
-		onchange?: (changed: boolean) => void;
-		/** The script to open; an empty one if left out. Saved scripts arrive in story 2.6. */
+		/** Told whenever the script changes. */
+		onchange?: () => void;
+		/** A script to open that isn't saved, such as the typing benchmark's; an empty one if left out. */
 		content?: JSONContent;
+		/**
+		 * The saved script to open, at its version, and this editor's id for saving (story 2.6). With
+		 * `unsent`, the changes kept on the device are
+		 * made again on it, and the cursor goes back to where it was.
+		 */
+		script?: { doc: JSONContent; version: number; clientID: string; unsent?: Unsent };
+		/** Given the editor for saving, once it's built. */
+		onready?: (editor: SavingEditor) => void;
 	};
-	let { type, label, onelement, onchange, content }: Props = $props();
+	let { type, label, onelement, onchange, content, script, onready }: Props = $props();
 
 	let mount = $state<HTMLElement>();
 	let frame = $state<HTMLElement>();
@@ -106,6 +115,21 @@
 			.run();
 	}
 
+	/**
+	 * Makes the changes kept on the device again, as unsent changes, and puts the cursor back where
+	 * it was, in view. They were made on this very script, so they apply.
+	 */
+	function restore(editor: Editor, unsent: Unsent, focus: boolean) {
+		const tr = editor.state.tr;
+		for (const json of unsent.steps) tr.step(Step.fromJSON(editor.schema, json));
+		const size = tr.doc.content.size;
+		const at = (pos: number) => tr.doc.resolve(Math.min(Math.max(pos, 0), size));
+		tr.setSelection(TextSelection.between(at(unsent.selection.anchor), at(unsent.selection.head)));
+		editor.view.dispatch(tr);
+		// Focused with the cursor where it is, in view.
+		if (focus) editor.commands.focus(null);
+	}
+
 	onMount(() => {
 		// The elements' styles come from the type, so they're added as a style sheet of their own.
 		const sheet = new CSSStyleSheet();
@@ -119,13 +143,26 @@
 		for (const face of ['', 'italic ', 'bold ', 'italic bold '])
 			// It fails only for a badly written font, as this isn't.
 			void document.fonts.load(`${face}1em "Courier Prime"`);
-		// The script as opened, set once the editor is built, before anything can be typed.
-		let opened: PmNode;
+		// Saving keeps track of the changes the server hasn't confirmed (prosemirror-collab).
+		const saving = script
+			? [
+					Extension.create({
+						name: 'saving',
+						addProseMirrorPlugins: () => [
+							collab({ version: script.version, clientID: script.clientID })
+						]
+					})
+				]
+			: [];
+		// The script takes the cursor as it opens, unless the writer has already put it somewhere,
+		// such as a menu opened while the script was still opening (found in a full run, story 2.6).
+		const free = !document.activeElement || document.activeElement === document.body;
 		editor = new Editor({
 			element: mount!,
-			extensions: scriptExtensions(type, listId),
-			content: content ?? emptyScript(type),
-			autofocus: 'start',
+			extensions: [...scriptExtensions(type, listId), ...saving],
+			content: script?.doc ?? content ?? emptyScript(type),
+			// At the start, or where the cursor was in the changes kept on the device (restore()).
+			autofocus: free && !script?.unsent ? 'start' : false,
 			editorProps: {
 				attributes: {
 					class: 'script-text',
@@ -140,11 +177,18 @@
 			onTransaction: ({ editor, transaction }) => {
 				onelement(currentElement(editor.state));
 				drawList(editor);
-				if (transaction.docChanged) onchange?.(!editor.state.doc.eq(opened));
+				if (transaction.docChanged) onchange?.();
 			}
 		});
-		opened = editor.state.doc;
+		if (script?.unsent) restore(editor, script.unsent, free);
 		onelement(currentElement(editor.state));
+		const built = editor;
+		onready?.({
+			get state() {
+				return built.state;
+			},
+			dispatch: (tr) => built.view.dispatch(tr)
+		});
 
 		return () => {
 			stopDrawing();

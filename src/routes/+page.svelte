@@ -11,6 +11,7 @@
 	import { resolve } from '$app/paths';
 	import { APP_NAME, pageTitle } from '#lib';
 	import { Button, Menu } from '#lib/components/index.ts';
+	import { forgetOtherCopies } from '#lib/editor/device-copy.ts';
 	import { fullDate, lastEdited } from '#lib/last-edited.ts';
 	import { scriptTypeName } from '#lib/script-types.ts';
 	import { cantRestoreText } from '#lib/trash.ts';
@@ -115,6 +116,10 @@
 		const tick = setInterval(() => (now = serverNow()), 60_000);
 		return () => clearInterval(tick);
 	});
+
+	// Story 2.6, threat T14: the writer's copies of unsent changes kept on this device are forgotten
+	// for any project they're no longer on.
+	onMount(() => void forgetOtherCopies(data.user.id, data.onDevice));
 
 	// The full date's tip closes with Escape until the pointer or focus moves to a card again (WCAG
 	// 1.4.13; found in review, PR #47).

@@ -7,6 +7,7 @@ import {
 	check,
 	index,
 	integer,
+	jsonb,
 	pgTable,
 	primaryKey,
 	text,
@@ -16,7 +17,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { createdAt, updatedAt, users } from './schema.ts';
 
-/** A script project. Its script, title page, notes and the rest arrive in later epics. */
+/** A script project. Its script is in `scripts`; its title page, notes and the rest arrive later. */
 export const projects = pgTable(
 	'projects',
 	{
@@ -84,5 +85,66 @@ export const projectMembers = pgTable(
 		uniqueIndex('project_members_one_co_writer_idx')
 			.on(table.projectId)
 			.where(sql`${table.role} = 'co-writer'`)
+	]
+);
+
+/**
+ * A project's script (story 2.6), saved as ProseMirror's own collaboration keeps it (spike 2.S): a
+ * saved copy of the script at `savedVersion`, and every change since in `script_changes`. Each
+ * change moves the version on by one, so the script now is the saved copy with the changes after
+ * it applied in order. A project has no row here until its script is first saved; until then it's
+ * an empty script at version 0. Deleting the project deletes its script.
+ */
+export const scripts = pgTable(
+	'scripts',
+	{
+		projectId: uuid('project_id')
+			.primaryKey()
+			.references(() => projects.id, { onDelete: 'cascade' }),
+		/** The saved copy: the script at `savedVersion`, as ProseMirror's JSON. */
+		doc: jsonb('doc').notNull(),
+		/** Who wrote what in the saved copy: stretches of it, each with its writer's id (authors.ts). */
+		authors: jsonb('authors').notNull(),
+		savedVersion: integer('saved_version').notNull(),
+		/** The script's version now: the saved copy's, plus one for each change after it. */
+		version: integer('version').notNull(),
+		updatedAt: updatedAt()
+	},
+	(table) => [
+		check(
+			'scripts_versions_check',
+			sql`0 <= ${table.savedVersion} and ${table.savedVersion} <= ${table.version}`
+		)
+	]
+);
+
+/**
+ * Changes to a script, as sent by one editor at a time: ProseMirror steps that move it on from
+ * `fromVersion` to `toVersion`, with the writer who made them. The key refuses a second set of
+ * changes from the same version, so two writers can never both build on it. Once a change is in
+ * the saved copy, it's kept a while for an editor that's catching up, then removed (projects.ts).
+ */
+export const scriptChanges = pgTable(
+	'script_changes',
+	{
+		projectId: uuid('project_id')
+			.notNull()
+			.references(() => scripts.projectId, { onDelete: 'cascade' }),
+		fromVersion: integer('from_version').notNull(),
+		toVersion: integer('to_version').notNull(),
+		/** The steps, as ProseMirror's JSON. */
+		steps: jsonb('steps').notNull(),
+		/** The editor that sent them, so it knows them as its own when they come back. */
+		clientId: text('client_id').notNull(),
+		/**
+		 * The writer who made them. Not a reference: who wrote what is a record, kept as it was even if
+		 * the account is later removed, as in the saved copy's `authors`.
+		 */
+		userId: text('user_id').notNull(),
+		createdAt: createdAt()
+	},
+	(table) => [
+		primaryKey({ name: 'script_changes_pk', columns: [table.projectId, table.fromVersion] }),
+		check('script_changes_versions_check', sql`${table.fromVersion} < ${table.toVersion}`)
 	]
 );

@@ -9,6 +9,7 @@ import { axeViolations, expect, test } from './fixtures';
 import { signIn } from './google';
 import {
 	addProject,
+	addScript,
 	clearProjects,
 	holdAction,
 	onDatabase,
@@ -371,7 +372,12 @@ test.describe('renaming and duplicating a project', () => {
 					page.getByRole('heading', { level: 1, name: 'Pilot, Take Two' })
 				).toBeVisible();
 				await expect(page.getByTestId('app-shell')).toHaveClass(/\bready\b/);
-				// Rename is in the project's menu, beside its title.
+				// Words typed just before renaming stay, and still save: renaming once rebuilt the
+				// editor from the script as last saved (story 2.6).
+				const script = page.getByRole('textbox', { name: 'Script' });
+				await script.click();
+				await page.keyboard.type('Still here.');
+				await expect(script).toHaveText('Still here.');
 				const menu = page.getByRole('button', { name: 'Project actions for Pilot, Take Two' });
 				await menu.click();
 				await page.getByRole('button', { name: 'Rename' }).click();
@@ -381,10 +387,14 @@ test.describe('renaming and duplicating a project', () => {
 				await expect(page.getByRole('heading', { level: 1, name: 'The Pilot' })).toBeVisible();
 				await expect(page).toHaveTitle('The Pilot · Cold Open');
 				await expect(dialog).toBeHidden();
+				await expect(script).toHaveText('Still here.');
 				await expect(
 					page.getByRole('button', { name: 'Project actions for The Pilot' })
 				).toBeFocused();
 				expect(await savedTitle(pilot)).toBe('The Pilot');
+				await expect(page.getByTestId('save-status')).toHaveText('Saved');
+				await page.reload();
+				await expect(script).toHaveText('Still here.');
 				expect(await axeViolations(page)).toEqual([]);
 			});
 		}
@@ -396,13 +406,14 @@ test.describe('renaming and duplicating a project', () => {
 		async ({ page }, testInfo) => {
 			const writer = reviser(testInfo.project.name);
 			await clearProjects(writer.email);
-			await addProject({
+			const pilot = await addProject({
 				title: 'Pilot',
 				owner: writer.email,
 				coWriter: PARTNER.email,
 				pageCount: 12,
 				minutesAgo: 60
 			});
+			await addScript(pilot, ['The lights come up.', 'Nobody moves.']);
 			await addProject({ title: 'The Heist', owner: writer.email, minutesAgo: 30 });
 			const cards = page.getByRole('listitem');
 			const more = (title: string) =>
@@ -491,6 +502,18 @@ test.describe('renaming and duplicating a project', () => {
 					'Pilot'
 				]);
 				expect(sent).toBe(1);
+			});
+
+			await test.step('the copy has the script, as saved (story 2.6)', async () => {
+				// Clicked, as a writer would. Going straight to its address could cut off the list's
+				// refresh after the last copy, which Firefox reports as an error (story 2.6).
+				await page.getByRole('link', { name: 'Pilot (copy)' }).first().click();
+				await expect(page.getByTestId('app-shell')).toHaveClass(/\bready\b/);
+				await expect(page.getByRole('textbox', { name: 'Script' })).toHaveText(
+					'The lights come up.Nobody moves.'
+				);
+				await page.goBack();
+				await expect(more('Pilot')).toBeVisible();
 			});
 		}
 	);
