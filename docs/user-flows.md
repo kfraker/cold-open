@@ -20,9 +20,7 @@ Every goal a person can achieve in Cold Open, and the devices each one must be p
 | F36 | Switch theme and collapse or open the side panels, and find them as I left them | D, P | 1.1 | Covered |
 | F37 | Choose a look when I first sign in, change it from Settings, and see it on my other devices | D, P | 1.1, 1.3 | Covered |
 
-F05 until story 2.6: the new project opens in the editor on an empty script, ready to write its first scene heading, but nothing typed is saved yet (the top bar says so). Saving, and finding the script as it was left, are tested by 2.6 and 2.7.
-
-F07 until Epics 2 and 6: a copy has the title, script type and page count, which is all a project has so far. Copying the script, title page, notes and cards is tested by the stories that add them (2.6, 6.1, 6.5, 6.6).
+F07 until Epic 6: a copy has the title, script type, page count and script, which is all a project has so far. Copying the title page, notes and cards is tested by the stories that add them (6.1, 6.5, 6.6).
 
 F08 until story 9.4: a project deleted over 30 days ago is gone from Recently deleted and can't be restored, and the unit tests prove the cleanup removes it for good. The scheduled job that runs the cleanup each day arrives in 9.4, which tests it.
 
@@ -35,7 +33,8 @@ F36 on phones: the side panels are drawers that open over the page, and they alw
 | F10 | Change the current element by shortcut, menu or phone picker | D, P | 2.4, 2.9 | desktop: covered, phone: gap |
 | F11 | Pick a character, location or time of day from auto-complete | D, P | 2.5, 2.9 | Covered |
 | F12 | Undo and redo changes | D, P | 2.8 | Gap |
-| F13 | See my work saved automatically, with the save status | D, P | 2.6 | Gap |
+| F13 | See my work saved automatically, with the save status | D, P | 2.6 | Covered |
+| F48 | Keep writing when my sign-in ends, sign in again, and find every change saved | D, P | 2.6 | Covered |
 | F47 | Be asked before leaving a script with unsaved changes, so one click never loses work | D, P | owner's request (2026-12-20), 2.6 | Covered |
 | F14 | Keep writing with no connection, and have it sync when I'm back | D, P | 2.7 | Gap |
 | F15 | Reopen after a reload or crashed tab and find nothing lost | D, P | 2.7 | Gap |
@@ -154,8 +153,16 @@ Imports are desktop only for v1.0.0: script files are rarely on a phone, and pho
 **F11** Pick a character, location or time of day from auto-complete
 - `editor.e2e.ts › I pick a location and a time of day, and a character and their extension, from auto-complete`
 
+**F13** See my work saved automatically, with the save status
+- `saving.e2e.ts › a copy on this device that can’t be rebuilt doesn’t stop my script opening as saved`
+- `saving.e2e.ts › my script is saved as I write, and the top bar says how saving is going`
+
+**F48** Keep writing when my sign-in ends, sign in again, and find every change saved
+- `saving.e2e.ts › my changes wait on this device, and save once I sign in again, back where I was`
+- `saving.e2e.ts › taken off the project meanwhile, nothing is sent, and the device forgets my copy (T14)`
+
 **F47** Be asked before leaving a script with unsaved changes, so one click never loses work
 - `editor.e2e.ts › I am asked before leaving a script with unsaved changes, so one click never loses my work`
 
 ## Summary
-**26 of 90 flow-by-device pairs covered (29%).** 12 of 47 flows are covered on every device they need.
+**30 of 92 flow-by-device pairs covered (33%).** 14 of 48 flows are covered on every device they need.

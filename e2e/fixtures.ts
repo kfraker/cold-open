@@ -22,8 +22,20 @@ export function watchPage(page: Page): string[] {
 	page.on('console', (message) => {
 		// Chromium and WebKit also log every error response and failed request to the console.
 		// The handlers below already record those, with the address, so this would only repeat them.
-		if (message.type() === 'error' && !message.text().startsWith('Failed to load resource'))
-			problems.push(`Console error: ${message.text()}`);
+		if (message.type() !== 'error' || message.text().startsWith('Failed to load resource')) return;
+		const at = problems.push(`Console error: ${message.text()}`) - 1;
+		// Firefox shows a logged object only as "JSHandle@object", so this asks the page what it was
+		// (story 2.6), if the page is still there to ask.
+		const [logged] = message.args();
+		if (message.text().startsWith('JSHandle@') && logged)
+			void logged
+				.evaluate((value) =>
+					value instanceof Error ? `${value.name}: ${value.message}` : JSON.stringify(value)
+				)
+				.then(
+					(text) => (problems[at] = `Console error: ${text}`),
+					() => undefined
+				);
 	});
 	page.on('requestfailed', (request) => {
 		const reason = request.failure()?.errorText ?? 'unknown';

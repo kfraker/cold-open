@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	HOME_PATH,
 	isOpenAuthPath,
+	isApiPath,
 	isPublicPath,
 	needsWelcome,
 	NOT_ALLOWED,
@@ -27,6 +28,14 @@ describe('isPublicPath', () => {
 	it('keeps every other page private, including look-alike paths', () => {
 		for (const path of ['/', '/projects', '/sign-out', '/sign-in-elsewhere', '/api', '/mockupsx'])
 			expect(isPublicPath(path), path).toBe(false);
+	});
+});
+
+describe('isApiPath', () => {
+	it('is true for addresses for the app’s own code, such as saving a script (story 2.6)', () => {
+		expect(isApiPath('/api/projects/1/script')).toBe(true);
+		for (const path of ['/', '/projects/1', '/api', '/apiary'])
+			expect(isApiPath(path), path).toBe(false);
 	});
 });
 

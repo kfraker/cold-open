@@ -4,7 +4,7 @@ import { getAuthTables } from 'better-auth/db';
 import { getTableColumns } from 'drizzle-orm';
 import { getTableConfig } from 'drizzle-orm/pg-core';
 import { describe, expect, it } from 'vitest';
-import { projectMembers, projects } from './project-tables.ts';
+import { projectMembers, projects, scriptChanges, scripts } from './project-tables.ts';
 import * as schema from './schema';
 
 /** Our table for each Better Auth model (the adapter's `usePlural`). */
@@ -90,5 +90,33 @@ describe('projects (story 1.5)', () => {
 			'projects_page_count_check',
 			'projects_title_check'
 		]);
+	});
+});
+
+describe('scripts (story 2.6)', () => {
+	const references = (table: Parameters<typeof getTableConfig>[0]) =>
+		getTableConfig(table).foreignKeys.map((foreignKey) => {
+			const reference = foreignKey.reference();
+			return {
+				columns: reference.columns.map((c) => c.name),
+				table: reference.foreignTable,
+				onDelete: foreignKey.onDelete
+			};
+		});
+
+	it('go with their project, and their changes with them', () => {
+		expect(references(scripts)).toEqual([
+			{ columns: ['project_id'], table: projects, onDelete: 'cascade' }
+		]);
+		expect(references(scriptChanges)).toEqual([
+			{ columns: ['project_id'], table: scripts, onDelete: 'cascade' }
+		]);
+	});
+
+	it('declare versions that only move on, and one set of changes from each version', () => {
+		expect(getTableConfig(scripts).checks.map((c) => c.name)).toEqual(['scripts_versions_check']);
+		const changes = getTableConfig(scriptChanges);
+		expect(changes.checks.map((c) => c.name)).toEqual(['script_changes_versions_check']);
+		expect(changes.primaryKeys.map((key) => key.getName())).toEqual(['script_changes_pk']);
 	});
 });

@@ -25,6 +25,15 @@ export function isPublicPath(pathname: string): boolean {
 }
 
 /**
+ * Addresses for the app's own code rather than for pages, such as saving a script (story 2.6).
+ * Signed out, they answer 401 rather than sending the browser to the sign-in page, so the code that
+ * called them can tell.
+ */
+export function isApiPath(pathname: string): boolean {
+	return pathname.startsWith('/api/');
+}
+
+/**
  * A page address that's safe to send a writer to after signing in: a path on this site, never
  * another site. Anything else gives the project list, so a crafted sign-in link can't send someone
  * to a look-alike site (an open redirect).

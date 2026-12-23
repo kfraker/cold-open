@@ -69,8 +69,7 @@
         }
       ],
       "notes": [
-        "F05 until story 2.6: the new project opens in the editor on an empty script, ready to write its first scene heading, but nothing typed is saved yet (the top bar says so). Saving, and finding the script as it was left, are tested by 2.6 and 2.7.",
-        "F07 until Epics 2 and 6: a copy has the title, script type and page count, which is all a project has so far. Copying the script, title page, notes and cards is tested by the stories that add them (2.6, 6.1, 6.5, 6.6).",
+        "F07 until Epic 6: a copy has the title, script type, page count and script, which is all a project has so far. Copying the title page, notes and cards is tested by the stories that add them (6.1, 6.5, 6.6).",
         "F08 until story 9.4: a project deleted over 30 days ago is gone from Recently deleted and can't be restored, and the unit tests prove the cleanup removes it for good. The scheduled job that runs the cleanup each day arrives in 9.4, which tests it.",
         "F36 on phones: the side panels are drawers that open over the page, and they always start closed instead of being remembered, so the page is never covered when the app opens. The phone test proves the theme is remembered, and that the drawers open and close by touch and start closed after a reload."
       ]
@@ -105,6 +104,12 @@
         {
           "id": "F13",
           "name": "See my work saved automatically, with the save status",
+          "devices": ["desktop", "phone"],
+          "stories": "2.6"
+        },
+        {
+          "id": "F48",
+          "name": "Keep writing when my sign-in ends, sign in again, and find every change saved",
           "devices": ["desktop", "phone"],
           "stories": "2.6"
         },

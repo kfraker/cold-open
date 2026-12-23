@@ -71,6 +71,15 @@ export const scriptwriter = (browser: string) => ({
 	name: 'Script Writer'
 });
 
+/**
+ * A writer whose script is saved as they write (story 2.6), one per browser, kept apart from the
+ * others so their projects never mix. Signed in once by accounts.setup.ts.
+ */
+export const autosaver = (browser: string) => ({
+	email: `autosave-${browser}@example.com`,
+	name: 'Saving Writer'
+});
+
 export const E2E_SETTINGS = {
 	APP_ENV: 'sandbox',
 	DATABASE_URL: `postgres://ci@127.0.0.1:${TEST_DATABASE_PORT}/cold_open_sandbox`,
@@ -86,7 +95,8 @@ export const E2E_SETTINGS = {
 		...BROWSERS.map(creator),
 		...BROWSERS.map(reviser),
 		...BROWSERS.map(remover),
-		...BROWSERS.map(scriptwriter)
+		...BROWSERS.map(scriptwriter),
+		...BROWSERS.map(autosaver)
 	]
 		.map((a) => a.email)
 		.join(', ')

@@ -11,6 +11,7 @@ import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import postgres from 'postgres';
 import { signInWithoutBrowser } from './google.ts';
 import {
+	autosaver,
 	BROWSERS,
 	creator,
 	E2E_SETTINGS,
@@ -38,7 +39,8 @@ for (const account of [
 	...BROWSERS.map(creator),
 	...BROWSERS.map(reviser),
 	...BROWSERS.map(remover),
-	...BROWSERS.map(scriptwriter)
+	...BROWSERS.map(scriptwriter),
+	...BROWSERS.map(autosaver)
 ]) {
 	test(`${account.email} has signed in once`, async ({ playwright }) => {
 		const request = await playwright.request.newContext({ baseURL: E2E_SETTINGS.BETTER_AUTH_URL });

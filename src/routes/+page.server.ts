@@ -10,15 +10,20 @@ import type { Actions, PageServerLoad } from './$types';
 // page comes back here with `?deleted=<id>`, and the list then says so, offering Undo, as it does
 // for one deleted from its card.
 export const load: PageServerLoad = async ({ locals, url }) => {
-	const [trashed, projects] = await Promise.all([
+	const [trashed, projects, onDevice] = await Promise.all([
 		locals.projects!.trashed(),
-		locals.projects!.list()
+		locals.projects!.list(),
+		locals.projects!.onDevice()
 	]);
 	const deletedId = url.searchParams.get('deleted');
 	const deleted = trashed.find(({ id }) => id === deletedId);
 	return {
-		user: { name: locals.user!.name, email: locals.user!.email },
+		user: { id: locals.user!.id, name: locals.user!.name, email: locals.user!.email },
 		projects,
+		// Story 2.6, threat T14: the writer's copies of unsent changes kept on the device are for
+		// these projects only, including a co-writer's in Recently deleted (code review). Any other
+		// is for a project they're no longer on, and is forgotten.
+		onDevice,
 		trashCount: trashed.length,
 		deleted: deleted ? { id: deleted.id, title: deleted.title } : null,
 		now: Date.now()

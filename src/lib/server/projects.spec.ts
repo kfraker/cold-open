@@ -496,7 +496,10 @@ describe('the database itself', () => {
 // words in comments.
 describe('the project tables', () => {
 	const IMPORTS_TABLES = /project-tables/;
-	const SQL = [/\bproject_members\b/, /\b(?:from|into|update|join|table)\s+"?projects\b/i];
+	const SQL = [
+		/\b(?:project_members|script_changes)\b/,
+		/\b(?:from|into|update|join|table)\s+"?(?:projects|scripts)\b/i
+	];
 	const withoutComments = (code: string) =>
 		code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:\\])\/\/.*$/gm, '$1');
 	const reachesDirectly = (code: string) => {
@@ -508,6 +511,7 @@ describe('the project tables', () => {
 	const ALLOWED = [
 		'src/lib/server/projects.ts',
 		'src/lib/server/projects.spec.ts',
+		'src/lib/server/project-scripts.spec.ts',
 		'src/lib/server/db/project-tables.ts',
 		'src/lib/server/db/schema.spec.ts'
 	];
@@ -529,7 +533,9 @@ describe('the project tables', () => {
 			"const { projectMembers } = await import('./db/project-tables');",
 			'sql`select * from projects`',
 			'sql`update "projects" set title = ${title}`',
-			"client.unsafe('delete from project_members')"
+			"client.unsafe('delete from project_members')",
+			'sql`insert into scripts values (${id})`',
+			'sql`select * from script_changes`'
 		])
 			expect(reachesDirectly(code), code).toBe(true);
 		for (const code of [

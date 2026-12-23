@@ -1,4 +1,4 @@
-import { redirect } from '@sveltejs/kit';
+import { json, redirect } from '@sveltejs/kit';
 import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
 import { sequence } from '@sveltejs/kit/hooks';
 import { getRequestEvent } from '$app/server';
@@ -30,6 +30,7 @@ import { projectsFor, type Database } from '#lib/server/projects.ts';
 import * as schema from '#lib/server/db/schema.ts';
 import { assertSettings, driverUrl } from '#lib/server/settings.ts';
 import {
+	isApiPath,
 	isOpenAuthPath,
 	isPublicPath,
 	needsWelcome,
@@ -104,7 +105,10 @@ const signIn: Handle = async ({ event, resolve }) => {
 	// Story 1.4: the only way pages reach projects, as this writer.
 	event.locals.projects = session ? projectsFor(db, session.user, allowedEmails) : null;
 
-	if (!session && !isPublicPath(pathname)) redirect(303, signInUrl(pathname + event.url.search));
+	if (!session && !isPublicPath(pathname)) {
+		if (isApiPath(pathname)) return json({ message: 'Signed out' }, { status: 401 });
+		redirect(303, signInUrl(pathname + event.url.search));
+	}
 	// Already signed in (perhaps in another tab): straight on to the page sign-in would go to.
 	if (session && pathname === SIGN_IN_PATH)
 		redirect(303, returnPath(event.url.searchParams.get('returnTo')));
