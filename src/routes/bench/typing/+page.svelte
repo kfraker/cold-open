@@ -12,27 +12,39 @@
 	// editor (ScriptEditor), as on a project's page, including the element shown as it changes.
 	// With `?saving=offline` (story 2.6) it also saves as a project's page does, with every save
 	// failing as if offline, so each change is kept on the device as it's typed: the costliest case.
+	// With `?saving=online` (story 2.7) it saves as a project's page does to a server that takes
+	// every save, keeping each change on the device before it's sent, as writers' changes are.
 	const feature = scriptType('feature')!;
 	let content = $state<JSONContent>();
 	let element = $state('');
 	let status = $state('Loading the sample script…');
-	let offline = $state(false);
-	let saving = $state('');
+	/** How it saves, if at all. */
+	let saving = $state<'offline' | 'online' | ''>('');
+	let saveStatus = $state('');
 	let saver: Saver | undefined;
 
-	/** Saving, as on a project's page, but never reaching a server. */
+	/** Saving, as on a project's page, but never reaching a real server. */
 	function ready(editor: SavingEditor) {
+		const offline = () => Promise.reject(new TypeError('Offline (typing benchmark)'));
+		// A server that takes every save after a moment, as a quick one would.
+		let version = 0;
+		const server = async (save: { steps: unknown[] }) => {
+			await new Promise((done) => setTimeout(done, 20));
+			version += save.steps.length;
+			return Response.json({ result: 'saved', version });
+		};
 		saver = new Saver({
 			editor,
 			clientID: 'bench',
 			base: { doc: editor.state.doc, version: 0 },
-			send: () => Promise.reject(new TypeError('Offline (typing benchmark)')),
-			online: () => false,
+			send: saving === 'online' ? server : offline,
+			fetchLatest: offline,
+			online: () => saving === 'online',
 			keep: (copy) =>
 				copy
 					? keepCopy({ ...copy, userId: 'bench', projectId: 'bench' })
 					: forgetCopy('bench', 'bench'),
-			onstatus: (next) => (saving = next)
+			onstatus: (next) => (saveStatus = next)
 		});
 	}
 
@@ -48,7 +60,8 @@
 		import('./bench.ts').then(async ({ sampleContent, exposeControls }) => {
 			await document.fonts.ready;
 			const sample = sampleContent(requestedPages());
-			offline = new URLSearchParams(location.search).get('saving') === 'offline';
+			const asked = new URLSearchParams(location.search).get('saving');
+			saving = asked === 'offline' || asked === 'online' ? asked : '';
 			const start = performance.now();
 			content = sample.content;
 			await tick();
@@ -80,10 +93,10 @@
 	<p>A test page for the automated typing-speed check. It isn't part of the app.</p>
 	<p role="status" data-testid="bench-status">{status}</p>
 	<p>Element: {element}</p>
-	{#if offline}
-		<p data-testid="bench-saving">Saving: {saving || 'nothing typed yet'}</p>
+	{#if saving}
+		<p data-testid="bench-saving">Saving: {saveStatus || 'nothing typed yet'}</p>
 	{/if}
-	{#if content && offline}
+	{#if content && saving}
 		<ScriptEditor
 			type={feature}
 			label="Sample script"

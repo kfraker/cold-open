@@ -69,10 +69,23 @@ export async function readCopy(userId: string, projectId: string): Promise<Devic
 			'readonly',
 			(store) => store.get([userId, projectId]) as IDBRequest<DeviceCopy | undefined>
 		);
-		return copy && typeof copy.doc === 'string' && Array.isArray(copy.steps) ? copy : undefined;
+		return copy &&
+			typeof copy.doc === 'string' &&
+			Array.isArray(copy.steps) &&
+			(copy.merged === undefined || isMerged(copy.merged)) &&
+			(copy.saved === undefined ||
+				(Number.isInteger(copy.saved) && copy.saved >= 0 && copy.saved <= copy.steps.length))
+			? copy
+			: undefined;
 	} catch {
 		return undefined;
 	}
+}
+
+/** Whether a merge kept with a copy reads as one: a list of the text it lost. */
+function isMerged(merged: unknown): boolean {
+	const lost = (merged as { lost?: unknown } | null)?.lost;
+	return Array.isArray(lost) && lost.every((piece) => typeof piece === 'string');
 }
 
 /**

@@ -141,8 +141,9 @@
 		// later reflows the whole script. The first bold suggestion did, mid-name (344 ms on a
 		// 150-page script with the CPU 4× slower, typing benchmark, story 2.5).
 		for (const face of ['', 'italic ', 'bold ', 'italic bold '])
-			// It fails only for a badly written font, as this isn't.
-			void document.fonts.load(`${face}1em "Courier Prime"`);
+			// It fails if the connection drops while the script opens (story 2.7): the face then loads
+			// when it's first used, once the connection is back. That was an unhandled error.
+			document.fonts.load(`${face}1em "Courier Prime"`).catch(() => {});
 		// Saving keeps track of the changes the server hasn't confirmed (prosemirror-collab).
 		const saving = script
 			? [

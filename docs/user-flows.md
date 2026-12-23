@@ -39,6 +39,7 @@ F36 on phones: the side panels are drawers that open over the page, and they alw
 | F14 | Keep writing with no connection, and have it sync when I'm back | D, P | 2.7 | Gap |
 | F15 | Reopen after a reload or crashed tab and find nothing lost | D, P | 2.7 | Gap |
 | F16 | Write offline while another tab or device changes the script, and find both merged | D, P | 2.7 | Gap |
+| F49 | Open the app and my scripts with no connection, and keep writing | D, P | 2.13 | Gap |
 | F44 | Make text bold, italic or underlined | D, P | 2.11 | Gap |
 | F45 | Find text in the script and replace it, one match or all at once | D, P | 2.12 | Gap |
 

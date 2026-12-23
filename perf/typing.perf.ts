@@ -8,8 +8,10 @@ import { ms, report } from './summary';
 // - Chromium at full speed fails the build when the 95th percentile is over the budget.
 // - The same run with the CPU 4× slower (a budget laptop or mid-range phone) is reported in the
 //   run summary, not enforced, as decided after the spike.
-// - Both again while saving fails as if offline (story 2.6), so each change is also kept on the
-//   device as it's typed, are reported, not enforced.
+// - Since story 2.7 both save as the app does, to a quick fake server, each change kept on the
+//   device before it's sent.
+// - Both again while saving fails as if offline (story 2.6), so each change is kept on the device
+//   as it's typed and never sent, are reported, not enforced.
 
 interface Stats {
 	keystrokes: number;
@@ -55,7 +57,7 @@ async function run(page: Page, saving = '') {
 	await page.goto(`/bench/typing?pages=${TYPING_PAGES}${saving && `&saving=${saving}`}`);
 	await expect(page.getByTestId('bench-status')).toContainText('loaded in', { timeout: 60_000 });
 	const loadMs = await page.evaluate(() => window.__typingBench.loadMs);
-	if (saving) {
+	if (saving === 'offline') {
 		// A first change, and the save after it fails: from then on each change is kept at once.
 		await page.evaluate(() => window.__typingBench.cursorAt(0.5));
 		await page.keyboard.type('.');
@@ -64,30 +66,34 @@ async function run(page: Page, saving = '') {
 	const positions: Record<string, Stats> = {};
 	for (const [name, fraction] of POSITIONS) positions[name] = await typeAt(page, fraction);
 	const all = Object.values(positions).flatMap((s) => s.samples);
+	// Online, everything typed reached the fake server: saving was measured.
+	if (saving === 'online')
+		await expect(page.getByTestId('bench-saving')).toHaveText('Saving: saved', { timeout: 10_000 });
 	// Offline, the changes were kept on the device as typed: the steps in its copy, to check.
-	const keptSteps = saving
-		? await page.evaluate(
-				() =>
-					new Promise<number>((resolve, reject) => {
-						const open = indexedDB.open('cold-open');
-						open.onerror = () => reject(open.error);
-						open.onsuccess = () => {
-							try {
-								const get = open.result
-									.transaction('unsent')
-									.objectStore('unsent')
-									.get(['bench', 'bench']);
-								get.onerror = () => reject(get.error);
-								get.onsuccess = () =>
-									resolve((get.result as { steps: unknown[] } | undefined)?.steps.length ?? 0);
-							} catch (error) {
-								// Nothing was ever kept: the store isn't there.
-								reject(error);
-							}
-						};
-					})
-			)
-		: 0;
+	const keptSteps =
+		saving === 'offline'
+			? await page.evaluate(
+					() =>
+						new Promise<number>((resolve, reject) => {
+							const open = indexedDB.open('cold-open');
+							open.onerror = () => reject(open.error);
+							open.onsuccess = () => {
+								try {
+									const get = open.result
+										.transaction('unsent')
+										.objectStore('unsent')
+										.get(['bench', 'bench']);
+									get.onerror = () => reject(get.error);
+									get.onsuccess = () =>
+										resolve((get.result as { steps: unknown[] } | undefined)?.steps.length ?? 0);
+								} catch (error) {
+									// Nothing was ever kept: the store isn't there.
+									reject(error);
+								}
+							};
+						})
+				)
+			: 0;
 	return {
 		keptSteps,
 		loadMs,
@@ -128,8 +134,8 @@ test('typing stays within budget in a 150-page script', async ({ browser }) => {
 		await page.close();
 		return result;
 	}
-	const full = await measure(false);
-	const throttled = await measure(true);
+	const full = await measure(false, 'online');
+	const throttled = await measure(true, 'online');
 	const fullOffline = await measure(false, 'offline');
 	const throttledOffline = await measure(true, 'offline');
 
@@ -148,7 +154,7 @@ test('typing stays within budget in a 150-page script', async ({ browser }) => {
 			row('Full speed, offline', fullOffline, 'Reported, not enforced'),
 			row(`CPU ${SLOW_CPU_RATE}× slower, offline`, throttledOffline, 'Reported, not enforced'),
 			'',
-			'Offline: every save fails, so each change is kept on the device as it is typed.'
+			'Every run saves as the app does, keeping each change on the device before it is sent. Offline: every save fails, so each change is kept and never sent.'
 		].join('\n'),
 		{
 			budgetP95Ms: TYPING_P95_MS,

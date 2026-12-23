@@ -2,13 +2,18 @@
 // pauses, as ProseMirror's own collaboration does (spike 2.S). The server takes changes built on
 // its latest version; if another editor's came first, it answers with those, and this builds on
 // them and sends again. Every request has a time limit, and a failed one is tried again with a
-// growing wait, so a lost answer never leaves changes unsent. Until the server confirms them,
-// changes that couldn't be sent are kept on the device, so they survive going offline, the sign-in
-// running out, or leaving the page, and are sent when the script is next opened here.
+// growing wait, so a lost answer never leaves changes unsent.
+//
+// Story 2.7: every change is kept on the device before it's sent, until the server confirms it, so
+// changes survive going offline, the sign-in running out, leaving the page, a reload or a crashed
+// tab, and are sent when the script is next opened here. When the server's copy has changed too,
+// the editor builds on its changes; what that can't keep (text typed into lines deleted elsewhere)
+// is listed for the writer, and a snapshot of the server's copy is saved first (merge.ts).
 import type { Node as PmNode } from '@tiptap/pm/model';
 import type { EditorState, Transaction } from '@tiptap/pm/state';
 import { Step } from '@tiptap/pm/transform';
 import { receiveTransaction, sendableSteps } from 'prosemirror-collab';
+import { capLost, diffSteps, lostInMerge } from './merge.ts';
 import { MAX_STEPS } from './script-doc.ts';
 
 /**
@@ -16,9 +21,8 @@ import { MAX_STEPS } from './script-doc.ts';
  * `offline`: the network is down; they're sent once it's back. `retrying`: the server didn't
  * answer, or had a problem; they're sent again shortly. `signed-out`: the sign-in has ended; they're
  * sent once the writer signs in again. `no-access`: the writer is no longer on the project, so
- * nothing is sent (threat T14). `stuck`: the server can't take them as they are (they were built on
- * a version it no longer keeps, or don't fit the script); they're kept on the device for story 2.7
- * to merge.
+ * nothing is sent (threat T14). `stuck`: the server can't take them as they are (they don't fit
+ * the script); they're kept on the device, and sent again after the next change.
  */
 export type SaveStatus =
 	'saved' | 'saving' | 'offline' | 'retrying' | 'signed-out' | 'no-access' | 'stuck';
@@ -53,19 +57,39 @@ export interface Base {
 /** What's kept on the device while changes are unsent: enough to rebuild the editor as it was. */
 export interface Unsent {
 	/**
-	 * The script as the server last confirmed it, as ProseMirror's JSON in text, and its version.
-	 * Text, made once for each version, as it's kept with every change while saving is held up:
-	 * making and copying a 150-page script's JSON each time doubled the time from a key to the
-	 * screen with the CPU 4× slower (typing benchmark, story 2.6).
+	 * A version of the script the server confirmed, as ProseMirror's JSON in text, and its version.
+	 * Text, made again only while the writer pauses, as it's kept with every change: making and
+	 * copying a 150-page script's JSON each time doubled the time from a key to the screen with the
+	 * CPU 4× slower (typing benchmark, stories 2.6 and 2.7).
 	 */
 	doc: string;
 	version: number;
 	/** The editor's id, so its changes are known as its own if they reached the server after all. */
 	clientID: string;
-	/** The unsent changes, as ProseMirror's JSON. */
+	/**
+	 * The editor's changes since that version, as ProseMirror's JSON: those it hasn't sent, after
+	 * any the server has confirmed since the text was made, which it knows as this editor's own
+	 * when they come back.
+	 */
 	steps: unknown[];
+	/**
+	 * How many of the first steps the server has confirmed. Story 2.7: if the server no longer keeps
+	 * the changes after this version, these are known to be in its copy, not sent again (code
+	 * review: they were saved twice).
+	 */
+	saved?: number;
 	/** Where the cursor was. */
 	selection: { anchor: number; head: number };
+	/**
+	 * The changes were merged with the server's, and a snapshot of its copy is saved with the next
+	 * save (story 2.7): with what the merge lost, to list for the writer once it's saved.
+	 */
+	merged?: Merged;
+}
+
+/** A merge waiting for its snapshot to be saved: what it lost, to list for the writer. */
+export interface Merged {
+	lost: string[];
 }
 
 /** The editor, as saving needs it. */
@@ -79,6 +103,11 @@ export interface SaveRequest {
 	version: number;
 	clientID: string;
 	steps: unknown[];
+	/**
+	 * These changes were merged with others: the server saves its copy as a snapshot before taking
+	 * them, with what the merge lost (story 2.7).
+	 */
+	snapshot?: Merged;
 }
 
 export interface SaverOptions {
@@ -88,6 +117,11 @@ export interface SaverOptions {
 	/** Sends a save, and gives the server's answer. */
 	send: (save: SaveRequest, signal: AbortSignal) => Promise<Response>;
 	/**
+	 * Fetches the script as the server has it now, as `{doc, version}`: for when the changes this
+	 * one's are built on were folded into the server's saved copy while it was offline (story 2.7).
+	 */
+	fetchLatest: (signal: AbortSignal) => Promise<Response>;
+	/**
 	 * Keeps the unsent changes on the device, or forgets them (null). Says whether it worked: a
 	 * browser with no room, or in a mode that keeps nothing, can't keep them.
 	 */
@@ -96,6 +130,15 @@ export interface SaverOptions {
 	onstatus: (status: SaveStatus, kept: boolean) => void;
 	/** Whether the editor was rebuilt from changes kept on the device, which are forgotten once sent. */
 	kept?: boolean;
+	/** A merge whose snapshot wasn't saved yet, as kept on the device. */
+	merged?: Merged;
+	/** How many of the unsent changes, rebuilt from the device, the server had confirmed. */
+	saved?: number;
+	/**
+	 * Told once a merge's snapshot is saved, with the text the merge couldn't keep, which the writer
+	 * is shown (decision log, 2026-12-18). Not told of a merge that lost nothing.
+	 */
+	onlost?: (lost: string[]) => void;
 	/** Whether the browser thinks it's online. */
 	online?: () => boolean;
 	/** How long typing pauses before saving. */
@@ -128,6 +171,13 @@ export function saveRequest(save: SaveRequest, signal: AbortSignal, hidden: bool
 	};
 }
 
+/**
+ * The most changes of its own the server confirmed that a device copy builds on, after its base:
+ * far fewer than the server keeps after folding (KEEP_AFTER_FOLD, 1,000), so the server still has
+ * the copy's base even if others write meanwhile.
+ */
+export const SINCE_MAX = 200;
+
 /** The waits before retrying: 1, 2, 4, 8 and 16 seconds, then every 30. */
 export const BACKOFF = [1000, 2000, 4000, 8000, 16000, 30000] as const;
 
@@ -135,16 +185,25 @@ export const BACKOFF = [1000, 2000, 4000, 8000, 16000, 30000] as const;
 type Outcome =
 	| { kind: 'saved'; version: number }
 	| { kind: 'behind'; version: number; steps: unknown[]; clientIDs: string[] }
+	| { kind: 'latest'; version: number; doc: unknown }
 	| { kind: 'gone' | 'invalid' | 'signed-out' | 'no-access' | 'offline' | 'retrying' };
+
+/** The editor id given to changes worked out between two copies, which no editor has. */
+const BETWEEN_COPIES = '';
 
 /** Statuses that stop saving until something changes: the writer signs in, or for good. */
 const BLOCKED: ReadonlySet<SaveStatus> = new Set(['signed-out', 'no-access', 'stuck']);
 
 export class Saver {
-	#options: Required<SaverOptions>;
+	#options: Required<Omit<SaverOptions, 'merged' | 'saved'>>;
 	#base: Base;
-	/** The base as kept on the device, made when first needed. */
-	#baseJSON: { doc: PmNode; text: string } | undefined;
+	/**
+	 * A base as kept on the device, as text, made again only once all is saved, while the writer
+	 * pauses: `since` are this editor's own changes the server confirmed after it, which lead to the
+	 * base now. Changes from anyone else make it again at once, as they'd otherwise be sent back as
+	 * this editor's.
+	 */
+	#copied: { text: string; version: number; since: unknown[] } | undefined;
 	#status: SaveStatus = 'saved';
 	#kept = false;
 	#running = false;
@@ -156,7 +215,21 @@ export class Saver {
 	#waiting: ((saved: boolean) => void)[] = [];
 	#keeping: Promise<void> | undefined;
 	#keepAgain = false;
+	/** The unsent changes have changed since they were last kept on the device. */
+	#dirty = false;
 	#destroyed = false;
+	/**
+	 * Some unsent changes were held up (kept on the device while they couldn't be sent, or from an
+	 * earlier visit): merging them with others' saves a snapshot first.
+	 */
+	#heldUp: boolean;
+	/** A merge whose snapshot is sent with the next save. */
+	#merged: Merged | undefined;
+	/**
+	 * How many of the first unsent changes, rebuilt from the device, the server had confirmed, until
+	 * it answers a save: they're in its copy, whatever it keeps of its changes.
+	 */
+	#savedAhead: number;
 
 	constructor(options: SaverOptions) {
 		this.#options = {
@@ -165,19 +238,27 @@ export class Saver {
 			timeout: 10_000,
 			backoff: BACKOFF,
 			kept: false,
+			onlost: () => {},
 			...options
 		};
 		this.#base = options.base;
 		this.#kept = this.#options.kept;
+		this.#heldUp = this.#options.kept;
+		this.#merged = options.merged && { lost: capLost(options.merged.lost) };
+		this.#savedAhead = options.saved ?? 0;
 	}
 
 	get status(): SaveStatus {
 		return this.#status;
 	}
 
-	/** Whether any change isn't confirmed by the server yet. */
+	/** Whether any change isn't confirmed by the server yet, or a merge's snapshot isn't saved. */
 	get unsaved(): boolean {
-		return this.#status !== 'saved' || sendableSteps(this.#options.editor.state) !== null;
+		return (
+			this.#status !== 'saved' ||
+			sendableSteps(this.#options.editor.state) !== null ||
+			this.#merged !== undefined
+		);
 	}
 
 	/** The script changed in the editor: saves about a second after typing pauses. */
@@ -185,10 +266,11 @@ export class Saver {
 		// Threat T14: someone taken off the project keeps nothing more on the device.
 		if (this.#destroyed || this.#status === 'no-access') return;
 		if (!sendableSteps(this.#options.editor.state)) return;
-		// While saving is held up, each change is kept on the device at once, so even the last one
-		// survives the page closing (found in testing: one typed just before a reload was lost).
+		// Each change is kept on the device at once, before it's sent, so even the last one survives
+		// the page closing or the tab crashing (story 2.7).
+		this.#dirty = true;
+		void this.#keep();
 		if (BLOCKED.has(this.#status) || this.#retryTimer) {
-			void this.#keep();
 			// Stuck, a change may be what fixes it, such as deleting a paste that made the script too
 			// long: it's sent after the usual pause (code review).
 			if (this.#status !== 'stuck') return;
@@ -228,7 +310,7 @@ export class Saver {
 	 */
 	async keepOnDevice(): Promise<void> {
 		if (this.#status !== 'no-access' && sendableSteps(this.#options.editor.state))
-			await this.#keep();
+			await this.#keep(true);
 	}
 
 	/** Stops saving: the editor has gone. Unsent changes stay on the device. */
@@ -245,27 +327,51 @@ export class Saver {
 			return;
 		}
 		this.#running = true;
+		// Caught up with the server's copy as it is now: "gone" again means it can't be built on.
+		let fetched = false;
 		try {
 			while (!this.#destroyed) {
 				this.#again = false;
 				const sendable = sendableSteps(this.#options.editor.state);
-				if (!sendable) {
+				// A merge that lost all the writer's changes still saves its snapshot, and lists them.
+				if (!sendable && !this.#merged) {
 					this.#failures = 0;
+					this.#heldUp = false;
 					await this.#forget();
+					// All is saved, and the writer has paused: the base is made into text for the next
+					// change to keep, unless it already is.
+					if (this.#copied?.version !== this.#base.version) this.#copyBase();
 					this.#setStatus('saved');
 					this.#settle(true);
 					return;
 				}
 				// A status that warns stays until a save works, so it doesn't flicker with each retry.
-				const steps = sendable.steps.slice(0, MAX_STEPS);
+				// Reopened with changes from the device, it's no longer "Saved" (found in e2e repeats).
+				if (this.#status === 'saved') this.#setStatus('saving');
+				// Kept on the device before it's sent (story 2.7): every change starts a write.
+				await this.#keeping;
+				if (this.#destroyed) return;
+				const steps = sendable?.steps.slice(0, MAX_STEPS) ?? [];
+				const merged = this.#merged;
 				const outcome = await this.#send({
-					version: sendable.version,
+					// The server's version, which the editor's own count can differ from after catching up
+					// with a copy it no longer kept changes for.
+					version: this.#base.version,
 					clientID: this.#options.clientID,
-					steps: steps.map((step) => step.toJSON())
+					steps: steps.map((step) => step.toJSON()),
+					...(merged ? { snapshot: merged } : {})
 				});
 				if (this.#destroyed) return;
+				if (outcome.kind === 'saved' || outcome.kind === 'behind') this.#savedAhead = 0;
 				if (outcome.kind === 'saved') {
 					this.#confirm(steps, outcome.version);
+					if (merged && this.#merged === merged) {
+						this.#merged = undefined;
+						// Kept again without it, so a crash now doesn't save and list it twice (code review).
+						this.#dirty = true;
+						void this.#keep();
+						if (merged.lost.length) this.#options.onlost(merged.lost);
+					}
 					this.#failures = 0;
 					if (this.#status !== 'saving') this.#setStatus('saving');
 					// More was typed meanwhile: it's sent once typing pauses, unless that's already passed.
@@ -285,6 +391,22 @@ export class Saver {
 					}
 					continue;
 				}
+				if (outcome.kind === 'gone' && !fetched) {
+					// The changes in between were folded away while this was offline: it builds on the
+					// difference between the copies instead (story 2.7).
+					fetched = true;
+					const latest = await this.#fetchLatest();
+					if (this.#destroyed) return;
+					if (latest.kind !== 'latest') {
+						await this.#fail(latest.kind);
+						return;
+					}
+					if (!this.#catchUpWith(latest.doc, latest.version)) {
+						await this.#fail('invalid');
+						return;
+					}
+					continue;
+				}
 				await this.#fail(outcome.kind);
 				return;
 			}
@@ -297,23 +419,47 @@ export class Saver {
 	}
 
 	/** Sends a save, with a time limit, and reads the answer. */
-	async #send(save: SaveRequest): Promise<Outcome> {
+	#send(save: SaveRequest): Promise<Outcome> {
+		return this.#ask(
+			(signal) => this.#options.send(save, signal),
+			(answer) => {
+				const read = answer as
+					| { result: 'saved'; version: number }
+					| { result: 'behind'; version: number; steps: unknown[]; clientIDs: string[] }
+					| { result: 'gone' };
+				if (read.result === 'gone') return { kind: 'gone' };
+				if (read.result === 'saved') return { kind: 'saved', version: read.version };
+				const { version, steps, clientIDs } = read;
+				return { kind: 'behind', version, steps, clientIDs };
+			}
+		);
+	}
+
+	/** Fetches the script as the server has it now, with a time limit. */
+	#fetchLatest(): Promise<Outcome> {
+		return this.#ask(
+			(signal) => this.#options.fetchLatest(signal),
+			(answer) => {
+				const { doc, version } = answer as { doc: unknown; version: unknown };
+				return typeof version === 'number' ? { kind: 'latest', doc, version } : { kind: 'gone' };
+			}
+		);
+	}
+
+	/** Makes a request with a time limit, and reads the answer, or why there's none. */
+	async #ask(
+		request: (signal: AbortSignal) => Promise<Response>,
+		read: (answer: unknown) => Outcome
+	): Promise<Outcome> {
 		const controller = new AbortController();
 		const limit = setTimeout(() => controller.abort(), this.#options.timeout);
 		try {
-			const response = await this.#options.send(save, controller.signal);
+			const response = await request(controller.signal);
 			if (response.status === 401) return { kind: 'signed-out' };
 			if (response.status === 403 || response.status === 404) return { kind: 'no-access' };
 			if (response.status >= 400 && response.status < 500) return { kind: 'invalid' };
 			if (!response.ok) return { kind: 'retrying' };
-			const answer = (await response.json()) as
-				| { result: 'saved'; version: number }
-				| { result: 'behind'; version: number; steps: unknown[]; clientIDs: string[] }
-				| { result: 'gone' };
-			if (answer.result === 'gone') return { kind: 'gone' };
-			if (answer.result === 'saved') return { kind: 'saved', version: answer.version };
-			const { version, steps, clientIDs } = answer;
-			return { kind: 'behind', version, steps, clientIDs };
+			return read(await response.json());
 		} catch {
 			// No answer in time, or none at all.
 			if (controller.signal.aborted) return { kind: 'retrying' };
@@ -327,6 +473,7 @@ export class Saver {
 	#confirm(steps: readonly Step[], version: number) {
 		const { editor, clientID } = this.#options;
 		this.#base = { doc: applyAll(this.#base.doc, steps), version };
+		this.#copied?.since.push(...steps.map((step) => step.toJSON()));
 		editor.dispatch(
 			receiveTransaction(
 				editor.state,
@@ -350,14 +497,74 @@ export class Saver {
 		} catch {
 			return false;
 		}
-		this.#base = { doc, version };
-		editor.dispatch(
-			receiveTransaction(editor.state, steps, clientIDs, { mapSelectionBackward: true })
+		this.#receive(steps, clientIDs, { doc, version });
+		return true;
+	}
+
+	/**
+	 * The server's copy is now `json`, at `version`, and the changes in between aren't kept: builds
+	 * on the difference between it and the copy this one's changes are built on. Says whether it
+	 * could.
+	 */
+	#catchUpWith(json: unknown, version: number): boolean {
+		let doc: PmNode;
+		try {
+			doc = this.#options.editor.state.schema.nodeFromJSON(json);
+			doc.check();
+		} catch {
+			return false;
+		}
+		// Changes rebuilt from the device that the server had already confirmed are in its copy.
+		const unsent = sendableSteps(this.#options.editor.state)?.steps ?? [];
+		const ahead = Math.min(this.#savedAhead, unsent.length);
+		if (ahead) this.#confirm(unsent.slice(0, ahead), this.#base.version + ahead);
+		this.#savedAhead = 0;
+		const steps = diffSteps(this.#base.doc, doc);
+		this.#receive(
+			steps,
+			steps.map(() => BETWEEN_COPIES),
+			{ doc, version }
 		);
 		return true;
 	}
 
-	async #fail(kind: Exclude<Outcome['kind'], 'saved' | 'behind'>) {
+	/**
+	 * Builds the editor's unsent changes on `steps`, which move the base on to `next`. If others'
+	 * changes are among them, and this one's held-up changes are merged with them, or the merge loses
+	 * some text, a snapshot is saved with the next save, and what was lost is listed once it is.
+	 */
+	#receive(steps: Step[], clientIDs: string[], next: Base) {
+		const { editor, clientID } = this.#options;
+		// The editor's own changes that reached the server come first (prosemirror-collab).
+		let mine = 0;
+		while (mine < clientIDs.length && clientIDs[mine] === clientID) mine++;
+		const unsent = sendableSteps(editor.state)?.steps.slice(mine) ?? [];
+		if (unsent.length && mine < steps.length) {
+			const base = applyAll(this.#base.doc, steps.slice(0, mine));
+			const lost = lostInMerge(base, unsent, steps.slice(mine));
+			if (this.#heldUp || lost.length || this.#merged)
+				this.#merged = { lost: capLost([...(this.#merged?.lost ?? []), ...lost]) };
+		}
+		this.#base = next;
+		if (mine === steps.length) this.#copied?.since.push(...steps.map((step) => step.toJSON()));
+		else this.#copied = undefined;
+		editor.dispatch(
+			receiveTransaction(editor.state, steps, clientIDs, { mapSelectionBackward: true })
+		);
+		// Kept again built on the new base, with the merge waiting for its snapshot.
+		if (unsent.length || this.#merged) {
+			this.#dirty = true;
+			void this.#keep();
+		}
+	}
+
+	/**
+	 * Saving failed: keeps the unsent changes on the device, and says why. Any answer that isn't a
+	 * failure, where one was expected (a script fetched in place of a save's answer), is the server
+	 * refusing the save.
+	 */
+	async #fail(kind: Outcome['kind']) {
+		this.#heldUp = true;
 		if (kind === 'no-access') {
 			// What's unsent is kept, and nothing more after it: "not found" is also the answer for a
 			// project in Recently deleted, which its owner can still restore (code review). Threat
@@ -366,7 +573,9 @@ export class Saver {
 			this.#setStatus('no-access');
 		} else {
 			await this.#keep();
-			this.#setStatus(kind === 'gone' || kind === 'invalid' ? 'stuck' : kind);
+			this.#setStatus(
+				kind === 'offline' || kind === 'retrying' || kind === 'signed-out' ? kind : 'stuck'
+			);
 		}
 		this.#settle(false);
 		if (kind === 'offline' || kind === 'retrying') {
@@ -380,12 +589,13 @@ export class Saver {
 		}
 	}
 
-	/** Keeps the unsent changes on the device. */
 	/**
 	 * Keeps the unsent changes on the device, one write at a time: changes made during a write are
 	 * kept by another straight after it, so writes never pile up or land out of order.
 	 */
-	#keep(): Promise<void> {
+	#keep(force = false): Promise<void> {
+		// Kept already, as they are now: a failure after a change doesn't write them again.
+		if (!force && !this.#dirty && !this.#keeping) return Promise.resolve();
 		if (this.#keeping) {
 			this.#keepAgain = true;
 			return this.#keeping;
@@ -393,6 +603,7 @@ export class Saver {
 		this.#keeping = (async () => {
 			do {
 				this.#keepAgain = false;
+				this.#dirty = false;
 				await this.#write();
 			} while (this.#keepAgain);
 		})().finally(() => (this.#keeping = undefined));
@@ -401,25 +612,33 @@ export class Saver {
 
 	async #write() {
 		const { editor, clientID } = this.#options;
-		// Sent meanwhile: there's nothing to keep, and the copy is forgotten as it's saved.
+		// A merge waiting for its snapshot is kept even if it left nothing to send. (Nothing else can
+		// have been sent meanwhile: a save waits for the write in progress.)
 		const sendable = sendableSteps(editor.state);
-		if (!sendable) return;
 		const { anchor, head } = editor.state.selection;
+		// Made now only if there's none, or this editor's changes since have grown long: the server
+		// keeps only so many (KEEP_AFTER_FOLD), and the copy has to build on one it still has.
+		if (!this.#copied || this.#copied.since.length > SINCE_MAX) this.#copyBase();
+		const copied = this.#copied!;
 		this.#kept = await this.#options.keep({
-			doc: this.#baseAsText(),
-			version: this.#base.version,
+			doc: copied.text,
+			version: copied.version,
 			clientID,
-			steps: sendable.steps.map((step) => step.toJSON()),
-			selection: { anchor, head }
+			steps: [...copied.since, ...(sendable?.steps.map((step) => step.toJSON()) ?? [])],
+			selection: { anchor, head },
+			// Rebuilt from the device, the first of its unsent changes may be confirmed already.
+			saved: copied.since.length + this.#savedAhead,
+			...(this.#merged ? { merged: this.#merged } : {})
 		});
+		// One that couldn't be kept is tried again next time.
+		if (!this.#kept) this.#dirty = true;
 		this.#options.onstatus(this.#status, this.#kept);
 	}
 
-	/** The base as text, made again only once it has changed. */
-	#baseAsText(): string {
-		const { doc } = this.#base;
-		if (this.#baseJSON?.doc !== doc) this.#baseJSON = { doc, text: JSON.stringify(doc.toJSON()) };
-		return this.#baseJSON.text;
+	/** Makes the base as kept on the device, as text. */
+	#copyBase() {
+		const { doc, version } = this.#base;
+		this.#copied = { text: JSON.stringify(doc.toJSON()), version, since: [] };
 	}
 
 	/** Forgets the device copy, if there may be one. */

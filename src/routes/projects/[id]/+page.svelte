@@ -10,6 +10,12 @@
 	// on the device, and the script opens from them next time here. If the sign-in ends, a dialog asks
 	// the writer to sign in again, and brings them back to the same place.
 	//
+	// Story 2.7: every change is kept on the device before it's sent, so a reload or a crashed tab
+	// loses nothing. Changes merged with others' (another device's, say, after writing offline) save
+	// a snapshot of the server's copy first, and any text the merge couldn't keep, as it was typed
+	// into lines deleted elsewhere, is listed above the script, to copy (owner's choice,
+	// 2026-12-22).
+	//
 	// Leaving with changes the server hasn't confirmed (owner's request, 2026-12-20: one click must
 	// never lose work): within the app, such as "Your projects" or Back, it saves first and goes once
 	// the server confirms, asking only if that fails or takes over 3 seconds (owner's choice,
@@ -76,6 +82,12 @@
 	 */
 	let announced = $state('');
 	let signInDismissed = $state(false);
+	/** Text a merge couldn't keep, listed for the writer until they close the notice (story 2.7). */
+	let lost = $state<string[]>([]);
+	/** Which piece of lost text was last copied, to say so. */
+	let copied = $state<number>();
+	/** Text was lost in a merge, and screen readers are told once all is saved. */
+	let lostNews = false;
 
 	/**
 	 * Whether this tab edits the script: one tab at a time does (owner's choice, 2026-12-22), as
@@ -158,6 +170,9 @@
 		kept = false;
 		announced = '';
 		signInDismissed = false;
+		lost = [];
+		copied = undefined;
+		lostNews = false;
 		void readCopy(writer, project).then((copy) => {
 			if (stale) return;
 			// One that can't be rebuilt is passed over, and the script opens as saved (code review).
@@ -188,6 +203,14 @@
 			clientID,
 			base: { doc: view.state.schema.nodeFromJSON(doc), version },
 			kept: unsent !== undefined,
+			merged: unsent?.merged,
+			saved: unsent?.saved,
+			fetchLatest: (signal) => fetch(`/api/projects/${project}/script`, { signal }),
+			onlost: (pieces) => {
+				lost = [...lost, ...pieces];
+				copied = undefined;
+				lostNews = true;
+			},
 			send: (save, signal) =>
 				fetch(
 					`/api/projects/${project}/script`,
@@ -203,7 +226,11 @@
 				kept = isKept;
 				const after = statusText(next, isKept);
 				if (after.warn && after.text !== before.text) announced = after.text;
-				else if (next === 'saved' && announced) announced = after.text;
+				else if (next === 'saved' && lostNews) {
+					// Said with "Saved", which would otherwise replace it at once.
+					announced = `${after.text}. ${lostHeading(lost.length)}`;
+					lostNews = false;
+				} else if (next === 'saved' && announced) announced = after.text;
 			}
 		});
 		if (unsent) saver.retry();
@@ -275,6 +302,24 @@
 		element.querySelector('button')?.focus();
 	}
 
+	/** The notice's heading for text a merge couldn't keep. */
+	function lostHeading(count: number) {
+		return count === 1
+			? 'Merged – 1 piece of your text couldn’t be kept'
+			: `Merged – ${count} pieces of your text couldn’t be kept`;
+	}
+
+	/** Copies a piece of lost text, to paste back in where the writer wants it. */
+	async function copyLost(index: number) {
+		try {
+			await navigator.clipboard.writeText(lost[index]!);
+			copied = index;
+		} catch {
+			// The browser refused: the text is still there to select and copy by hand.
+			copied = undefined;
+		}
+	}
+
 	/** Going to sign in again: the changes are already kept on the device. */
 	function signIn() {
 		leaving = true;
@@ -328,6 +373,32 @@
 			</section>
 		</div>
 	{/snippet}
+
+	{#if opening && lost.length}
+		<section class="lost" aria-labelledby="lost-heading">
+			<div class="lost-top">
+				<h2 id="lost-heading">{lostHeading(lost.length)}</h2>
+				<Button size="sm" onclick={() => (lost = [])}>Close</Button>
+			</div>
+			<p>
+				{lost.length === 1 ? 'It was' : 'They were'} in lines deleted elsewhere while you wrote, so
+				{lost.length === 1 ? 'it’s' : 'they’re'} not in the script. A copy of the script from before the
+				merge was saved.
+			</p>
+			<ul>
+				{#each lost as piece, index (index)}
+					<li>
+						<span class="lost-text">“{piece}”</span>
+						<Button size="sm" onclick={() => copyLost(index)}>
+							{copied === index ? 'Copied' : 'Copy'}<span class="visually-hidden">
+								“{piece.length > 40 ? `${piece.slice(0, 40)}…` : piece}”</span
+							>
+						</Button>
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
 
 	{#if opening}
 		{#key opening}
@@ -466,6 +537,48 @@
 	.elsewhere p {
 		margin: 0 0 1.25rem;
 		color: var(--muted);
+	}
+	.lost {
+		max-width: 44rem;
+		margin: 1rem auto 0;
+		padding: 0.875rem 1rem;
+		border: 1px solid var(--border);
+		border-left: 4px solid var(--accent);
+		border-radius: var(--radius);
+		background: var(--raised);
+		color: var(--text);
+	}
+	.lost-top {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+	}
+	.lost h2 {
+		margin: 0;
+		font-size: var(--text-md);
+	}
+	.lost p {
+		margin: 0.25rem 0 0.75rem;
+		color: var(--muted);
+	}
+	.lost ul {
+		display: grid;
+		gap: 0.5rem;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.lost li {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+	}
+	.lost-text {
+		min-width: 0;
+		overflow-wrap: anywhere;
+		white-space: pre-wrap;
 	}
 	.details-body section + section {
 		margin-top: 1.125rem;

@@ -30,6 +30,34 @@ const currentType = () => editor().state.selection.$head.parent.attrs.type;
 /** The text of each element. */
 const texts = () => editor().state.doc.children.map((node) => node.textContent);
 
+describe('opening', () => {
+	it('handles its fonts failing to load, as when the connection drops (story 2.7)', async () => {
+		// Found in testing: each face that failed was an unhandled error.
+		const handled: boolean[] = [];
+		// Replaced by hand: a spy would itself wait for each promise, handling it.
+		const fonts = document.fonts as FontFaceSet & { load: FontFaceSet['load'] };
+		const original = fonts.load;
+		fonts.load = () => {
+			const failed = Promise.reject(new DOMException('A network error occurred.', 'NetworkError'));
+			const index = handled.push(false) - 1;
+			const then = failed.then.bind(failed);
+			failed.then = ((onfulfilled, onrejected) => {
+				handled[index] = true;
+				return then(onfulfilled, onrejected);
+			}) as typeof failed.then;
+			return failed as ReturnType<FontFaceSet['load']>;
+		};
+		try {
+			const { unmount } = await renderEditor();
+			await expect.element(textbox).toBeVisible();
+			expect(handled).toEqual([true, true, true, true]);
+			unmount();
+		} finally {
+			fonts.load = original;
+		}
+	});
+});
+
 /** Pastes as the browser would, with these kinds of data on the clipboard. */
 function paste(data: Record<string, string>) {
 	const clipboardData = new DataTransfer();

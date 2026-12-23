@@ -85,6 +85,22 @@ describe('the device copy', () => {
 		expect(await readCopy('gus', 'p')).toBeUndefined();
 		expect(await keepCopy({ ...copy('gus', 'p'), steps: 'none' as unknown as [] })).toBe(true);
 		expect(await readCopy('gus', 'p')).toBeUndefined();
+		// Story 2.7: a merge waiting for its snapshot, with what it lost.
+		const merged = { ...copy('gus', 'p'), merged: { lost: ['gone'] } };
+		expect(await keepCopy(merged)).toBe(true);
+		expect(await readCopy('gus', 'p')).toEqual(merged);
+		for (const odd of [null, { lost: 'gone' }, { lost: [1] }]) {
+			expect(await keepCopy({ ...merged, merged: odd as never })).toBe(true);
+			expect(await readCopy('gus', 'p')).toBeUndefined();
+		}
+		// And how many of its changes the server had confirmed: a whole number up to all of them.
+		const saved = { ...copy('gus', 'p'), saved: 1 };
+		expect(await keepCopy(saved)).toBe(true);
+		expect(await readCopy('gus', 'p')).toEqual(saved);
+		for (const odd of [-1, 0.5, 2, '1']) {
+			expect(await keepCopy({ ...saved, saved: odd as never })).toBe(true);
+			expect(await readCopy('gus', 'p')).toBeUndefined();
+		}
 	});
 
 	it('says whether a copy can be rebuilt, so one that can’t never stops the script opening', async () => {

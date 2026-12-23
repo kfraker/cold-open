@@ -69,16 +69,21 @@ interface Options {
  * any problem from `watchPage`, or any accessibility violation in its final state.
  * - A test that has a reason to skip the accessibility check can set `test.use({ axe: false })`.
  * - A test that expects a problem lists it: `test.use({ expectedProblems: [/^HTTP 403: /] })`.
+ * - A page the test closed or crashed isn't checked for accessibility: check the pages it opened
+ *   after it instead.
  */
 export const test = base.extend<Options>({
 	axe: [true, { option: true }],
 	expectedProblems: [[], { option: true }],
 	page: async ({ page, axe, expectedProblems }, use) => {
 		const problems = watchPage(page);
+		// A test can close or crash the tab on purpose (story 2.7): there's nothing left to check.
+		let crashed = false;
+		page.on('crash', () => (crashed = true));
 		await use(page);
 		const unexpected = problems.filter((p) => !expectedProblems.some((e) => e.test(p)));
 		expect(unexpected, 'The page had errors').toEqual([]);
-		if (axe && page.url() !== 'about:blank') {
+		if (axe && !page.isClosed() && !crashed && page.url() !== 'about:blank') {
 			expect(await axeViolations(page), 'Accessibility violations').toEqual([]);
 		}
 	}

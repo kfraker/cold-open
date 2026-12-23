@@ -120,7 +120,7 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
   - *Status: merged to `dev` in #53 (2026-12-17), and migration 0006 applied to the sandbox. The owner chose Delete at the end of each card's More menu and beside Rename on the project page, in a warning red added to every look; a small dialog to confirm, with Cancel ready; a message with Undo after deleting; and Recently deleted as a page of its own, linked below the project list, with Restore only (nothing removed early).*
 
 ## Epic 2: Editor core (feature screenplay)
-*Status: in progress. 2.1 to 2.4 are merged, spike 2.S is done (ProseMirror's own collaboration, 2026-12-18), asking before leaving unsaved changes is merged (2026-12-21), and 2.5 is in review.* Write a screenplay with formatting applied as you type, saved in a form that merges changes from two writers or two devices. Flows: F09–F16, F44, F45.
+*Status: in progress. 2.1 to 2.6 are merged, spike 2.S is done (ProseMirror's own collaboration, 2026-12-18), asking before leaving unsaved changes is merged (2026-12-21), and 2.7 is in review.* Write a screenplay with formatting applied as you type, saved in a form that merges changes from two writers or two devices. Flows: F09–F16, F44, F45, F49.
 
 - **2.S Co-editing spike** (M, timeboxed to 3 sittings, throwaway code). Chooses the document model for writing together and for merging offline changes, before the editor is built on it.
   - Compares ProseMirror's own collaboration (the server puts everyone's steps in order, and each browser adjusts its own to fit) with Yjs (copies that can always be merged; used by TipTap's free Collaboration extension). Only free, open-source parts, with their licences checked.
@@ -171,13 +171,14 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
   - If the sign-in expires while writing, changes stay on the device and the writer is asked to sign in again. The device copy survives the Google sign-in redirect, the writer comes back to the same place in the script, and the changes then sync. Tested with a session that expires mid-edit.
   - They sync only if the account still has access to the project. If the writer was removed or taken off the allow-list meanwhile, nothing is sent, and the device copy is handled as for a removed co-writer (threat T14).
   - Duplicating a project (1.7) copies its saved script. *(Moved from 1.7 on 2026-12-16.)*
-  - *Status: in review (2026-12-22). The owner chose (2026-12-22) the status as words only, a dialog when the sign-in ends, saving before leaving and asking only if that fails or takes over 3 seconds, and starting the device copy here: changes are kept on the device while they can't be sent, and 2.7 keeps every change there (decision log). New flow F48 covers the sign-in ending.*
+  - *Status: merged (PR #68, 2026-12-22). The owner chose (2026-12-22) the status as words only, a dialog when the sign-in ends, saving before leaving and asking only if that fails or takes over 3 seconds, and starting the device copy here: changes are kept on the device while they can't be sent, and 2.7 keeps every change there (decision log). New flow F48 covers the sign-in ending.*
 - **2.7 Browser copy, offline writing and recovery** (M).
   - Every change is written to IndexedDB before it's sent.
   - With the network cut, writing continues, and the changes sync when it's back.
   - Reloading or crashing the tab, then reopening the project, shows every change, online or offline.
   - If the browser copy and the server copy have both changed, for example after another tab or device was used, the changes are merged with no dialog and nothing lost silently: anything the merge has to drop, because it was in text deleted in the other copy, is listed for the writer, who can restore it from the snapshot (decision log, 2026-12-18). Before merging changes made offline, the server copy is saved as a snapshot, so the merge can be undone. The `revisions` table starts here; automatic snapshots come in 7.1 and restoring in 7.4.
   - Browser tests cover going offline, reloading, a crashed tab, reconnecting, and merging changes made in two places.
+  - *Status: in review (2026-12-23). The owner chose (2026-12-22) to list text a merge couldn't keep in a notice above the script, each piece with a Copy button, and to move opening the app with no connection to a new story, 2.13: "online or offline" above means changes made either way survive a reload or crash, and show once the app opens (decision log).*
 - **2.8 Undo and redo** (S).
   - Undo and redo work by shortcut and toolbar, including for element changes and auto-completed text.
   - Undo only undoes your own changes, never changes that arrived from another tab, device or your co-writer. Undoing your own typing also removes anything typed inside it since (spike 2.S, decision log 2026-12-18); the help says so.
@@ -201,6 +202,11 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
   - Options: match case and whole words.
   - Replace changes the current match; Replace all changes every match and is undone in one step. It merges correctly with the co-writer's typing.
   - Works by keyboard and screen reader, and on phone sizes.
+- **2.13 Opening scripts with no connection** (M). *(Added 2026-12-22, from 2.7: owner's choice.)*
+  - With no connection, the app still opens, from files it keeps on the device, and so do the scripts this device has opened before, from their device copies, kept after every save as well as while changes are unsent.
+  - Writing goes on as in 2.7, and syncs when the connection is back. Pages that need the server, such as the project list's other projects, say they're offline rather than showing the browser's error.
+  - The app's own files kept on the device are replaced with each release, and an old version never runs against a newer server's data.
+  - Tested offline on desktop and phone sizes: a reload, a fresh visit, and writing, then reconnecting. New flow F49.
 
 ## Epic 3: Layout engine, page view and screenplay PDF
 *Status: planned.* What you see is what prints, and existing scripts can come in. Flows: F17, F18, F31. Ends with **v0.1.0, first real use**.

@@ -12,7 +12,7 @@ import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest';
 import { authorAt, isAuthors } from '../editor/authors.ts';
 import { MAX_STEPS, scriptSchema } from '../editor/script-doc.ts';
 import { scriptType } from '../script-types.ts';
-import { projects, scriptChanges, scripts } from './db/project-tables.ts';
+import { projects, revisions, scriptChanges, scripts } from './db/project-tables.ts';
 import * as schema from './db/schema.ts';
 import {
 	FOLD_EVERY,
@@ -95,6 +95,7 @@ const row = async (id: string) =>
 	(await db.select().from(scripts).where(eq(scripts.projectId, id)))[0];
 const changeRows = (id: string) =>
 	db.select().from(scriptChanges).where(eq(scriptChanges.projectId, id));
+const snapshotRows = (id: string) => db.select().from(revisions).where(eq(revisions.projectId, id));
 
 describe('a project’s script', () => {
 	it('opens empty, at version 0, until it’s first saved', async () => {
@@ -592,5 +593,191 @@ describe('the database itself', () => {
 		await db.delete(projects).where(eq(projects.id, id));
 		expect(await row(id)).toBeUndefined();
 		expect(await changeRows(id)).toEqual([]);
+	});
+
+	it('removes a script’s snapshots along with their project', async () => {
+		const { owner, id } = await project();
+		await type(owner, id, 'A');
+		const { script } = await owner.projects.openScript(id);
+		await owner.projects.saveScript(id, {
+			version: script.version,
+			clientID: 'me',
+			steps: [],
+			snapshot: { lost: [] }
+		});
+		expect(await snapshotRows(id)).toHaveLength(1);
+		await db.delete(projects).where(eq(projects.id, id));
+		expect(await snapshotRows(id)).toEqual([]);
+	});
+
+	it('refuses a snapshot for any other reason, or of a version below 0', async () => {
+		const { owner, id } = await project();
+		const values = {
+			projectId: id,
+			version: 0,
+			doc: {},
+			authors: [],
+			reason: 'before-merge' as const,
+			userId: owner.id
+		};
+		await expect(
+			db.insert(revisions).values({ ...values, reason: 'whim' as 'before-merge' })
+		).rejects.toThrow();
+		await expect(db.insert(revisions).values({ ...values, version: -1 })).rejects.toThrow();
+		await db.insert(revisions).values(values);
+		expect((await snapshotRows(id))[0]?.lost).toEqual([]);
+	});
+});
+
+describe('snapshots before a merge (story 2.7)', () => {
+	it('saves the script as it is as a snapshot before taking merged changes', async () => {
+		const { owner, partner, id } = await project();
+		await type(owner, id, 'Hello');
+		const { script } = await partner.projects.openScript(id);
+		const { steps } = typing(docOf(script.doc), '!');
+		expect(
+			await partner.projects.saveScript(id, {
+				version: script.version,
+				clientID: 'partner-tab',
+				steps,
+				snapshot: { lost: [' world', 'NIGHT'] }
+			})
+		).toEqual({ result: 'saved', version: 6 });
+		const [snapshot, ...others] = await snapshotRows(id);
+		expect(others).toEqual([]);
+		expect(snapshot).toMatchObject({
+			version: 5,
+			reason: 'before-merge',
+			lost: [' world', 'NIGHT'],
+			userId: partner.id
+		});
+		expect(lines(docOf(snapshot!.doc))).toEqual(['Hello']);
+		expect(isAuthors(snapshot!.authors)).toBe(true);
+		expect(authorAt(snapshot!.authors as never, 1)).toBe(owner.id);
+	});
+
+	it('saves no snapshot for a save that’s behind, or without one', async () => {
+		const { owner, partner, id } = await project();
+		const { script } = await partner.projects.openScript(id);
+		await type(owner, id, 'Hello');
+		const { steps } = typing(docOf(script.doc), '!');
+		const save = { version: script.version, clientID: 'p', steps, snapshot: { lost: [] } };
+		expect((await partner.projects.saveScript(id, save)).result).toBe('behind');
+		await type(owner, id, '!');
+		expect(await snapshotRows(id)).toEqual([]);
+	});
+
+	it('saves only a snapshot for a merge that left no changes', async () => {
+		const { owner, id } = await project();
+		await type(owner, id, 'Hello');
+		expect(
+			await owner.projects.saveScript(id, {
+				version: 5,
+				clientID: 'me',
+				steps: [],
+				snapshot: { lost: ['all of it'] }
+			})
+		).toEqual({ result: 'saved', version: 5 });
+		expect((await row(id))?.version).toBe(5);
+		expect(await snapshotRows(id)).toMatchObject([{ version: 5, lost: ['all of it'] }]);
+	});
+
+	it('saves only a snapshot of a script never saved, as it opens empty', async () => {
+		const { owner, id } = await project();
+		const save = { version: 0, clientID: 'me', steps: [], snapshot: { lost: ['x'] } };
+		expect(await owner.projects.saveScript(id, save)).toEqual({ result: 'saved', version: 0 });
+		expect(await snapshotRows(id)).toMatchObject([{ version: 0 }]);
+	});
+
+	it('tells a snapshot alone that’s behind what it hasn’t seen, and saves none', async () => {
+		const { owner, id } = await project();
+		await type(owner, id, 'Hello');
+		const save = { version: 2, clientID: 'me', steps: [], snapshot: { lost: [] } };
+		expect(await owner.projects.saveScript(id, save)).toMatchObject({
+			result: 'behind',
+			version: 5
+		});
+		expect(await snapshotRows(id)).toEqual([]);
+	});
+
+	it('saves no snapshot alone if another save lands while it’s read', async () => {
+		const { owner, partner, id } = await project();
+		await type(owner, id, 'Hello');
+		// The partner's server has the script at 5; another save moves it on before the snapshot.
+		await partner.projects.openScript(id);
+		await db.update(scripts).set({ version: 6 }).where(eq(scripts.projectId, id));
+		const save = { version: 5, clientID: 'p', steps: [], snapshot: { lost: [] } };
+		const answer = await partner.projects.saveScript(id, save);
+		expect(answer.result).not.toBe('saved');
+		expect(await snapshotRows(id)).toEqual([]);
+	});
+
+	it('can’t be saved by someone who isn’t on the project (T1)', async () => {
+		const { stranger, id } = await project();
+		const save = { version: 0, clientID: 's', steps: [], snapshot: { lost: [] } };
+		expect((await status(stranger.projects.saveScript(id, save))).status).toBe(404);
+		expect(await snapshotRows(id)).toEqual([]);
+	});
+	describe('one snapshot for merges close together (threat T15)', () => {
+		const lostAt = (version: number, lost: string[]) => ({
+			version,
+			clientID: 'me',
+			steps: [],
+			snapshot: { lost }
+		});
+
+		it('adds what a second merge of the same version lost to the first snapshot', async () => {
+			const { owner, id } = await project();
+			await type(owner, id, 'Hello');
+			expect((await owner.projects.saveScript(id, lostAt(5, ['a']))).result).toBe('saved');
+			await db
+				.update(revisions)
+				.set({ createdAt: new Date(Date.now() - 3_600_000) })
+				.where(eq(revisions.projectId, id));
+			expect((await owner.projects.saveScript(id, lostAt(5, ['b']))).result).toBe('saved');
+			expect(await owner.projects.saveScript(id, lostAt(5, []))).toEqual({
+				result: 'saved',
+				version: 5
+			});
+			expect(await snapshotRows(id)).toMatchObject([{ version: 5, lost: ['a', 'b'] }]);
+		});
+
+		it('joins a later version’s merge within a minute, and starts a new one after', async () => {
+			const { owner, partner, id } = await project();
+			await type(owner, id, 'Hello');
+			await partner.projects.saveScript(id, lostAt(5, ['a']));
+			await type(owner, id, '!');
+			await partner.projects.saveScript(id, lostAt(6, ['b']));
+			expect(await snapshotRows(id)).toMatchObject([{ version: 5, lost: ['a', 'b'] }]);
+			await db
+				.update(revisions)
+				.set({ createdAt: new Date(Date.now() - 2 * 60_000) })
+				.where(eq(revisions.projectId, id));
+			await type(owner, id, '?');
+			await partner.projects.saveScript(id, lostAt(7, ['c']));
+			const rows = await snapshotRows(id);
+			expect(rows.map((r) => [r.version, r.lost]).sort()).toEqual([
+				[5, ['a', 'b']],
+				[7, ['c']]
+			]);
+		});
+
+		it('keeps each writer’s snapshots apart', async () => {
+			const { owner, partner, id } = await project();
+			await type(owner, id, 'Hello');
+			await owner.projects.saveScript(id, lostAt(5, ['mine']));
+			await partner.projects.saveScript(id, lostAt(5, ['theirs']));
+			const rows = await snapshotRows(id);
+			expect(rows.map((r) => r.lost).sort()).toEqual([['mine'], ['theirs']]);
+		});
+
+		it('keeps the joined text within the limits', async () => {
+			const { owner, id } = await project();
+			await type(owner, id, 'Hello');
+			const many = Array.from({ length: MAX_STEPS }, (_, i) => `${i}`);
+			await owner.projects.saveScript(id, lostAt(5, many));
+			await owner.projects.saveScript(id, lostAt(5, ['one more']));
+			expect((await snapshotRows(id))[0]?.lost).toHaveLength(MAX_STEPS);
+		});
 	});
 });

@@ -138,6 +138,12 @@
           "stories": "2.7"
         },
         {
+          "id": "F49",
+          "name": "Open the app and my scripts with no connection, and keep writing",
+          "devices": ["desktop", "phone"],
+          "stories": "2.13"
+        },
+        {
           "id": "F44",
           "name": "Make text bold, italic or underlined",
           "devices": ["desktop", "phone"],

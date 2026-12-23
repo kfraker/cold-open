@@ -1,4 +1,5 @@
 import { error, json } from '@sveltejs/kit';
+import { MAX_SCRIPT_SIZE, MAX_STEPS } from '#lib/editor/script-doc.ts';
 import { z } from 'zod';
 import type { RequestHandler } from './$types';
 
@@ -9,12 +10,20 @@ import type { RequestHandler } from './$types';
 // Access goes through the access module, so a project that isn't the writer's is "not found".
 //
 // GET gives the script as it is now, for a tab taking it over from another (one tab edits a
-// script at a time), which saved its changes just before.
+// script at a time), which saved its changes just before, and for an editor catching up after a
+// long time offline, whose changes were built on a version the server no longer keeps the changes
+// after (story 2.7).
 
 const Save = z.object({
 	version: z.int().min(0),
 	clientID: z.string().min(1).max(64),
-	steps: z.array(z.unknown())
+	steps: z.array(z.unknown()),
+	// Story 2.7: changes merged with others' save a snapshot first, with what the merge lost. As much
+	// as a long script's worth of text, in as many pieces as a save has steps.
+	snapshot: z
+		.object({ lost: z.array(z.string().max(MAX_SCRIPT_SIZE)).max(MAX_STEPS) })
+		.refine((s) => s.lost.reduce((total, piece) => total + piece.length, 0) <= MAX_SCRIPT_SIZE)
+		.optional()
 });
 
 export const POST: RequestHandler = async ({ locals, params, request }) => {
