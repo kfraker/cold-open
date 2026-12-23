@@ -4,7 +4,11 @@
 // again and brings them back to the same place. Someone taken off the project sends nothing, and
 // their device copy is forgotten (threat T14). Each browser has its own writer (settings.ts), whose
 // projects are cleared first.
-import type { BrowserContext, Locator, Page } from '@playwright/test';
+//
+// Story 2.7: every change is kept on the device before it's sent, so a reload or a crashed tab loses
+// nothing, and changes made offline merge with another device's, any text the merge can't keep
+// listed for the writer, after a snapshot of the server's copy is saved.
+import type { Browser, BrowserContext, Locator, Page } from '@playwright/test';
 import { axeViolations, expect, test } from './fixtures';
 import { pickGoogleAccount, signIn } from './google';
 import { addProject, addScript, clearProjects, onDatabase } from './project-helpers';
@@ -34,17 +38,23 @@ const lines = (script: Locator) =>
  * key pressed straight after, as only a test can, would act where the cursor was before: Enter
  * split the first line at its start (found in testing, 4 runs in 5).
  */
-async function toEnd(page: Page) {
+async function toEnd(page: Page, line?: number) {
 	const script = page.getByRole('textbox', { name: 'Script' });
-	await script.locator('[data-type]').last().click();
+	const lines = script.locator('[data-type]');
+	await (line === undefined ? lines.last() : lines.nth(line)).click();
 	await page.keyboard.press('End');
 	await expect
 		.poll(() =>
-			script.evaluate((element) => {
-				type State = { selection: { head: number }; doc: { content: { size: number } } };
+			script.evaluate((element, line) => {
+				type Node = { nodeSize: number; childCount: number; child(i: number): Node };
+				type State = { selection: { head: number }; doc: Node };
 				const { state } = (element as unknown as { editor: { state: State } }).editor;
-				return state.selection.head === state.doc.content.size - 1;
-			})
+				const { doc } = state;
+				const index = line ?? doc.childCount - 1;
+				let end = 0;
+				for (let i = 0; i <= index; i++) end += doc.child(i).nodeSize;
+				return state.selection.head === end - 1;
+			}, line)
 		)
 		.toBe(true);
 }
@@ -93,6 +103,51 @@ const deviceCopies = (page: Page) =>
 	);
 /** The projects with copies kept in this browser. */
 const copiedProjects = async (page: Page) => (await deviceCopies(page)).map((c) => c.project);
+
+/** The script as the server has it, line by line. */
+async function savedLines(page: Page, id: string): Promise<string[]> {
+	const script = await page.evaluate(
+		(id) => fetch(`/api/projects/${id}/script`).then((response) => response.json()),
+		id
+	);
+	return (script as { doc: { content: { content?: { text: string }[] }[] } }).doc.content.map(
+		(line) => (line.content ?? []).map((text) => text.text).join('')
+	);
+}
+
+/** Another device of the writer's, signed in, with the project open: a browser of its own. */
+async function otherDevice(browser: Browser, writer: Parameters<typeof signIn>[1], id: string) {
+	const context = await browser.newContext();
+	const page = await context.newPage();
+	await signIn(page, writer, `/projects/${id}`);
+	await expect(page.getByTestId('app-shell')).toHaveClass(/\bready\b/);
+	await expect(page.getByRole('textbox', { name: 'Script' })).toBeFocused();
+	return { context, page };
+}
+
+/**
+ * Cuts this browser's connection once the page has everything it was loading, such as the script's
+ * fonts, which would otherwise fail, as they should, and be reported.
+ */
+async function goOffline(page: Page) {
+	await page.waitForLoadState('networkidle');
+	await page.evaluate(() => document.fonts.ready);
+	await page.context().setOffline(true);
+}
+
+/** Removes a whole line from the script in the editor, as selecting it and deleting would. */
+const removeLine = (page: Page, line: number) =>
+	page.getByRole('textbox', { name: 'Script' }).evaluate((element, line) => {
+		type Node = { nodeSize: number; child(i: number): Node };
+		type Editor = {
+			state: { doc: Node };
+			commands: { deleteRange(range: { from: number; to: number }): boolean };
+		};
+		const { editor } = element as unknown as { editor: Editor };
+		let from = 0;
+		for (let i = 0; i < line; i++) from += editor.state.doc.child(i).nodeSize;
+		editor.commands.deleteRange({ from, to: from + editor.state.doc.child(line).nodeSize });
+	}, line);
 
 test.describe('saving', () => {
 	test.use({ expectedProblems: [SAVE_PROBLEMS] });
@@ -271,6 +326,250 @@ test(
 		await expect(page.getByTestId('save-status')).toHaveText('Saved');
 	}
 );
+
+test.describe('offline writing and recovery (story 2.7)', () => {
+	test.use({ expectedProblems: [SAVE_PROBLEMS] });
+
+	test(
+		'nothing is lost if the page reloads or the tab crashes before a save',
+		{ tag: '@F15' },
+		async ({ page, context, browserName }, testInfo) => {
+			test.slow();
+			const writer = autosaver(testInfo.project.name);
+			await clearProjects(writer.email);
+			const id = await addProject({ title: 'Low Tide', owner: writer.email, minutesAgo: 5 });
+			await addScript(id, ['Kept on the server.']);
+			const script = page.getByRole('textbox', { name: 'Script' });
+			const status = page.getByTestId('save-status');
+			await signIn(page, writer, `/projects/${id}`);
+			await expect(page.getByTestId('app-shell')).toHaveClass(/\bready\b/);
+
+			await test.step('each change is on this device before it’s sent', async () => {
+				// Saves don't reach the server: each is answered as a network failure would be, after
+				// noting what the device had kept by then.
+				const keptWhenSent: string[][] = [];
+				await page.route(SAVE, async (route) => {
+					if (route.request().method() !== 'POST') return route.continue();
+					keptWhenSent.push((await deviceCopies(page)).map((copy) => copy.steps));
+					await route.abort();
+				});
+				await toEnd(page);
+				await page.keyboard.type(' One.');
+				await expect.poll(() => keptWhenSent.length).toBeGreaterThan(0);
+				expect(JSON.parse(keptWhenSent[0]![0]!)).toHaveLength(' One.'.length);
+			});
+
+			await test.step('reloaded, every change is there, and saves', async () => {
+				await page.reload();
+				await expect(page.getByTestId('app-shell')).toHaveClass(/\bready\b/);
+				expect(await lines(script)).toEqual(['Kept on the server. One.']);
+				await page.unroute(SAVE);
+				await expect(status).toHaveText('Saved');
+				expect(await savedLines(page, id)).toEqual(['Kept on the server. One.']);
+			});
+
+			await test.step('typed just before the tab crashes, it’s there when I reopen', async () => {
+				await expect(script).toBeFocused();
+				await toEnd(page);
+				// Typed, and the tab gone well before the save a second later.
+				await page.keyboard.type(' Two.');
+				await expect.poll(async () => (await deviceCopies(page)).length).toBe(1);
+				if (browserName === 'chromium') {
+					const crashed = page.waitForEvent('crash');
+					const cdp = await context.newCDPSession(page);
+					// The answer never comes: the tab is gone.
+					void cdp.send('Page.crash').catch(() => {});
+					await crashed;
+				} else {
+					// Other browsers can't be made to crash: the tab is closed with no warning.
+					await page.close({ runBeforeUnload: false });
+				}
+				const reopened = await context.newPage();
+				await open(reopened, id);
+				expect(await lines(reopened.getByRole('textbox', { name: 'Script' }))).toEqual([
+					'Kept on the server. One. Two.'
+				]);
+				await expect(reopened.getByTestId('save-status')).toHaveText('Saved');
+				expect(await savedLines(reopened, id)).toEqual(['Kept on the server. One. Two.']);
+				expect(await copiedProjects(reopened)).toEqual([]);
+				expect(await axeViolations(reopened)).toEqual([]);
+			});
+		}
+	);
+
+	test(
+		'I keep writing offline, close the tab, and it all syncs when I’m back',
+		{ tag: '@F14' },
+		async ({ page, context }, testInfo) => {
+			const writer = autosaver(testInfo.project.name);
+			await clearProjects(writer.email);
+			const id = await addProject({ title: 'Low Tide', owner: writer.email, minutesAgo: 5 });
+			const script = page.getByRole('textbox', { name: 'Script' });
+			const status = page.getByTestId('save-status');
+			await signIn(page, writer, `/projects/${id}`);
+			await expect(page.getByTestId('app-shell')).toHaveClass(/\bready\b/);
+			await expect(script).toBeFocused();
+
+			await goOffline(page);
+			await page.keyboard.type('int. ferry - night');
+			await page.keyboard.press('Enter');
+			await page.keyboard.type('Rain on the deck.');
+			await expect(status).toHaveText('Offline – saved on this device');
+			await page.close({ runBeforeUnload: false });
+
+			await context.setOffline(false);
+			const reopened = await context.newPage();
+			await open(reopened, id);
+			expect(await lines(reopened.getByRole('textbox', { name: 'Script' }))).toEqual([
+				'int. ferry - night',
+				'Rain on the deck.'
+			]);
+			await expect(reopened.getByTestId('save-status')).toHaveText('Saved');
+			expect(await savedLines(reopened, id)).toEqual(['int. ferry - night', 'Rain on the deck.']);
+			expect(await axeViolations(reopened)).toEqual([]);
+		}
+	);
+
+	test(
+		'what I write offline merges with changes from another device, and I’m shown what couldn’t be kept',
+		{ tag: '@F16' },
+		async ({ page, context, browser, browserName }, testInfo) => {
+			const writer = autosaver(testInfo.project.name);
+			await clearProjects(writer.email);
+			const id = await addProject({ title: 'Low Tide', owner: writer.email, minutesAgo: 5 });
+			await addScript(id, ['Line one.', 'Line two.', 'Line three.']);
+			const script = page.getByRole('textbox', { name: 'Script' });
+			const status = page.getByTestId('save-status');
+			const notice = page.getByRole('region', { name: /^Merged/ });
+			if (browserName === 'chromium')
+				await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+			await signIn(page, writer, `/projects/${id}`);
+			await expect(page.getByTestId('app-shell')).toHaveClass(/\bready\b/);
+
+			await test.step('offline, I add to two lines', async () => {
+				await goOffline(page);
+				await toEnd(page, 0);
+				await page.keyboard.type(' Mine.');
+				await toEnd(page, 1);
+				await page.keyboard.type(' Also mine.');
+				await expect(status).toHaveText('Offline – saved on this device');
+			});
+
+			const other = await otherDevice(browser, writer, id);
+			await test.step('meanwhile, on another device, a line is removed and another added to', async () => {
+				await removeLine(other.page, 1);
+				await toEnd(other.page);
+				await other.page.keyboard.type(' Theirs.');
+				await expect(other.page.getByTestId('save-status')).toHaveText('Saved');
+			});
+
+			await test.step('back online, both merge, and I’m told what couldn’t be kept', async () => {
+				await context.setOffline(false);
+				await expect(status).toHaveText('Saved');
+				expect(await lines(script)).toEqual(['Line one. Mine.', 'Line three. Theirs.']);
+				await expect(notice).toBeVisible();
+				await expect(notice.getByRole('heading')).toHaveText(
+					'Merged – 1 piece of your text couldn’t be kept'
+				);
+				await expect(notice).toContainText(
+					'It was in lines deleted elsewhere while you wrote, so it’s not in the script. A copy of the script from before the merge was saved.'
+				);
+				await expect(notice.getByRole('listitem')).toHaveText([/^“ Also mine\.”\s*Copy/]);
+				await expect(page.getByRole('status')).toHaveText(
+					'Saved. Merged – 1 piece of your text couldn’t be kept'
+				);
+				// Risk R12: here, Playwright's Firefox crashes the page in every accessibility check
+				// (17 runs in 17), though the page is fine for as long as it's left, and the same notice
+				// in a fresh page passes. The other browsers check the notice; Firefox checks the page
+				// once it's closed, when the test ends.
+				if (browserName !== 'firefox') expect(await axeViolations(page)).toEqual([]);
+				// The server kept a snapshot from before the merge, with what it lost.
+				const snapshots = await onDatabase(
+					(sql) =>
+						sql<{ lost: string[]; doc: { content: { content?: { text: string }[] }[] } }[]>`
+							select lost, doc from revisions where project_id = ${id}`
+				);
+				expect(snapshots.map((s) => s.lost)).toEqual([[' Also mine.']]);
+				expect(
+					snapshots[0]!.doc.content.map((line) => line.content?.map((t) => t.text).join(''))
+				).toEqual(['Line one.', 'Line three. Theirs.']);
+			});
+
+			await test.step('I can copy it, and close the notice', async () => {
+				const copy = notice.getByRole('listitem').getByRole('button');
+				await expect(copy).toHaveAccessibleName('Copy “ Also mine.”');
+				await copy.click();
+				if (browserName === 'chromium') {
+					await expect(copy).toHaveText(/^Copied/);
+					expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(' Also mine.');
+				}
+				await notice.getByRole('button', { name: 'Close' }).click();
+				await expect(notice).toBeHidden();
+			});
+
+			await test.step('the other device has the same script', async () => {
+				await other.page.reload();
+				await expect(other.page.getByTestId('app-shell')).toHaveClass(/\bready\b/);
+				expect(await lines(other.page.getByRole('textbox', { name: 'Script' }))).toEqual([
+					'Line one. Mine.',
+					'Line three. Theirs.'
+				]);
+				await other.context.close();
+			});
+		}
+	);
+
+	test(
+		'after a long time offline, my changes still merge once the server has tidied away the ones in between',
+		{ tag: '@F16' },
+		async ({ page, context, browser }, testInfo) => {
+			const writer = autosaver(testInfo.project.name);
+			await clearProjects(writer.email);
+			const id = await addProject({ title: 'Low Tide', owner: writer.email, minutesAgo: 5 });
+			await addScript(id, ['Line one.', 'Line two.']);
+			const script = page.getByRole('textbox', { name: 'Script' });
+			await signIn(page, writer, `/projects/${id}`);
+			await expect(page.getByTestId('app-shell')).toHaveClass(/\bready\b/);
+			await goOffline(page);
+			await toEnd(page, 0);
+			await page.keyboard.type(' Mine.');
+			await expect(page.getByTestId('save-status')).toHaveText('Offline – saved on this device');
+
+			const other = await otherDevice(browser, writer, id);
+			await toEnd(other.page);
+			await other.page.keyboard.type(' Theirs.');
+			await expect(other.page.getByTestId('save-status')).toHaveText('Saved');
+			await other.context.close();
+			// The server folds its changes into its saved copy, and keeps none of them, as it does
+			// after many more changes than a test can make.
+			await onDatabase(async (sql) => {
+				const [{ version }] = await sql<{ version: number }[]>`
+					select version from scripts where project_id = ${id}`;
+				const doc = {
+					type: 'doc',
+					content: ['Line one.', 'Line two. Theirs.'].map((text) => ({
+						type: 'element',
+						attrs: { type: 'action', extension: null },
+						content: [{ type: 'text', text }]
+					}))
+				};
+				await sql`update scripts set doc = ${sql.json(doc)}, saved_version = ${version}
+					where project_id = ${id}`;
+				await sql`delete from script_changes where project_id = ${id}`;
+			});
+
+			await context.setOffline(false);
+			await expect(page.getByTestId('save-status')).toHaveText('Saved');
+			expect(await lines(script)).toEqual(['Line one. Mine.', 'Line two. Theirs.']);
+			expect(await savedLines(page, id)).toEqual(['Line one. Mine.', 'Line two. Theirs.']);
+			await expect(page.getByRole('region', { name: /^Merged/ })).toHaveCount(0);
+			const snapshots = await onDatabase(
+				(sql) => sql`select 1 from revisions where project_id = ${id}`
+			);
+			expect(snapshots).toHaveLength(1);
+		}
+	);
+});
 
 test.describe('when my sign-in ends', () => {
 	test.use({ expectedProblems: [SIGN_IN_PROBLEMS] });

@@ -4,7 +4,7 @@ import { getAuthTables } from 'better-auth/db';
 import { getTableColumns } from 'drizzle-orm';
 import { getTableConfig } from 'drizzle-orm/pg-core';
 import { describe, expect, it } from 'vitest';
-import { projectMembers, projects, scriptChanges, scripts } from './project-tables.ts';
+import { projectMembers, projects, revisions, scriptChanges, scripts } from './project-tables.ts';
 import * as schema from './schema';
 
 /** Our table for each Better Auth model (the adapter's `usePlural`). */
@@ -118,5 +118,16 @@ describe('scripts (story 2.6)', () => {
 		const changes = getTableConfig(scriptChanges);
 		expect(changes.checks.map((c) => c.name)).toEqual(['script_changes_versions_check']);
 		expect(changes.primaryKeys.map((key) => key.getName())).toEqual(['script_changes_pk']);
+	});
+	it('keep snapshots with their project, found by project and time (story 2.7)', () => {
+		expect(references(revisions)).toEqual([
+			{ columns: ['project_id'], table: projects, onDelete: 'cascade' }
+		]);
+		const config = getTableConfig(revisions);
+		expect(config.checks.map((c) => c.name)).toEqual([
+			'revisions_reason_check',
+			'revisions_version_check'
+		]);
+		expect(config.indexes.map((i) => i.config.name)).toEqual(['revisions_project_id_idx']);
 	});
 });

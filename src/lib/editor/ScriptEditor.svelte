@@ -141,8 +141,9 @@
 		// later reflows the whole script. The first bold suggestion did, mid-name (344 ms on a
 		// 150-page script with the CPU 4× slower, typing benchmark, story 2.5).
 		for (const face of ['', 'italic ', 'bold ', 'italic bold '])
-			// It fails only for a badly written font, as this isn't.
-			void document.fonts.load(`${face}1em "Courier Prime"`);
+			// It fails if the connection drops while the script opens (story 2.7): the face then loads
+			// when it's first used, once the connection is back. That was an unhandled error.
+			document.fonts.load(`${face}1em "Courier Prime"`).catch(() => {});
 		// Saving keeps track of the changes the server hasn't confirmed (prosemirror-collab).
 		const saving = script
 			? [
@@ -156,13 +157,18 @@
 			: [];
 		// The script takes the cursor as it opens, unless the writer has already put it somewhere,
 		// such as a menu opened while the script was still opening (found in a full run, story 2.6).
-		const free = !document.activeElement || document.activeElement === document.body;
+		const free = () => !document.activeElement || document.activeElement === document.body;
 		editor = new Editor({
 			element: mount!,
 			extensions: [...scriptExtensions(type, listId), ...saving],
 			content: script?.doc ?? content ?? emptyScript(type),
-			// At the start, or where the cursor was in the changes kept on the device (restore()).
-			autofocus: free && !script?.unsent ? 'start' : false,
+			// At the start, where a new editor's selection is, or where the cursor was in the changes
+			// kept on the device (restore()). Not TipTap's own autofocus: it focuses a moment after
+			// the editor is built, even if the writer has tapped a menu since (found in CI, iPhone 14).
+			autofocus: false,
+			onCreate: ({ editor }) => {
+				if (!script?.unsent && free()) editor.view.focus();
+			},
 			editorProps: {
 				attributes: {
 					class: 'script-text',
@@ -180,7 +186,7 @@
 				if (transaction.docChanged) onchange?.();
 			}
 		});
-		if (script?.unsent) restore(editor, script.unsent, free);
+		if (script?.unsent) restore(editor, script.unsent, free());
 		onelement(currentElement(editor.state));
 		const built = editor;
 		onready?.({

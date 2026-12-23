@@ -148,3 +148,42 @@ export const scriptChanges = pgTable(
 		check('script_changes_versions_check', sql`${table.fromVersion} < ${table.toVersion}`)
 	]
 );
+
+/** Why a snapshot was saved. Story 7.1 adds automatic ones. */
+export const REVISION_REASONS = ['before-merge'] as const;
+
+/**
+ * Snapshots of a project's script (story 2.7), to restore later (story 7.4). Before an editor's
+ * changes that were merged with others' are saved, such as work held up offline, the server's copy
+ * is saved here first, so the merge can be undone, with the text the merge couldn't keep (decision
+ * log, 2026-12-18). Deleting the project deletes its snapshots.
+ */
+export const revisions = pgTable(
+	'revisions',
+	{
+		id: uuid('id').primaryKey().defaultRandom(),
+		projectId: uuid('project_id')
+			.notNull()
+			.references(() => projects.id, { onDelete: 'cascade' }),
+		/** The script's version when the snapshot was saved. */
+		version: integer('version').notNull(),
+		/** The script, as ProseMirror's JSON. */
+		doc: jsonb('doc').notNull(),
+		/** Who wrote what in it, as in `scripts.authors`. */
+		authors: jsonb('authors').notNull(),
+		reason: text('reason', { enum: REVISION_REASONS }).notNull(),
+		/** The text the merge couldn't keep, which the writer was shown: a list of strings. */
+		lost: jsonb('lost').notNull().default([]),
+		/**
+		 * The writer whose merge it was. Not a reference, so the record stays as it was, as with
+		 * `script_changes`.
+		 */
+		userId: text('user_id').notNull(),
+		createdAt: createdAt()
+	},
+	(table) => [
+		index('revisions_project_id_idx').on(table.projectId, table.createdAt),
+		check('revisions_reason_check', sql`${table.reason} in ('before-merge')`),
+		check('revisions_version_check', sql`${table.version} >= 0`)
+	]
+);

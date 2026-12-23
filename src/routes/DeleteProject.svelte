@@ -4,7 +4,8 @@
 	// days. Cancel starts with focus, so pressing Enter by mistake deletes nothing. Once Delete is
 	// pressed, the dialog stays until the answer comes: the project is being deleted, so it can't be
 	// cancelled, and closing it would hide that (review, PR #53). Covered by the
-	// browser tests (e2e/trash.e2e.ts, flow F08).
+	// browser tests (e2e/trash.e2e.ts, flow F08). On the project's page, the script is saved first,
+	// so the copy in Recently deleted has every word (owner's choice, 2026-12-23).
 	import { applyAction, enhance } from '$app/forms';
 	import { Button, Dialog } from '#lib/components/index.ts';
 	import { TRASH_DAYS } from '#lib/trash.ts';
@@ -18,8 +19,10 @@
 		ondone: () => void;
 		/** It was deleted, and the action answered on this page rather than going to another. */
 		ondeleted?: (project: { id: string; title: string }) => void;
+		/** Done once Delete is pressed, before the project is deleted, such as saving the script. */
+		before?: () => Promise<unknown>;
 	};
-	let { project, action, ondone, ondeleted }: Props = $props();
+	let { project, action, ondone, ondeleted, before }: Props = $props();
 
 	let sending = $state(false);
 </script>
@@ -30,8 +33,9 @@
 		<form
 			method="POST"
 			{action}
-			use:enhance={() => {
+			use:enhance={async () => {
 				sending = true;
+				await before?.();
 				return async ({ result }) => {
 					sending = false;
 					if (result.type === 'success') ondeleted?.(deleting);

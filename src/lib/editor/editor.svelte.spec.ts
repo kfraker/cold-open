@@ -30,6 +30,34 @@ const currentType = () => editor().state.selection.$head.parent.attrs.type;
 /** The text of each element. */
 const texts = () => editor().state.doc.children.map((node) => node.textContent);
 
+describe('opening', () => {
+	it('handles its fonts failing to load, as when the connection drops (story 2.7)', async () => {
+		// Found in testing: each face that failed was an unhandled error.
+		const handled: boolean[] = [];
+		// Replaced by hand: a spy would itself wait for each promise, handling it.
+		const fonts = document.fonts as FontFaceSet & { load: FontFaceSet['load'] };
+		const original = fonts.load;
+		fonts.load = () => {
+			const failed = Promise.reject(new DOMException('A network error occurred.', 'NetworkError'));
+			const index = handled.push(false) - 1;
+			const then = failed.then.bind(failed);
+			failed.then = ((onfulfilled, onrejected) => {
+				handled[index] = true;
+				return then(onfulfilled, onrejected);
+			}) as typeof failed.then;
+			return failed as ReturnType<FontFaceSet['load']>;
+		};
+		try {
+			const { unmount } = await renderEditor();
+			await expect.element(textbox).toBeVisible();
+			expect(handled).toEqual([true, true, true, true]);
+			unmount();
+		} finally {
+			fonts.load = original;
+		}
+	});
+});
+
 /** Pastes as the browser would, with these kinds of data on the clipboard. */
 function paste(data: Record<string, string>) {
 	const clipboardData = new DataTransfer();
@@ -422,6 +450,28 @@ describe('a saved script (story 2.6)', () => {
 				expect(document.activeElement).toBe(button);
 				await unmount();
 			}
+		} finally {
+			button.remove();
+		}
+	});
+
+	it('leaves the cursor where the writer put it just after the script was built', async () => {
+		// Found in CI (iPhone 14): TipTap focuses a moment after the editor is built, which took the
+		// cursor from a menu tapped in between, and closed it.
+		const button = document.createElement('button');
+		button.textContent = 'Elsewhere';
+		document.body.append(button);
+		try {
+			await render(ScriptEditor, {
+				type: feature,
+				label: 'Script',
+				onelement: () => {},
+				script: { doc: saved, version: 7, clientID: 'tab' },
+				onready: () => button.focus()
+			});
+			await expect.element(textbox).toBeVisible();
+			await new Promise((done) => setTimeout(done, 50));
+			expect(document.activeElement).toBe(button);
 		} finally {
 			button.remove();
 		}

@@ -19,19 +19,29 @@
 //   are kept in order, each moving the script's version on by one, and a save built on an older
 //   version is refused with the changes the editor hasn't seen, so it can build on them and send
 //   again. Every change is applied and checked here before it's kept (threat T15).
+// - Before changes merged with others' are saved, such as work held up offline, the script as it
+//   is is saved as a snapshot (story 2.7), with the text the merge couldn't keep.
 import { error } from '@sveltejs/kit';
 import type { Node as PmNode } from '@tiptap/pm/model';
 import { and, asc, desc, eq, gt, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import { isAuthors, mapAuthorsThrough, type Span } from '../editor/authors.ts';
+import { capLost } from '../editor/merge.ts';
 import { applySteps, emptyDoc, MAX_STEPS, scriptFromJSON } from '../editor/script-doc.ts';
 import { copyTitle } from '../project-title.ts';
 import type { ScriptType } from '../script-type-schema.ts';
 import { scriptType } from '../script-types.ts';
 import { TRASH_DAYS } from '../trash.ts';
 import { isAllowed } from './allow-list.ts';
-import { projectMembers, projects, ROLES, scriptChanges, scripts } from './db/project-tables.ts';
+import {
+	projectMembers,
+	projects,
+	revisions,
+	ROLES,
+	scriptChanges,
+	scripts
+} from './db/project-tables.ts';
 import * as schema from './db/schema.ts';
 
 const { users } = schema;
@@ -86,11 +96,16 @@ export interface OpenedScript {
 	version: number;
 }
 
-/** Changes the editor sends: steps (ProseMirror's JSON) built on `version`, from editor `clientID`. */
+/**
+ * Changes the editor sends: steps (ProseMirror's JSON) built on `version`, from editor `clientID`.
+ * With `snapshot`, they were merged with others' changes: the script is saved as a snapshot first,
+ * with the text the merge lost (story 2.7). A merge that lost all of them sends no steps, only that.
+ */
 export interface ScriptSave {
 	version: number;
 	clientID: string;
 	steps: unknown[];
+	snapshot?: { lost: string[] };
 }
 
 /**
@@ -111,6 +126,14 @@ export type SaveResult =
  */
 export const FOLD_EVERY = 1000;
 export const KEEP_AFTER_FOLD = 1000;
+
+/**
+ * How long after a writer's snapshot of a project another of theirs is joined to it, rather than
+ * saved as well (story 2.7, code review): each is the whole script, and a writer could otherwise
+ * fill the free database by asking for one with every save (threat T15). Their merges a minute
+ * apart are undone together.
+ */
+export const SNAPSHOT_EVERY = '1 minute';
 
 /** The script now, the saved copy's version, and who wrote what. */
 interface ScriptState {
@@ -301,6 +324,41 @@ export function projectsFor(db: Database, writer: { id: string }, allowedEmails:
 		};
 	}
 
+	/**
+	 * Saves a snapshot before a merge, or, if the writer saved one of the project in the last
+	 * SNAPSHOT_EVERY or of the same version, adds what this merge lost to that one.
+	 */
+	async function saveSnapshot(
+		tx: Parameters<Parameters<Database['transaction']>[0]>[0],
+		snapshot: typeof revisions.$inferInsert & { lost: string[] }
+	) {
+		const [recent] = await tx
+			.select({ id: revisions.id, lost: revisions.lost })
+			.from(revisions)
+			.where(
+				and(
+					eq(revisions.projectId, snapshot.projectId),
+					eq(revisions.userId, snapshot.userId),
+					or(
+						eq(revisions.version, snapshot.version),
+						gt(revisions.createdAt, sql`now() - ${SNAPSHOT_EVERY}::interval`)
+					)
+				)
+			)
+			.orderBy(desc(revisions.createdAt))
+			.limit(1)
+			.for('update');
+		if (!recent) {
+			await tx.insert(revisions).values(snapshot);
+			return;
+		}
+		if (snapshot.lost.length)
+			await tx
+				.update(revisions)
+				.set({ lost: capLost([...(recent.lost as string[]), ...snapshot.lost]) })
+				.where(eq(revisions.id, recent.id));
+	}
+
 	return {
 		open,
 
@@ -315,15 +373,40 @@ export function projectsFor(db: Database, writer: { id: string }, allowedEmails:
 		 * Saves changes to the project's script (story 2.6), as the writer, if they're built on the
 		 * script's version now; otherwise says what they haven't seen. Changes that don't apply or
 		 * leave a script that doesn't fit its type are refused (400), as is a save of more than
-		 * MAX_STEPS steps.
+		 * MAX_STEPS steps, or of none without a snapshot. With a snapshot, the script as it is now is
+		 * saved as one first (story 2.7).
 		 */
 		async saveScript(projectId: string, save: ScriptSave): Promise<SaveResult> {
 			const { project } = await open(projectId);
 			const type = typeOf(project);
-			if (!save.steps.length || save.steps.length > MAX_STEPS)
+			if (save.steps.length > MAX_STEPS || (!save.steps.length && !save.snapshot))
 				error(400, `A save has 1 to ${MAX_STEPS} changes.`);
 			const state = await current(projectId, type);
 			if (save.version !== state.version) return behind(projectId, save.version);
+			const snapshot = save.snapshot && {
+				projectId,
+				version: state.version,
+				doc: state.doc.toJSON(),
+				authors: state.authors,
+				reason: 'before-merge' as const,
+				lost: save.snapshot.lost,
+				userId: writer.id
+			};
+			if (!save.steps.length) {
+				// Only the snapshot, of the script at the version the editor has, read again and held
+				// while it's saved, so a save that lands meanwhile can't put a later one in its place.
+				const kept = await db.transaction(async (tx) => {
+					const [row] = await tx
+						.select({ version: scripts.version })
+						.from(scripts)
+						.where(eq(scripts.projectId, projectId))
+						.for('update');
+					if ((row?.version ?? 0) !== state.version) return false;
+					await saveSnapshot(tx, snapshot!);
+					return true;
+				});
+				return kept ? { result: 'saved', version: state.version } : behind(projectId, save.version);
+			}
 			let applied: ReturnType<typeof applySteps>;
 			try {
 				applied = applySteps(type, state.doc, save.steps);
@@ -364,6 +447,7 @@ export function projectsFor(db: Database, writer: { id: string }, allowedEmails:
 					.where(and(eq(scripts.projectId, projectId), eq(scripts.version, state.version)))
 					.returning({ id: scripts.projectId });
 				if (!moved) return false;
+				if (snapshot) await saveSnapshot(tx, snapshot);
 				await tx.insert(scriptChanges).values({
 					projectId,
 					fromVersion: state.version,

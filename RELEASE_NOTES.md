@@ -79,3 +79,9 @@ What changed in each version, in plain language, one line per change. The [chang
 - If a co-writer loses access to a project, changes they couldn't send aren't sent, and are removed from their device when they next open their project list. A project in Recently deleted keeps them, in case it's restored.
 - Screen readers hear when saving runs into a problem and when all is saved again, not every save.
 - A script is edited in one tab at a time. Opening it in a second tab says it's open in another, with an Edit here button that takes over, bringing every change from the first tab.
+- Every change is now kept on your device before it's sent, so a reload or a crashed tab never loses what you just typed.
+- What you write offline now merges with changes made meanwhile on another device. If some of your text was typed into lines deleted on the other device, a notice above the script lists it, with a Copy button for each piece, and a copy of the script from before the merge is saved.
+- After a long time offline, your changes still merge, even once the server has tidied away the changes made in between.
+- Fixed errors when the connection dropped while a script was opening.
+- Deleting a project now saves the last words typed first, so restoring it brings back everything.
+- Fixed a menu opened while a script was still opening closing straight away.

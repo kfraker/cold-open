@@ -1,5 +1,5 @@
 import type { Node as PmNode } from '@tiptap/pm/model';
-import { EditorState, TextSelection } from '@tiptap/pm/state';
+import { EditorState, TextSelection, type Transaction } from '@tiptap/pm/state';
 import { Step } from '@tiptap/pm/transform';
 import { collab } from 'prosemirror-collab';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,6 +9,7 @@ import {
 	BACKOFF,
 	KEEPALIVE_LIMIT,
 	Saver,
+	SINCE_MAX,
 	saveRequest,
 	statusText,
 	type SaveRequest,
@@ -29,6 +30,23 @@ class FakeServer {
 	/** What it answers next, instead of handling the save: a status, a network failure, or nothing. */
 	next: (number | 'network' | 'hang')[] = [];
 	saves: SaveRequest[] = [];
+	/** Changes before this version were folded away: a save built on one is answered "gone". */
+	folded = 0;
+	/** Snapshots saved before merges, as the server keeps them. */
+	snapshots: { version: number; text: string; lost: string[] }[] = [];
+	/** What fetching the script answers next, instead of the script: a status or a network failure. */
+	nextLatest: (number | 'network' | 'nonsense' | 'not-a-script')[] = [];
+
+	/** The script now, as the GET request gives it. */
+	latest = async (): Promise<Response> => {
+		const next = this.nextLatest.shift();
+		if (next === 'network') throw new TypeError('Failed to fetch');
+		if (next === 'nonsense') return Response.json({ doc: { type: 'nonsense' }, version: 'x' });
+		if (next === 'not-a-script')
+			return Response.json({ doc: { type: 'doc', content: [] }, version: this.steps.length });
+		if (typeof next === 'number') return new Response('', { status: next });
+		return Response.json({ doc: this.doc.toJSON(), version: this.steps.length });
+	};
 
 	/** Sends a save to `handle`, which a test can replace. */
 	send = (save: SaveRequest, signal: AbortSignal): Promise<Response> => {
@@ -45,7 +63,8 @@ class FakeServer {
 			);
 		if (typeof next === 'number') return new Response('', { status: next });
 		const version = this.steps.length;
-		if (save.version > version) return Response.json({ result: 'gone' });
+		if (save.version > version || (save.version < this.folded && save.version < version))
+			return Response.json({ result: 'gone' });
 		if (save.version < version) {
 			const since = this.steps.slice(save.version);
 			return Response.json({
@@ -55,6 +74,7 @@ class FakeServer {
 				clientIDs: since.map((s) => s.clientID)
 			});
 		}
+		if (save.snapshot) this.snapshots.push({ version, text: this.text, lost: save.snapshot.lost });
 		for (const json of save.steps) {
 			this.doc = Step.fromJSON(schema, json).apply(this.doc).doc!;
 			this.steps.push({ step: json, clientID: save.clientID });
@@ -70,6 +90,22 @@ class FakeServer {
 		this.doc = tr.doc;
 	}
 
+	/** Another editor's change, made with a transaction on the script now, saved straight away. */
+	changeElsewhere(change: (tr: Transaction) => void) {
+		const tr = EditorState.create({ doc: this.doc }).tr;
+		change(tr);
+		for (const step of tr.steps) this.steps.push({ step: step.toJSON(), clientID: 'other' });
+		this.doc = tr.doc;
+	}
+
+	/** Another editor adds a line and removes the first, with whatever was typed into it. */
+	removeFirstLineElsewhere() {
+		this.changeElsewhere((tr) => {
+			tr.insert(tr.doc.content.size, schema.nodes.element!.create(null, schema.text('Second')));
+			tr.delete(0, tr.doc.child(0).nodeSize);
+		});
+	}
+
 	get text() {
 		return this.doc.textContent;
 	}
@@ -77,13 +113,31 @@ class FakeServer {
 
 /** An editor at the server's version, with saving, and what it was told. */
 function setUp(
-	options: { kept?: boolean; keepWorks?: boolean; online?: boolean; keepTakes?: number } = {}
+	options: {
+		kept?: boolean;
+		keepWorks?: boolean;
+		online?: boolean;
+		keepTakes?: number;
+		merged?: { lost: string[] };
+		saved?: number;
+		/** Another editor's server, to share. */
+		server?: FakeServer;
+		/** A device copy to rebuild the editor from, as the page does when it opens. */
+		from?: Unsent;
+	} = {}
 ) {
-	const server = new FakeServer();
+	const server = options.server ?? new FakeServer();
+	const { from } = options;
+	const start = from ? schema.nodeFromJSON(JSON.parse(from.doc)) : server.doc;
 	let state = EditorState.create({
-		doc: server.doc,
-		plugins: [collab({ version: server.steps.length, clientID: 'me' })]
+		doc: start,
+		plugins: [collab({ version: from?.version ?? server.steps.length, clientID: 'me' })]
 	});
+	if (from) {
+		const tr = state.tr;
+		for (const json of from.steps) tr.step(Step.fromJSON(schema, json));
+		state = state.apply(tr);
+	}
 	const editor = {
 		get state() {
 			return state;
@@ -94,11 +148,13 @@ function setUp(
 	};
 	const statuses: { status: SaveStatus; kept: boolean }[] = [];
 	const device: (Unsent | null)[] = [];
+	const lost: string[][] = [];
 	const saver = new Saver({
 		editor,
 		clientID: 'me',
-		base: { doc: server.doc, version: 0 },
+		base: { doc: start, version: from?.version ?? server.steps.length },
 		send: server.send,
+		fetchLatest: () => server.latest(),
 		keep: async (unsent) => {
 			// Keeping takes a while, if asked; forgetting is quick, so a forget could overtake a keep.
 			if (unsent && options.keepTakes)
@@ -108,7 +164,10 @@ function setUp(
 		},
 		onstatus: (status, kept) => statuses.push({ status, kept }),
 		online: () => options.online ?? true,
-		kept: options.kept
+		kept: options.kept ?? from !== undefined,
+		merged: options.merged ?? from?.merged,
+		saved: options.saved ?? from?.saved,
+		onlost: (pieces) => lost.push(pieces)
 	});
 	/** Types at the end of the first line, as the writer would. */
 	const type = (text: string) => {
@@ -116,7 +175,7 @@ function setUp(
 		saver.changed();
 	};
 	const last = () => statuses.at(-1);
-	return { server, editor, saver, type, statuses, device, last };
+	return { server, editor, saver, type, statuses, device, last, lost };
 }
 
 beforeEach(() => vi.useFakeTimers());
@@ -326,6 +385,7 @@ describe('when saving fails', () => {
 				clientID: 'me',
 				base: { doc: server.doc, version: 0 },
 				send: server.send,
+				fetchLatest: server.latest,
 				keep: async () => true,
 				onstatus: (status) => statuses.push(status)
 			});
@@ -534,15 +594,17 @@ describe('when saving fails', () => {
 		expect(device.at(-1)?.steps).toHaveLength(4);
 		await vi.advanceTimersByTimeAsync(1000);
 		expect(device).toHaveLength(3);
-		// Signed in again while a write is going, with another waiting: it's saved, so the waiting
-		// write keeps nothing, and the copy is forgotten after the one going.
+		// Signed in again while a write is going, with another waiting: both are kept before they're
+		// sent (story 2.7), and the copy is forgotten once they're saved.
 		type('E');
 		type('F');
 		saver.retry();
-		await vi.advanceTimersByTimeAsync(200);
+		await vi.advanceTimersByTimeAsync(99);
+		expect(server.saves).toHaveLength(1);
+		await vi.advanceTimersByTimeAsync(101);
 		expect(server.text).toBe('ABCDEF');
 		expect(device.at(-1)).toBeNull();
-		expect(device).toHaveLength(5);
+		expect(device.map((copy) => copy?.steps.length ?? null)).toEqual([1, 2, 4, 5, 6, null]);
 	});
 
 	it('ignores a change that leaves nothing to send, such as another editor’s', async () => {
@@ -554,12 +616,472 @@ describe('when saving fails', () => {
 	});
 
 	it('keeps where the cursor was with the device copy', async () => {
-		const { server, type, editor, device } = setUp();
+		const { server, type, editor, device, saver } = setUp();
 		server.next = [401];
 		type('ABC');
-		editor.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 2)));
 		await vi.advanceTimersByTimeAsync(1000);
+		expect(device.at(-1)?.selection).toEqual({ anchor: 4, head: 4 });
+		// Moved since, and the page is hidden: kept again, with the cursor where it is now.
+		editor.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 2)));
+		await saver.keepOnDevice();
 		expect(device.at(-1)?.selection).toEqual({ anchor: 2, head: 2 });
+	});
+});
+
+describe('keeping every change on the device (story 2.7)', () => {
+	it('keeps each change before it’s sent, and forgets it once saved', async () => {
+		const { server, type, device } = setUp();
+		type('A');
+		await vi.advanceTimersByTimeAsync(0);
+		expect(device).toHaveLength(1);
+		expect(device[0]).toMatchObject({ steps: [expect.anything()], version: 0, clientID: 'me' });
+		expect(server.saves).toHaveLength(0);
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(server.text).toBe('A');
+		expect(device.at(-1)).toBeNull();
+	});
+
+	it('sends a change only once it’s kept', async () => {
+		const { server, type } = setUp({ keepTakes: 1500 });
+		type('A');
+		await vi.advanceTimersByTimeAsync(1499);
+		expect(server.saves).toHaveLength(0);
+		await vi.advanceTimersByTimeAsync(1);
+		expect(server.text).toBe('A');
+	});
+
+	it('keeps building on the base it made while the writer paused, with its own saved changes', async () => {
+		const { server, type, device } = setUp();
+		const made = vi.spyOn(JSON, 'stringify');
+		const handle = server.handle;
+		server.handle = async (save, signal) => {
+			await new Promise((done) => setTimeout(done, 100));
+			return handle(save, signal);
+		};
+		type('A');
+		await vi.advanceTimersByTimeAsync(1000);
+		// Typed while A is on its way, and after it's saved, with no pause yet.
+		type('B');
+		await vi.advanceTimersByTimeAsync(100);
+		expect(server.text).toBe('A');
+		type('C');
+		await vi.advanceTimersByTimeAsync(0);
+		expect(device.at(-1)).toMatchObject({ version: 0 });
+		expect(device.at(-1)?.steps).toHaveLength(3);
+		// The script was made into text once, for the first change, not again for each save.
+		expect(
+			made.mock.calls.filter(([value]) => (value as { type?: string })?.type === 'doc')
+		).toHaveLength(1);
+		made.mockRestore();
+
+		// The tab crashes. Reopened from its copy, the server knows A as this editor's own, so it's
+		// not saved twice.
+		const copy = device.at(-1)!;
+		server.handle = handle;
+		const reopened = setUp({ server, from: copy });
+		await reopened.saver.flush();
+		expect(server.text).toBe('ABC');
+		expect(reopened.lost).toEqual([]);
+		expect(server.snapshots).toEqual([]);
+	});
+
+	it('says it’s saving, not saved, while it sends what it was reopened with', async () => {
+		// Found by repeating the e2e test: reopened from the device, "Saved" showed until the first
+		// send was answered.
+		const { server, type, device } = setUp();
+		server.handle = () => new Promise(() => {});
+		type('A');
+		await vi.advanceTimersByTimeAsync(0);
+		const reopened = setUp({ server, from: device.at(-1)! });
+		reopened.saver.retry();
+		expect(reopened.last()?.status).toBe('saving');
+		expect(reopened.saver.status).toBe('saving');
+	});
+
+	it('doesn’t send its saved changes again when it reopens after the server has folded them away', async () => {
+		// Code review: they were in the copy the server sent back, and sent again as unsent.
+		const { server, type, device } = setUp();
+		const handle = server.handle;
+		server.handle = async (save, signal) => {
+			await new Promise((done) => setTimeout(done, 100));
+			return handle(save, signal);
+		};
+		type('A');
+		await vi.advanceTimersByTimeAsync(1000);
+		type('B');
+		await vi.advanceTimersByTimeAsync(100);
+		type('C');
+		await vi.advanceTimersByTimeAsync(0);
+		const copy = device.at(-1)!;
+		expect(copy).toMatchObject({ version: 0, saved: 1 });
+		server.handle = handle;
+		// Another device writes, and the server folds away its changes before this one reopens.
+		server.changeElsewhere((tr) => tr.insertText('Z', 1));
+		server.folded = server.steps.length;
+		const reopened = setUp({ server, from: copy });
+		// Kept again before it's sent: still knowing the first is saved.
+		reopened.type('D');
+		await vi.advanceTimersByTimeAsync(0);
+		expect(reopened.device.at(-1)).toMatchObject({ version: 0, saved: 1 });
+		await reopened.saver.flush();
+		expect(server.text).toBe('ZABCD');
+	});
+
+	it('makes the base again once everything is saved, while the writer pauses', async () => {
+		const { server, type, device } = setUp();
+		type('A');
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(server.text).toBe('A');
+		const made = vi.spyOn(JSON, 'stringify');
+		type('B');
+		await vi.advanceTimersByTimeAsync(0);
+		expect(made).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'doc' }));
+		made.mockRestore();
+		expect(device.at(-1)).toMatchObject({ version: 1 });
+		expect(device.at(-1)?.steps).toHaveLength(1);
+	});
+
+	it('makes the base again at once after anyone else’s changes, which it mustn’t send as its own', async () => {
+		const { server, type, device } = setUp();
+		type('A');
+		await vi.advanceTimersByTimeAsync(1000);
+		server.typeElsewhere('!');
+		// Told of "!", it catches up, and the save after that fails.
+		const handle = server.handle;
+		let calls = 0;
+		server.handle = async (save, signal) => {
+			if (++calls === 2) throw new TypeError('Failed to fetch');
+			return handle(save, signal);
+		};
+		type('B');
+		await vi.advanceTimersByTimeAsync(1000);
+		server.handle = handle;
+		// The copy builds on "!", not on the base before it with "!" as this editor's.
+		const copy = device.at(-1)!;
+		expect(copy.version).toBe(2);
+		expect(copy.steps).toHaveLength(1);
+		const reopened = setUp({ server, from: copy });
+		await reopened.saver.flush();
+		expect(server.text).toBe('A!B');
+	});
+
+	it('makes the base again once its own saved changes since have grown long', async () => {
+		const { server, type, device } = setUp();
+		const handle = server.handle;
+		// Every save's answer takes a while, so the writer never pauses with all saved.
+		server.handle = async (save, signal) => {
+			await new Promise((done) => setTimeout(done, 500));
+			return handle(save, signal);
+		};
+		for (let i = 0; i <= SINCE_MAX; i++) {
+			type('x');
+			await vi.advanceTimersByTimeAsync(1000);
+			type('y');
+			await vi.advanceTimersByTimeAsync(500);
+		}
+		type('z');
+		await vi.advanceTimersByTimeAsync(0);
+		const copy = device.at(-1)!;
+		expect(copy.version).toBeGreaterThan(0);
+		expect(copy.steps.length).toBeLessThanOrEqual(SINCE_MAX + 3);
+		server.handle = handle;
+		const reopened = setUp({ server, from: copy });
+		await reopened.saver.flush();
+		expect(server.text).toBe('xy'.repeat(SINCE_MAX + 1) + 'z');
+	});
+
+	it('sends nothing if the editor goes while its change is still being kept', async () => {
+		const { server, type, saver } = setUp({ keepTakes: 1500 });
+		type('A');
+		await vi.advanceTimersByTimeAsync(1200);
+		saver.destroy();
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(server.saves).toEqual([]);
+	});
+
+	it('still saves when the device can’t keep anything', async () => {
+		const { server, type, last } = setUp({ keepWorks: false });
+		type('A');
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(server.text).toBe('A');
+		expect(last()).toEqual({ status: 'saved', kept: false });
+	});
+});
+
+describe('merging (story 2.7)', () => {
+	it('builds on another editor’s changes with no snapshot while all was saving as usual', async () => {
+		const { server, type, lost } = setUp();
+		server.typeElsewhere('Hi');
+		type('!');
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(server.text).toBe('Hi!');
+		expect(server.saves.map((save) => save.snapshot)).toEqual([undefined, undefined]);
+		expect(server.snapshots).toEqual([]);
+		expect(lost).toEqual([]);
+	});
+
+	it('saves a snapshot of the server’s copy before merging changes held up offline', async () => {
+		const { server, type, saver, lost, last } = setUp({ online: false });
+		server.next = ['network'];
+		type('Mine');
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(last()?.status).toBe('offline');
+		server.typeElsewhere('Theirs ');
+		saver.retry();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(server.text).toBe('Theirs Mine');
+		expect(server.snapshots).toEqual([{ version: 1, text: 'Theirs ', lost: [] }]);
+		// Merged with nothing lost: nothing to show the writer.
+		expect(lost).toEqual([]);
+		expect(last()?.status).toBe('saved');
+		// The next merge, with nothing held up, saves none.
+		server.typeElsewhere('.');
+		type('?');
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(server.snapshots).toHaveLength(1);
+	});
+
+	it('lists what a merge lost once its snapshot is saved', async () => {
+		const { server, type, saver, lost, device } = setUp();
+		type('Hello');
+		await vi.advanceTimersByTimeAsync(1000);
+		server.next = ['network'];
+		type(' world');
+		await vi.advanceTimersByTimeAsync(1000);
+		server.removeFirstLineElsewhere();
+		// The save after merging fails: the merge waits, kept on the device.
+		const handle = server.handle;
+		server.handle = async (save, signal) => {
+			if (save.snapshot && server.snapshots.length === 0 && !failed) {
+				failed = true;
+				throw new TypeError('Failed to fetch');
+			}
+			return handle(save, signal);
+		};
+		let failed = false;
+		saver.retry();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(server.text).toBe('Second');
+		expect(lost).toEqual([]);
+		expect(device.at(-1)).toMatchObject({ merged: { lost: [' world'] } });
+		saver.retry();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(server.snapshots).toEqual([{ version: 3, text: 'Second', lost: [' world'] }]);
+		expect(lost).toEqual([[' world']]);
+	});
+
+	it('lists what was lost even in a merge of changes that weren’t held up', async () => {
+		const { server, type, lost } = setUp();
+		type('Hello');
+		await vi.advanceTimersByTimeAsync(1000);
+		type(' world');
+		server.removeFirstLineElsewhere();
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(server.snapshots).toEqual([{ version: 3, text: 'Second', lost: [' world'] }]);
+		expect(lost).toEqual([[' world']]);
+	});
+
+	it('adds what a second merge loses to the first, saving one snapshot', async () => {
+		const { server, type, saver, lost } = setUp();
+		type('One');
+		await vi.advanceTimersByTimeAsync(1000);
+		server.changeElsewhere((tr) =>
+			tr.insert(tr.doc.content.size, schema.nodes.element!.create(null, schema.text('Two')))
+		);
+		server.next = ['network'];
+		type('!');
+		await vi.advanceTimersByTimeAsync(1000);
+		// Merging, the first line goes; then, before the save after it lands, it goes again.
+		server.removeFirstLineElsewhere();
+		const handle = server.handle;
+		let sneaked = false;
+		server.handle = async (save, signal) => {
+			if (save.snapshot && !sneaked) {
+				sneaked = true;
+				server.changeElsewhere((tr) => tr.insertText('?', 1));
+			}
+			return handle(save, signal);
+		};
+		saver.retry();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(server.snapshots).toHaveLength(1);
+		expect(lost).toEqual([['!']]);
+	});
+
+	it('saves a merge’s snapshot before saying all is saved, even for a page that doesn’t list it', async () => {
+		const server = new FakeServer();
+		let state = EditorState.create({ doc: server.doc, plugins: [collab({ clientID: 'me' })] });
+		const saver = new Saver({
+			editor: { state, dispatch: (tr) => (state = state.apply(tr)) },
+			clientID: 'me',
+			base: { doc: server.doc, version: 0 },
+			send: server.send,
+			fetchLatest: server.latest,
+			keep: async () => true,
+			onstatus: () => {},
+			kept: true,
+			merged: { lost: ['gone'] }
+		});
+		expect(saver.unsaved).toBe(true);
+		expect(await saver.flush()).toBe(true);
+		expect(saver.unsaved).toBe(false);
+		expect(server.snapshots).toEqual([{ version: 0, text: '', lost: ['gone'] }]);
+	});
+
+	it('sends no more lost text than a save may carry', async () => {
+		const many = Array.from({ length: MAX_STEPS + 500 }, (_, i) => `piece ${i}`);
+		const { server, type } = setUp({ kept: true, merged: { lost: many } });
+		type('A');
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(server.saves[0]?.snapshot?.lost).toHaveLength(MAX_STEPS);
+		expect(server.text).toBe('A');
+	});
+
+	it('forgets the merge on the device once its snapshot is saved, though more is to come', async () => {
+		// Code review: a crash then saved the snapshot again, and listed the lost text twice.
+		const { server, type, device, lost } = setUp({ kept: true, merged: { lost: ['gone'] } });
+		const handle = server.handle;
+		server.handle = async (save, signal) => {
+			await new Promise((done) => setTimeout(done, 100));
+			return handle(save, signal);
+		};
+		type('A');
+		await vi.advanceTimersByTimeAsync(1000);
+		// A and the snapshot are on their way; B is typed meanwhile, and kept with the merge.
+		type('B');
+		await vi.advanceTimersByTimeAsync(0);
+		expect(device.at(-1)?.merged).toEqual({ lost: ['gone'] });
+		await vi.advanceTimersByTimeAsync(100);
+		expect(server.snapshots).toHaveLength(1);
+		expect(lost).toEqual([['gone']]);
+		// B waits for typing to pause; the copy has it, after A (saved), without the merge.
+		expect(server.text).toBe('A');
+		expect(device.at(-1)).toMatchObject({
+			saved: 1,
+			steps: [expect.anything(), expect.anything()]
+		});
+		expect(device.at(-1)?.merged).toBeUndefined();
+	});
+
+	it('sends a merge kept on the device with its snapshot, and lists what it lost', async () => {
+		const { server, type, lost } = setUp({ kept: true, merged: { lost: ['gone'] } });
+		type('A');
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(server.saves[0]?.snapshot).toEqual({ lost: ['gone'] });
+		expect(lost).toEqual([['gone']]);
+	});
+});
+
+describe('catching up after a long time offline (story 2.7)', () => {
+	/** Saved "Hello", then held up with more typed while the server moved on and folded. */
+	async function longOffline(more = ' world') {
+		const setup = setUp();
+		const { server, type } = setup;
+		type('Hello');
+		await vi.advanceTimersByTimeAsync(1000);
+		server.next = ['network'];
+		type(more);
+		await vi.advanceTimersByTimeAsync(1000);
+		server.changeElsewhere((tr) => tr.insertText('Well, ', 1));
+		server.folded = server.steps.length;
+		return setup;
+	}
+
+	it('builds on the server’s copy as it is now, when the changes in between are gone', async () => {
+		const { server, saver, lost, last } = await longOffline();
+		saver.retry();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(server.text).toBe('Well, Hello world');
+		// Sent built on the server's version, though the editor itself counted fewer changes.
+		expect(server.saves.at(-1)).toMatchObject({ version: 2, snapshot: { lost: [] } });
+		expect(server.snapshots).toEqual([{ version: 2, text: 'Well, Hello', lost: [] }]);
+		expect(lost).toEqual([]);
+		expect(last()?.status).toBe('saved');
+	});
+
+	it('lists what it lost', async () => {
+		const { server, saver, lost } = await longOffline();
+		server.changeElsewhere((tr) =>
+			tr.insert(tr.doc.content.size, schema.nodes.element!.create(null, schema.text('Keep')))
+		);
+		server.removeFirstLineElsewhere();
+		server.folded = server.steps.length;
+		saver.retry();
+		await vi.advanceTimersByTimeAsync(0);
+		// Its line is gone, and a line added: the elements between are replaced.
+		expect(server.text).toBe('KeepSecond');
+		expect(lost).toEqual([[' world']]);
+	});
+
+	it('stops if the editor goes while it fetches the server’s copy', async () => {
+		const { server, saver } = await longOffline();
+		let answer!: () => void;
+		const latest = server.latest;
+		server.latest = () =>
+			new Promise<Response>((resolve) => (answer = () => void latest().then(resolve)));
+		saver.retry();
+		await vi.advanceTimersByTimeAsync(0);
+		const saves = server.saves.length;
+		saver.destroy();
+		answer();
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(server.saves).toHaveLength(saves);
+		expect(server.text).toBe('Well, Hello');
+	});
+
+	it('waits for the network to fetch the server’s copy', async () => {
+		const { server, saver, last } = await longOffline();
+		server.nextLatest = ['network'];
+		saver.retry();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(last()?.status).toBe('retrying');
+		await vi.advanceTimersByTimeAsync(BACKOFF[1]);
+		expect(server.text).toBe('Well, Hello world');
+	});
+
+	it('is off the project if fetching says so', async () => {
+		const { server, saver, last } = await longOffline();
+		server.nextLatest = [404];
+		saver.retry();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(last()?.status).toBe('no-access');
+	});
+
+	it('is stuck if the server’s copy can’t be read', async () => {
+		const { server, saver, last } = await longOffline();
+		server.nextLatest = ['nonsense'];
+		saver.retry();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(last()?.status).toBe('stuck');
+	});
+
+	it('is stuck if the server’s copy isn’t a script', async () => {
+		const { server, saver, last } = await longOffline();
+		server.nextLatest = ['not-a-script'];
+		saver.retry();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(last()?.status).toBe('stuck');
+		expect(server.text).toBe('Well, Hello');
+	});
+
+	it('catches up to save the snapshot of a merge that lost every change', async () => {
+		const { server, saver, lost } = setUp({ kept: true, merged: { lost: ['gone'] } });
+		server.changeElsewhere((tr) => tr.insert(1, schema.text('Elsewhere')));
+		server.folded = server.steps.length;
+		expect(await saver.flush()).toBe(true);
+		expect(server.snapshots).toEqual([{ version: 1, text: 'Elsewhere', lost: ['gone'] }]);
+		expect(lost).toEqual([['gone']]);
+	});
+
+	it('is stuck if the server says it’s gone even after catching up', async () => {
+		const { server, saver, last } = await longOffline();
+		const handle = server.handle;
+		server.handle = async (save, signal) =>
+			save.version === 0 ? handle(save, signal) : Response.json({ result: 'gone' });
+		saver.retry();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(last()?.status).toBe('stuck');
+		expect(server.saves.length).toBeLessThan(10);
 	});
 });
 
