@@ -32,13 +32,13 @@ F36 on phones: the side panels are drawers that open over the page, and they alw
 | F09 | Write a scene using Enter and Tab (or the phone toolbar) to move between elements | D, P | 2.3, 2.9 | desktop: covered, phone: gap |
 | F10 | Change the current element by shortcut, menu or phone picker | D, P | 2.4, 2.9 | desktop: covered, phone: gap |
 | F11 | Pick a character, location or time of day from auto-complete | D, P | 2.5, 2.9 | Covered |
-| F12 | Undo and redo changes | D, P | 2.8 | Gap |
+| F12 | Undo and redo changes | D, P | 2.8 | desktop: covered, phone: gap |
 | F13 | See my work saved automatically, with the save status | D, P | 2.6 | Covered |
 | F48 | Keep writing when my sign-in ends, sign in again, and find every change saved | D, P | 2.6 | Covered |
 | F47 | Be asked before leaving a script with unsaved changes, so one click never loses work | D, P | owner's request (2026-12-20), 2.6 | Covered |
-| F14 | Keep writing with no connection, and have it sync when I'm back | D, P | 2.7 | Gap |
-| F15 | Reopen after a reload or crashed tab and find nothing lost | D, P | 2.7 | Gap |
-| F16 | Write offline while another tab or device changes the script, and find both merged | D, P | 2.7 | Gap |
+| F14 | Keep writing with no connection, and have it sync when I'm back | D, P | 2.7 | Covered |
+| F15 | Reopen after a reload or crashed tab and find nothing lost | D, P | 2.7 | Covered |
+| F16 | Write offline while another tab or device changes the script, and find both merged | D, P | 2.7 | Covered |
 | F49 | Open the app and my scripts with no connection, and keep writing | D, P | 2.13 | Gap |
 | F44 | Make text bold, italic or underlined | D, P | 2.11 | Gap |
 | F45 | Find text in the script and replace it, one match or all at once | D, P | 2.12 | Gap |
@@ -46,6 +46,8 @@ F36 on phones: the side panels are drawers that open over the page, and they alw
 F09 on phones until story 2.9: phones have no Tab key, so the phone test arrives with the element toolbar that replaces it. On a desktop, the test writes a scene with Enter and Tab in Chromium, Firefox and WebKit.
 
 F10 on phones until story 2.9: the phone picker comes with the phone toolbar. On a desktop, the test changes elements with Ctrl + a number and the top bar's picker, and opens the keyboard shortcuts from the Help menu, with ? and with Ctrl + /, in Chromium, Firefox and WebKit.
+
+F12 on phones until story 2.9: the Undo and Redo buttons come with the phone toolbar, hidden until then so the title keeps its room (owner's choice, 2026-12-23). An iPhone's own undo works meanwhile (tested on the iPhone 14 by the event it sends), but Android has none. On a desktop, the test undoes and redoes by the top bar's buttons and the keys, and checks what's undone is saved, in Chromium, Firefox and WebKit.
 
 F11 on phones until story 2.9: phones pick a scene heading's start, location and time of day by tapping, but can't make a character line until the phone toolbar, so picking a name and its extension is tested on desktops only (Chromium, Firefox and WebKit).
 
@@ -154,9 +156,13 @@ Imports are desktop only for v1.0.0: script files are rarely on a phone, and pho
 **F11** Pick a character, location or time of day from auto-complete
 - `editor.e2e.ts › I pick a location and a time of day, and a character and their extension, from auto-complete`
 
+**F12** Undo and redo changes
+- `editor.e2e.ts › I undo and redo my changes, by keys or the top bar, and what I undo is saved`
+
 **F13** See my work saved automatically, with the save status
 - `saving.e2e.ts › a copy on this device that can’t be rebuilt doesn’t stop my script opening as saved`
 - `saving.e2e.ts › my script is saved as I write, and the top bar says how saving is going`
+- `saving.e2e.ts › one tab edits my script at a time, and the other can take over with every change`
 
 **F48** Keep writing when my sign-in ends, sign in again, and find every change saved
 - `saving.e2e.ts › my changes wait on this device, and save once I sign in again, back where I was`
@@ -165,5 +171,15 @@ Imports are desktop only for v1.0.0: script files are rarely on a phone, and pho
 **F47** Be asked before leaving a script with unsaved changes, so one click never loses work
 - `editor.e2e.ts › I am asked before leaving a script with unsaved changes, so one click never loses my work`
 
+**F14** Keep writing with no connection, and have it sync when I'm back
+- `saving.e2e.ts › I keep writing offline, close the tab, and it all syncs when I’m back`
+
+**F15** Reopen after a reload or crashed tab and find nothing lost
+- `saving.e2e.ts › nothing is lost if the page reloads or the tab crashes before a save`
+
+**F16** Write offline while another tab or device changes the script, and find both merged
+- `saving.e2e.ts › after a long time offline, my changes still merge once the server has tidied away the ones in between`
+- `saving.e2e.ts › what I write offline merges with changes from another device, and I’m shown what couldn’t be kept`
+
 ## Summary
-**30 of 92 flow-by-device pairs covered (33%).** 14 of 48 flows are covered on every device they need.
+**37 of 94 flow-by-device pairs covered (39%).** 17 of 49 flows are covered on every device they need.

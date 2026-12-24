@@ -14,12 +14,14 @@
 	import { currentElement, emptyScript, scriptExtensions, setElement } from './script-schema.ts';
 	import type { SavingEditor, Unsent } from './saving.ts';
 	import { elementShortcuts, isApple } from './shortcuts.ts';
+	import { redo, undo, undoState, UndoRedo, type UndoState } from './undo.ts';
 
 	// The script editor (story 2.2): a white page, US Letter, in 12pt Courier Prime, where each
 	// paragraph is one element of the script type, shown with its margins, capitals and spacing.
 	// It's built in the browser once the page has loaded. Auto-complete (story 2.5) shows its
 	// suggestions in a list under the text being completed. Given a saved script (story 2.6), it
 	// keeps track of the changes the server hasn't confirmed, for the page to save (saving.ts).
+	// Undo and redo (story 2.8) take back the writer's own changes only (undo.ts).
 	type Props = {
 		/** The project's script type. */
 		type: ScriptType;
@@ -39,8 +41,10 @@
 		script?: { doc: JSONContent; version: number; clientID: string; unsent?: Unsent };
 		/** Given the editor for saving, once it's built. */
 		onready?: (editor: SavingEditor) => void;
+		/** Told whether there's anything to undo or redo, at the start and whenever that changes. */
+		onundo?: (can: UndoState) => void;
 	};
-	let { type, label, onelement, onchange, content, script, onready }: Props = $props();
+	let { type, label, onelement, onchange, content, script, onready, onundo }: Props = $props();
 
 	let mount = $state<HTMLElement>();
 	let frame = $state<HTMLElement>();
@@ -115,6 +119,16 @@
 			.run();
 	}
 
+	/** Undoes the writer's last change, or redoes the last undone, and goes back to the script. */
+	export function undoChange() {
+		undo(editor!.state, editor!.view.dispatch);
+		editor!.view.focus();
+	}
+	export function redoChange() {
+		redo(editor!.state, editor!.view.dispatch);
+		editor!.view.focus();
+	}
+
 	/**
 	 * Makes the changes kept on the device again, as unsent changes, and puts the cursor back where
 	 * it was, in view. They were made on this very script, so they apply.
@@ -125,9 +139,18 @@
 		const size = tr.doc.content.size;
 		const at = (pos: number) => tr.doc.resolve(Math.min(Math.max(pos, 0), size));
 		tr.setSelection(TextSelection.between(at(unsent.selection.anchor), at(unsent.selection.head)));
-		editor.view.dispatch(tr);
+		// Not undone: the history starts as the script opens, as it does on any other device.
+		editor.view.dispatch(tr.setMeta('addToHistory', false));
 		// Focused with the cursor where it is, in view.
 		if (focus) editor.commands.focus(null);
+	}
+
+	let can: UndoState | undefined;
+	function tellUndo(editor: Editor) {
+		const next = undoState(editor.state);
+		if (can?.undo === next.undo && can.redo === next.redo) return;
+		can = next;
+		onundo?.(next);
 	}
 
 	onMount(() => {
@@ -160,7 +183,7 @@
 		const free = () => !document.activeElement || document.activeElement === document.body;
 		editor = new Editor({
 			element: mount!,
-			extensions: [...scriptExtensions(type, listId), ...saving],
+			extensions: [...scriptExtensions(type, listId), UndoRedo, ...saving],
 			content: script?.doc ?? content ?? emptyScript(type),
 			// At the start, where a new editor's selection is, or where the cursor was in the changes
 			// kept on the device (restore()). Not TipTap's own autofocus: it focuses a moment after
@@ -184,10 +207,12 @@
 				onelement(currentElement(editor.state));
 				drawList(editor);
 				if (transaction.docChanged) onchange?.();
+				tellUndo(editor);
 			}
 		});
 		if (script?.unsent) restore(editor, script.unsent, free());
 		onelement(currentElement(editor.state));
+		tellUndo(editor);
 		const built = editor;
 		onready?.({
 			get state() {

@@ -56,6 +56,46 @@ test('a request cancelled by navigating away is not a problem', async ({ page })
 	expect(problems).toEqual([]);
 });
 
+test('a request started as the page leaves, and cut off, is not a problem', async ({ page }) => {
+	const problems = watchPage(page);
+	await page.goto('/', { waitUntil: 'networkidle' });
+	await page.route('**/late-request', () => new Promise(() => {}));
+	// As a save can be, when a retry's wait ends while the page is reloading (story 2.8). WebKit
+	// words that cancelled request as a refusal, "due to access control checks", and Playwright
+	// reports it as a JavaScript error, though the page caught it.
+	await page.evaluate(() =>
+		document.addEventListener('visibilitychange', () => {
+			sessionStorage.setItem('late-request', 'sent');
+			void fetch('/late-request', { method: 'POST', body: 'x' }).catch(() => {});
+		})
+	);
+	await page.reload();
+	expect(await page.evaluate(() => sessionStorage.getItem('late-request'))).toBe('sent');
+	// Nothing to wait for: WebKit reported it about 0.1 seconds after the reload began.
+	await page.waitForTimeout(500);
+	expect(problems).toEqual([]);
+});
+
+test('WebKit’s refusal of a request to another site is still caught', async ({
+	page,
+	browserName,
+	baseURL
+}) => {
+	test.skip(browserName !== 'webkit', 'The wording is WebKit’s');
+	const problems = watchPage(page);
+	// A made-up site asks the app for a page. The app doesn't let other sites read its answers.
+	await page.route('http://elsewhere.test/', (route) =>
+		route.fulfill({ contentType: 'text/html', body: '<p>Elsewhere</p>' })
+	);
+	await page.goto('http://elsewhere.test/');
+	await page.evaluate((app) => fetch(app).catch(() => {}), new URL('/signin', baseURL).href);
+	await expect
+		.poll(() => problems)
+		.toContainEqual(
+			expect.stringMatching(/^JavaScript error: .*\/signin due to access control checks\.$/)
+		);
+});
+
 test('an accessibility violation is caught', async ({ page }) => {
 	await page.goto('/');
 	await page.evaluate(() => {

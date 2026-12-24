@@ -5,10 +5,12 @@
 // and Escape closes it. The script's textbox points to the list and its active suggestion
 // (aria-controls, aria-activedescendant), so screen readers announce them; the page draws it.
 import { Extension } from '@tiptap/core';
+import { isHistoryTransaction } from '@tiptap/pm/history';
 import { Plugin, PluginKey, type EditorState, type Transaction } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import type { ScriptType } from '../script-type-schema.ts';
 import { suggestRule, suggestionsFor, type Line, type Suggestions } from './suggest.ts';
+import { ON_ITS_OWN } from './undo.ts';
 
 type AutocompleteState = {
 	/** Whether the list may show: text was just typed or chosen, and nothing has closed it since. */
@@ -69,17 +71,19 @@ export function choose(view: EditorView, list: OpenList, index: number) {
 	const tr = view.state.tr.insertText(option.text, list.start + list.from, list.end);
 	if (option.extension) tr.setNodeAttribute(list.start - 1, 'extension', option.extension);
 	tr.setMeta(key, { chose: list.kind === 'names' ? 'name' : 'other' } satisfies Action);
-	view.dispatch(tr.scrollIntoView());
+	// Undone on its own, back to what was typed (story 2.8).
+	view.dispatch(tr.setMeta(ON_ITS_OWN, true).scrollIntoView());
 }
 
 /**
  * Whether a change is typing (or deleting) in the text, which opens the list. A change of element
- * (only attributes) or a paste or drop doesn't, so it never readies a suggestion for Enter.
+ * (only attributes) or a paste or drop doesn't, so it never readies a suggestion for Enter. Nor
+ * does an undo or redo (story 2.8).
  */
 const typing = (tr: Transaction) =>
 	// An attribute step is told by its `attr`, not `instanceof AttrStep`: the browser tests' first
 	// run after a new import has two copies of the class, and the check failed there.
-	!tr.getMeta('uiEvent') && tr.steps.some((step) => !('attr' in step));
+	!tr.getMeta('uiEvent') && !isHistoryTransaction(tr) && tr.steps.some((step) => !('attr' in step));
 
 const act = (view: EditorView, action: Action) => view.dispatch(view.state.tr.setMeta(key, action));
 

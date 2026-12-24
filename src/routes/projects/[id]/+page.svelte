@@ -26,7 +26,7 @@
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { pageTitle } from '#lib';
-	import { Button, Dialog, GoogleButton, Menu } from '#lib/components/index.ts';
+	import { Button, Dialog, GoogleButton, IconButton, Menu } from '#lib/components/index.ts';
 	import { canRebuild, forgetCopy, keepCopy, readCopy } from '#lib/editor/device-copy.ts';
 	import ElementPicker from '#lib/editor/ElementPicker.svelte';
 	import { elementName } from '#lib/editor/element-styles.ts';
@@ -39,7 +39,8 @@
 		type SavingEditor,
 		type Unsent
 	} from '#lib/editor/saving.ts';
-	import { isApple } from '#lib/editor/shortcuts.ts';
+	import { ariaKeys, isApple, keyLabel } from '#lib/editor/shortcuts.ts';
+	import type { UndoState } from '#lib/editor/undo.ts';
 	import ScriptEditor from '#lib/editor/ScriptEditor.svelte';
 	import { scriptType } from '#lib/script-types.ts';
 	import AppShell from '#lib/shell/AppShell.svelte';
@@ -62,6 +63,8 @@
 	// Shortcuts are shown as on a Mac once the device is known.
 	let apple = $state(false);
 	onMount(() => (apple = isApple(navigator.platform)));
+	/** Whether there's anything to undo or redo (story 2.8). */
+	let can = $state<UndoState>({ undo: false, redo: false });
 
 	let renaming = $state(false);
 	let deleting = $state(false);
@@ -360,6 +363,26 @@
 		<p class="visually-hidden" role="status">{announced}</p>
 		<!-- Inert while a drawer is open, as everything behind a drawer is (code review), and while
 			 another tab edits the script. -->
+		<!-- Undo and redo (story 2.8, owner's choice 2026-12-23): icons with their keys in a tooltip,
+			 greyed out with nothing to undo or redo. Not on phones until their toolbar (2.9). -->
+		<div class="history" inert={drawerOpen || !opening}>
+			<IconButton
+				label="Undo"
+				icon="undo"
+				title="Undo ({keyLabel(['Mod', 'Z'], apple)})"
+				aria-keyshortcuts={ariaKeys(['Mod', 'Z'], apple)}
+				disabled={!can.undo}
+				onclick={() => editor!.undoChange()}
+			/>
+			<IconButton
+				label="Redo"
+				icon="redo"
+				title="Redo ({keyLabel(['Mod', 'Shift', 'Z'], apple)})"
+				aria-keyshortcuts="{ariaKeys(['Mod', 'Shift', 'Z'], apple)} {ariaKeys(['Mod', 'Y'], apple)}"
+				disabled={!can.redo}
+				onclick={() => editor!.redoChange()}
+			/>
+		</div>
 		<div class="element" inert={drawerOpen || !opening}>
 			<ElementPicker {type} current={element} {apple} onpick={(id) => editor!.changeElement(id)} />
 		</div>
@@ -421,6 +444,7 @@
 				onelement={(id) => (element = id)}
 				onchange={() => saver?.changed()}
 				onready={ready}
+				onundo={(next) => (can = next)}
 			/>
 		{/key}
 	{:else if editing === 'elsewhere'}
@@ -519,6 +543,9 @@
 	.status {
 		margin: 0;
 	}
+	.history {
+		display: flex;
+	}
 	.status.warn {
 		color: var(--danger);
 		font-weight: 600;
@@ -603,9 +630,11 @@
 		font-weight: 600;
 	}
 	/* Phones: the title takes the room, and the project list is a Back away. The element shows in
-	   the details drawer, and the phone toolbar comes in story 2.9. */
+	   the details drawer, and the phone toolbar comes in story 2.9, with Undo and Redo: until then an
+	   iPhone can shake to undo, and Android can't undo (owner's choice, 2026-12-23). */
 	@media (max-width: 49.99rem) {
 		.back,
+		.history,
 		.element {
 			display: none;
 		}

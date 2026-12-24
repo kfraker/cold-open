@@ -120,7 +120,7 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
   - *Status: merged to `dev` in #53 (2026-12-17), and migration 0006 applied to the sandbox. The owner chose Delete at the end of each card's More menu and beside Rename on the project page, in a warning red added to every look; a small dialog to confirm, with Cancel ready; a message with Undo after deleting; and Recently deleted as a page of its own, linked below the project list, with Restore only (nothing removed early).*
 
 ## Epic 2: Editor core (feature screenplay)
-*Status: in progress. 2.1 to 2.6 are merged, spike 2.S is done (ProseMirror's own collaboration, 2026-12-18), asking before leaving unsaved changes is merged (2026-12-21), and 2.7 is in review.* Write a screenplay with formatting applied as you type, saved in a form that merges changes from two writers or two devices. Flows: F09–F16, F44, F45, F49.
+*Status: in progress. 2.1 to 2.7 are merged, spike 2.S is done (ProseMirror's own collaboration, 2026-12-18), asking before leaving unsaved changes is merged (2026-12-21), and 2.8 is in review.* Write a screenplay with formatting applied as you type, saved in a form that merges changes from two writers or two devices. Flows: F09–F16, F44, F45, F49.
 
 - **2.S Co-editing spike** (M, timeboxed to 3 sittings, throwaway code). Chooses the document model for writing together and for merging offline changes, before the editor is built on it.
   - Compares ProseMirror's own collaboration (the server puts everyone's steps in order, and each browser adjusts its own to fit) with Yjs (copies that can always be merged; used by TipTap's free Collaboration extension). Only free, open-source parts, with their licences checked.
@@ -156,7 +156,7 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
 - **2.4 Change an element directly** (S).
   - Keyboard shortcuts (`Ctrl`/`⌘` + 1–8) and a toolbar menu change the current element type.
   - A shortcut cheat sheet opens from the help menu and with `?`.
-  - *Status: in review (2026-12-20). The owner chose (2026-12-20) Ctrl/⌘ + 1–8 while typing in the script, an "Element: Dialogue ▾" button with a list showing each shortcut, a new Help menu beside Settings (hidden on phones), and `?` outside the script with Ctrl/⌘ + `/` anywhere (decision log). The numbers follow the type's order of elements. F10 is tested on desktops; the phone picker comes in 2.9.*
+  - *Status: merged (PR #63). The owner chose (2026-12-20) Ctrl/⌘ + 1–8 while typing in the script, an "Element: Dialogue ▾" button with a list showing each shortcut, a new Help menu beside Settings (hidden on phones), and `?` outside the script with Ctrl/⌘ + `/` anywhere (decision log). The numbers follow the type's order of elements. F10 is tested on desktops; the phone picker comes in 2.9.*
 - **2.5 Auto-complete** (M).
   - In a character element, names already in the script are suggested, and after a name, the extensions (V.O.), (O.S.) and (CONT'D). An extension is stored as part of the character element, not as typed text (see 3.1 for (CONT'D)).
   - In a scene heading, `INT.`, `EXT.` and `INT./EXT.`, known locations and times of day (`DAY`, `NIGHT`, and so on) are suggested.
@@ -178,10 +178,11 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
   - Reloading or crashing the tab, then reopening the project, shows every change, online or offline.
   - If the browser copy and the server copy have both changed, for example after another tab or device was used, the changes are merged with no dialog and nothing lost silently: anything the merge has to drop, because it was in text deleted in the other copy, is listed for the writer, who can restore it from the snapshot (decision log, 2026-12-18). Before merging changes made offline, the server copy is saved as a snapshot, so the merge can be undone. The `revisions` table starts here; automatic snapshots come in 7.1 and restoring in 7.4.
   - Browser tests cover going offline, reloading, a crashed tab, reconnecting, and merging changes made in two places.
-  - *Status: in review (2026-12-23). The owner chose (2026-12-22) to list text a merge couldn't keep in a notice above the script, each piece with a Copy button, and to move opening the app with no connection to a new story, 2.13: "online or offline" above means changes made either way survive a reload or crash, and show once the app opens (decision log).*
+  - *Status: merged (PR #70, 2026-12-23). The owner chose (2026-12-22) to list text a merge couldn't keep in a notice above the script, each piece with a Copy button, and to move opening the app with no connection to a new story, 2.13: "online or offline" above means changes made either way survive a reload or crash, and show once the app opens (decision log).*
 - **2.8 Undo and redo** (S).
   - Undo and redo work by shortcut and toolbar, including for element changes and auto-completed text.
-  - Undo only undoes your own changes, never changes that arrived from another tab, device or your co-writer. Undoing your own typing also removes anything typed inside it since (spike 2.S, decision log 2026-12-18); the help says so.
+  - Undo only undoes your own changes, never changes that arrived from another tab, device or your co-writer. Undoing your own change can also remove anything typed inside it since (spike 2.S, decision log 2026-12-18; corrected 2026-12-23 from "also removes": words typed between letters you typed stay); the help says so.
+  - *Status: in review (2026-12-23). The owner chose (2026-12-23) arrow icons in the top bar, greyed out with nothing to undo or redo; one undo per burst of typing, with a new line, element change, chosen suggestion or paste on its own; and no buttons on phones until their toolbar (2.9), as they cut the title short. Phones use their own undo meanwhile.*
 - **2.9 Writing on phones** (M).
   - On phone sizes, a toolbar above the keyboard offers an element picker and "next element" in place of Tab.
   - The cursor stays visible above the on-screen keyboard.
