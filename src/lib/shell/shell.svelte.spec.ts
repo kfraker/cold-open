@@ -400,7 +400,7 @@ describe('the Help menu and keyboard shortcuts (story 2.4)', () => {
 		await expect.element(sheet).toBeVisible();
 		await expect.element(close).toHaveFocus();
 		const titles = [...sheet.element().querySelectorAll('h3')].map((h) => h.textContent);
-		expect(titles).toEqual(['Change the element', 'New lines', 'Leaving and help']);
+		expect(titles).toEqual(['Change the element', 'New lines', 'Undo', 'Leaving and help']);
 		// The feature screenplay's keys, as this device (not a Mac) has them.
 		const first = sheet.element().querySelector('.row')!;
 		expect(first.querySelector('dt')!.textContent!.trim()).toBe('Ctrl+1');
@@ -411,6 +411,8 @@ describe('the Help menu and keyboard shortcuts (story 2.4)', () => {
 		expect(leave.querySelector('dt')!.textContent!.replace(/\s+/g, ' ').trim()).toBe(
 			'Esc, then Tab'
 		);
+		// Under the undo keys, what undo takes back (story 2.8).
+		expect(sheet.element().querySelector('.note')!.textContent).toMatch(/only your own changes/);
 
 		await close.click();
 		await expect.element(sheet).not.toBeInTheDocument();

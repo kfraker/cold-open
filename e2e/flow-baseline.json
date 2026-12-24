@@ -24,11 +24,18 @@
     "F10/desktop",
     "F11/desktop",
     "F11/phone",
+    "F12/desktop",
     "F13/desktop",
     "F13/phone",
     "F48/desktop",
     "F48/phone",
     "F47/desktop",
-    "F47/phone"
+    "F47/phone",
+    "F14/desktop",
+    "F14/phone",
+    "F15/desktop",
+    "F15/phone",
+    "F16/desktop",
+    "F16/phone"
   ]
 }

@@ -44,6 +44,7 @@
 						</div>
 					{/each}
 				</dl>
+				{#if section.note}<p class="note">{section.note}</p>{/if}
 			</section>
 		{/each}
 	</div>
@@ -72,6 +73,11 @@
 	}
 	dl {
 		margin: 0;
+	}
+	.note {
+		margin: 0.375rem 0 0;
+		color: var(--muted);
+		font-size: var(--text-sm);
 	}
 	.row {
 		display: grid;

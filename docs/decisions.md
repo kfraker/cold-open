@@ -2,6 +2,19 @@
 
 Key decisions behind Cold Open and why they were made. Newest first. The decisions from initial planning (2026-11-03) were made before any code was written.
 
+## Undo and redo: icons in the top bar, a burst of typing at a time (2026-12-23)
+**Decision:** story 2.8, with the owner's choices (2026-12-23):
+- **Undo and Redo are arrow icons in the top bar,** beside the element picker, with their keys in a tooltip, greyed out when there's nothing to undo or redo.
+- **One undo takes back a burst of typing:** everything typed without a half-second pause. A new line, an element change, a chosen suggestion or a paste is undone on its own.
+- **Phones get the buttons in their toolbar (2.9).** Until then they're hidden there: in the top bar they cut the title down to two letters on an iPhone 14. Meanwhile an iPhone or iPad can use its own undo (shake to undo), but Android has none, so Android writers can't undo until 2.9. The owner accepted that gap (2026-12-23), after the code review found it, because no release comes before 2.9; F12 is a gap on phones until then.
+
+Also decided in building it (not the owner's choices):
+- **The history starts as the script opens,** even when it reopens with changes from the device: undo never takes back work from an earlier visit.
+- **Undo can take out words typed inside your change, not always does.** The spike (2026-12-18) said it removes them. In fact words typed between letters you typed stay, and words typed inside one change, such as a paste, go with it. The help says "can".
+
+**Why:** icons keep the top bar compact and match its other buttons. Bursts are how most editors undo, and a new line or element change on its own makes the writer's structure easy to step back through. Hiding the buttons on phones keeps the title readable for the few weeks before 2.9.
+**Alternatives:** the words "Undo" and "Redo" (clearer, more room); an Edit menu (two clicks); word-by-word undo (finer, slower for long passages); keeping the buttons on phones with the title cut short; smaller buttons on phones.
+
 ## Delete saves the script first (2026-12-23)
 **Decision:** the owner chose (2026-12-23) that deleting a project from its page saves any words not yet sent first, waiting up to 3 seconds as leaving does, then deletes. If saving fails, it deletes anyway, and the words stay on the device.
 **Why:** found in CI on the iPhone 14: words typed just before a delete were sent after it and refused, so the copy in Recently deleted, which can be restored, lacked them.

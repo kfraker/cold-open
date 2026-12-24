@@ -76,7 +76,8 @@ export function opensShortcuts(event: KeyPress, apple: boolean, inText: boolean)
 
 /** One line of the cheat sheet: keys pressed one after the other, and what they do. */
 export type SheetRow = { keys: string[]; does: string };
-export type SheetSection = { title: string; rows: SheetRow[] };
+/** A part of the cheat sheet, with a note under its keys if it needs one. */
+export type SheetSection = { title: string; rows: SheetRow[]; note?: string };
 
 /** The cheat sheet for a script type, with keys shown as on this device. */
 export function shortcutSheet(type: ScriptType, apple: boolean): SheetSection[] {
@@ -112,6 +113,15 @@ export function shortcutSheet(type: ScriptType, apple: boolean): SheetSection[] 
 				...tabAtEnd,
 				row([['Backspace']], 'On an empty line, removes it')
 			]
+		},
+		{
+			title: 'Undo',
+			rows: [
+				row([['Mod', 'Z']], 'Undo your last change'),
+				row([['Mod', 'Shift', 'Z']], 'Redo'),
+				row([['Mod', 'Y']], 'Redo')
+			],
+			note: 'Undo takes back only your own changes, though it can also take out words typed inside them since.'
 		},
 		{
 			title: 'Leaving and help',

@@ -85,3 +85,4 @@ What changed in each version, in plain language, one line per change. The [chang
 - Fixed errors when the connection dropped while a script was opening.
 - Deleting a project now saves the last words typed first, so restoring it brings back everything.
 - Fixed a menu opened while a script was still opening closing straight away.
+- Undo and redo, with Ctrl+Z and Ctrl+Shift+Z (or Ctrl+Y), or the arrow buttons in the top bar. Undo takes back only your own changes, a burst of typing at a time. On phones the buttons arrive with the phone toolbar: until then an iPhone or iPad can use its own undo, and Android phones can't undo yet.

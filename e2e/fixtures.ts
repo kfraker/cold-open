@@ -13,12 +13,28 @@ const WCAG_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const CANCELLED = /ERR_ABORTED|NS_BINDING_ABORTED|NS_ERROR_ABORT|cancelled/i;
 
 /**
+ * How WebKit words a request it refused for another site's rules, and also one to the page's own
+ * site that it cut off because the page was leaving, which Playwright reports as a JavaScript
+ * error though the page caught it (story 2.8). Only the second is normal: no rule about other
+ * sites applies to the page's own.
+ */
+const REFUSED = /^Fetch API cannot load (\S+) due to access control checks\.$/;
+
+/** Whether an error is WebKit cutting off a request to the page's own site as the page leaves. */
+function cutOffLeaving(page: Page, error: Error): boolean {
+	const address = error.stack?.split('\n', 1)[0]?.match(REFUSED)?.[1];
+	return address !== undefined && URL.parse(address)?.origin === URL.parse(page.url())?.origin;
+}
+
+/**
  * Records everything that should never happen on a page: uncaught JavaScript errors,
  * console errors, requests that fail, and responses with an error status.
  */
 export function watchPage(page: Page): string[] {
 	const problems: string[] = [];
-	page.on('pageerror', (error) => problems.push(`JavaScript error: ${error.message}`));
+	page.on('pageerror', (error) => {
+		if (!cutOffLeaving(page, error)) problems.push(`JavaScript error: ${error.message}`);
+	});
 	page.on('console', (message) => {
 		// Chromium and WebKit also log every error response and failed request to the console.
 		// The handlers below already record those, with the address, so this would only repeat them.

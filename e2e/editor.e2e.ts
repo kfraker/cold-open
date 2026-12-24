@@ -453,6 +453,110 @@ test(
 	}
 );
 
+// Story 2.8: undo and redo by keys and by the top bar's buttons, icons greyed out with nothing
+// to undo or redo (owner's choice, 2026-12-23). One undo takes back a burst of typing, and a new
+// line on its own. Phones get the buttons in their toolbar (2.9): until then F12 is a gap there.
+test(
+	'I undo and redo my changes, by keys or the top bar, and what I undo is saved',
+	{ tag: '@F12' },
+	async ({ page }, testInfo) => {
+		test.skip(!!testInfo.project.use.isMobile, 'Phones get Undo and Redo in story 2.9.');
+		const writer = scriptwriter(testInfo.project.name);
+		await clearProjects(writer.email);
+		const id = await addProject({ title: 'Breakwater', owner: writer.email, minutesAgo: 5 });
+		const script = page.getByRole('textbox', { name: 'Script' });
+		const undo = page.getByRole('button', { name: 'Undo' });
+		const redo = page.getByRole('button', { name: 'Redo' });
+		const lines = script.locator('[data-type]');
+
+		await test.step('with nothing written, both are greyed out, with their keys', async () => {
+			await signIn(page, writer, `/projects/${id}`);
+			await expect(page.getByTestId('app-shell')).toHaveClass(/\bready\b/);
+			await expect(undo).toBeDisabled();
+			await expect(redo).toBeDisabled();
+			await expect(undo).toHaveAttribute('title', /^Undo \((Ctrl\+Z|⌘Z)\)$/);
+			await expect(redo).toHaveAttribute('title', /^Redo \((Ctrl\+Shift\+Z|⌘⇧Z)\)$/);
+		});
+
+		await test.step('Undo takes back the last line, then the new line', async () => {
+			await script.click();
+			await page.keyboard.type('int. lighthouse - night');
+			await page.keyboard.press('Enter');
+			await page.keyboard.type('Rain.');
+			await expect(lines).toHaveText(['int. lighthouse - night', 'Rain.']);
+			await undo.click();
+			await expect(lines).toHaveText(['int. lighthouse - night', '']);
+			// Back in the script, to type on.
+			await expect(script).toBeFocused();
+			await undo.click();
+			await expect(lines).toHaveText(['int. lighthouse - night']);
+			await expect(redo).toBeEnabled();
+		});
+
+		await test.step('Redo puts them back', async () => {
+			await redo.click();
+			await redo.click();
+			await expect(lines).toHaveText(['int. lighthouse - night', 'Rain.']);
+			await expect(redo).toBeDisabled();
+		});
+
+		await test.step('the keys do the same', async () => {
+			await page.keyboard.press('ControlOrMeta+z');
+			await expect(lines).toHaveText(['int. lighthouse - night', '']);
+			await page.keyboard.press('ControlOrMeta+Shift+z');
+			await expect(lines).toHaveText(['int. lighthouse - night', 'Rain.']);
+			await page.keyboard.press('ControlOrMeta+z');
+			await page.keyboard.press('ControlOrMeta+y');
+			await expect(lines).toHaveText(['int. lighthouse - night', 'Rain.']);
+		});
+
+		await test.step('what I undo is saved like any other change', async () => {
+			await undo.click();
+			await expect(lines).toHaveText(['int. lighthouse - night', '']);
+			await expect(page.getByTestId('save-status')).toHaveText('Saved');
+			await page.reload();
+			await expect(lines).toHaveText(['int. lighthouse - night', '']);
+			// The history starts afresh as the script opens.
+			await expect(undo).toBeDisabled();
+			await expect(redo).toBeDisabled();
+		});
+	}
+);
+
+// Until the phone toolbar (2.9), phones have no Undo or Redo buttons, so the title keeps its room
+// (owner's choice, 2026-12-23). An iPhone's own undo (shaking it) still works: the browser passes
+// it on as a "historyUndo" input event. Android has none, which is why F12 is a gap on phones.
+test('on a phone, the title keeps its room, and an iPhone’s own undo works', async ({
+	page
+}, testInfo) => {
+	test.skip(!testInfo.project.use.isMobile, 'Phones only');
+	const writer = scriptwriter(testInfo.project.name);
+	await clearProjects(writer.email);
+	const id = await addProject({ title: 'Breakwater', owner: writer.email, minutesAgo: 5 });
+	const script = page.getByRole('textbox', { name: 'Script' });
+	const title = page.getByRole('heading', { name: 'Breakwater' });
+	const lines = script.locator('[data-type]');
+	const history = (inputType: 'historyUndo' | 'historyRedo') =>
+		script.evaluate((el, inputType) => {
+			el.dispatchEvent(
+				new InputEvent('beforeinput', { inputType, bubbles: true, cancelable: true })
+			);
+		}, inputType);
+
+	await signIn(page, writer, `/projects/${id}`);
+	await expect(page.getByTestId('app-shell')).toHaveClass(/\bready\b/);
+	await expect(page.getByRole('button', { name: 'Undo' })).toBeHidden();
+	await expect(page.getByRole('button', { name: 'Redo' })).toBeHidden();
+	expect(await title.evaluate((h) => h.scrollWidth <= h.clientWidth)).toBe(true);
+
+	await script.click();
+	await page.keyboard.type('Rain.');
+	await history('historyUndo');
+	await expect(lines).toHaveText(['']);
+	await history('historyRedo');
+	await expect(lines).toHaveText(['Rain.']);
+});
+
 // Owner's request (2026-12-20): one click must never lose work. With saving (story 2.6), leaving
 // saves first and goes once the server has every change, asking only if that fails or takes over 3
 // seconds (owner's choice, 2026-12-22). Saving is held up here by failing its requests.
