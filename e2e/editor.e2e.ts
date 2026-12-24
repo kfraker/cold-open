@@ -36,15 +36,15 @@ const elementTypes = (script: Locator) =>
 
 /**
  * The current element, as the top bar shows it on a desktop and the details panel shows it
- * everywhere. On a phone the top bar has no room for it, and the details panel is a drawer.
+ * everywhere. On a phone the top bar has no room for it: the phone toolbar shows it (story 2.9),
+ * and the details panel is a drawer.
  */
 async function expectElement(page: Page, testInfo: TestInfo, name: string) {
 	const details = page.getByTestId('details-element');
 	if (testInfo.project.use.isMobile) {
 		await expect(page.getByTestId('toolbar-element')).toBeHidden();
-		await page.getByRole('button', { name: 'Details' }).click();
-		await expect(details).toHaveText(name);
-		await page.keyboard.press('Escape');
+		await expect(page.getByRole('button', { name: `Element: ${name}` })).toBeVisible();
+		await expect(page.getByTestId('phone-element')).toHaveText(name);
 		await expect(details).toBeHidden();
 	} else {
 		await expect(page.getByRole('button', { name: `Element: ${name}` })).toBeVisible();
@@ -213,13 +213,13 @@ test(
 );
 
 // Story 2.3: Enter and Tab move between elements, as the script type's rules say, and Escape lets
-// the next Tab leave the script. Phones have no Tab key: their toolbar comes in story 2.9, which
-// tests this flow there.
+// the next Tab leave the script. Phones have no Tab key: their toolbar's Next does what Tab does,
+// naming the element it gives first (story 2.9).
 test(
-	'I write a scene with Enter and Tab moving between elements, and can leave the script by keyboard',
+	'I write a scene with Enter and Tab (or Next on a phone) moving between elements',
 	{ tag: '@F09' },
 	async ({ page }, testInfo) => {
-		test.skip(!!testInfo.project.use.isMobile, 'Phones get their element toolbar in story 2.9.');
+		const phone = Boolean(testInfo.project.use.isMobile);
 		const writer = scriptwriter(testInfo.project.name);
 		await clearProjects(writer.email);
 		const id = await addProject({ title: 'Lamp Room', owner: writer.email, minutesAgo: 5 });
@@ -229,6 +229,15 @@ test(
 		await expect(script).toBeFocused();
 		const type = (text: string) => page.keyboard.type(text);
 		const press = (key: string) => page.keyboard.press(key);
+		const next = page.getByRole('button', { name: /^Next\b/ });
+		/** Tab, or on a phone the toolbar's Next, which says first what it gives. */
+		const tab = async (gives: string) => {
+			if (!phone) return press('Tab');
+			await expect(next).toHaveAccessibleName(`Next: ${gives}`);
+			await next.tap();
+			// The script keeps the focus, so the keyboard stays open.
+			await expect(script).toBeFocused();
+		};
 
 		await test.step('Enter after a scene heading gives action, and Tab on empty action a character', async () => {
 			await type('int. lighthouse - night');
@@ -236,7 +245,7 @@ test(
 			await expectElement(page, testInfo, 'Action');
 			await type('Waves hit the glass.');
 			await press('Enter');
-			await press('Tab');
+			await tab('Character');
 			await expectElement(page, testInfo, 'Character');
 			await type('maren');
 		});
@@ -245,7 +254,7 @@ test(
 			await press('Enter');
 			await expectElement(page, testInfo, 'Dialogue');
 			await type("We're out of oil.");
-			await press('Tab');
+			await tab('Parenthetical');
 			await expectElement(page, testInfo, 'Parenthetical');
 			await type('(quietly)');
 			await press('Enter');
@@ -260,8 +269,8 @@ test(
 			await press('Backspace');
 			await expectElement(page, testInfo, 'Dialogue');
 			await press('Enter');
-			await press('Tab');
-			await press('Tab');
+			await tab('Character');
+			await tab('Transition');
 			await expectElement(page, testInfo, 'Transition');
 			await type('cut to:');
 			expect(await elementTypes(script)).toEqual([
@@ -276,6 +285,14 @@ test(
 			await expect(script.locator('[data-type="transition"]')).toHaveText('cut to:');
 		});
 
+		// Phones have no Tab key to leave the script with. At the end of a transition, Tab does
+		// nothing, so Next is greyed out.
+		if (phone) {
+			await expect(next).toBeDisabled();
+			await expect(next).toHaveAccessibleName('Next');
+			expect(await axeViolations(page)).toEqual([]);
+			return;
+		}
 		await test.step('Shift+Tab stays in the script; Escape, then Tab, leaves it', async () => {
 			await press('Shift+Tab');
 			await expect(script).toBeFocused();
@@ -291,13 +308,13 @@ test(
 );
 
 // Story 2.4: Ctrl (⌘ on a Mac) + 1–8 and the top bar's element picker change the current element,
-// and the Help menu, ?, and Ctrl+/ open the keyboard shortcuts. Phones get their element picker in
-// story 2.9, which tests this flow there.
+// and the Help menu, ?, and Ctrl+/ open the keyboard shortcuts. Phones use the picker in their
+// toolbar (story 2.9), tested below.
 test(
 	'I change an element with Ctrl + a number or the picker, and look up the keyboard shortcuts',
 	{ tag: '@F10' },
 	async ({ page }, testInfo) => {
-		test.skip(!!testInfo.project.use.isMobile, 'Phones get their element picker in story 2.9.');
+		test.skip(!!testInfo.project.use.isMobile, 'Phones have no keys for this: tested below.');
 		const writer = scriptwriter(testInfo.project.name);
 		await clearProjects(writer.email);
 		const id = await addProject({ title: 'Signal Box', owner: writer.email, minutesAgo: 5 });
@@ -368,6 +385,46 @@ test(
 	}
 );
 
+// Story 2.9: on a phone, the toolbar's picker, opening above it, changes the element. Phones have no
+// keyboard shortcuts to look up, and no Help menu.
+test(
+	'on a phone, I change an element with the toolbar’s picker',
+	{ tag: '@F10' },
+	async ({ page }, testInfo) => {
+		test.skip(!testInfo.project.use.isMobile, 'Phones only: desktops are tested above.');
+		const writer = scriptwriter(testInfo.project.name);
+		await clearProjects(writer.email);
+		const id = await addProject({ title: 'Signal Box', owner: writer.email, minutesAgo: 5 });
+		const script = page.getByRole('textbox', { name: 'Script' });
+		await signIn(page, writer, `/projects/${id}`);
+		await expect(page.getByTestId('app-shell')).toHaveClass(/\bready\b/);
+		await script.click();
+		await page.keyboard.type('the signalman');
+		await expectElement(page, testInfo, 'Scene heading');
+
+		const picker = page.getByRole('button', { name: 'Element: Scene heading' });
+		await picker.tap();
+		const current = page.getByRole('button', { name: /^Scene heading\b/ });
+		await expect(current).toBeFocused();
+		await expect(current).toHaveAttribute('aria-current', 'true');
+		// Above the toolbar, at the bottom of the screen, and all of it on the screen.
+		const list = current.locator('..');
+		expect((await list.boundingBox())!.y + (await list.boundingBox())!.height).toBeLessThanOrEqual(
+			(await picker.boundingBox())!.y
+		);
+		await expect(page.getByRole('button', { name: /^Scene heading\b/ })).toBeInViewport();
+		await expect(page.getByRole('button', { name: /^Shot\b/ })).toBeInViewport();
+		expect(await axeViolations(page)).toEqual([]);
+
+		await page.getByRole('button', { name: /^Character\b/ }).tap();
+		await expectElement(page, testInfo, 'Character');
+		await expect(script).toBeFocused();
+		await page.keyboard.type(' waits');
+		await expect(script.locator('[data-type="character"]')).toHaveText('the signalman waits');
+		await expect(page.getByRole('button', { name: 'Help' })).toBeHidden();
+	}
+);
+
 // Story 2.5: auto-complete, picked with the keys on a desktop and by a tap on a phone.
 test(
 	'I pick a location and a time of day, and a character and their extension, from auto-complete',
@@ -380,6 +437,11 @@ test(
 		const list = page.getByRole('listbox', { name: 'Suggestions' });
 		const options = list.getByRole('option');
 		const phone = Boolean(testInfo.project.use.isMobile);
+		/** Makes the empty action line a character: Ctrl + 3, or on a phone the toolbar's Next. */
+		const toCharacter = async () => {
+			if (phone) await page.getByRole('button', { name: 'Next: Character' }).tap();
+			else await page.keyboard.press('ControlOrMeta+3');
+		};
 		/** Picks a suggestion as the writer would: Enter or Tab on a desktop, a tap on a phone. */
 		const pick = async (name: string, key: 'Enter' | 'Tab') => {
 			if (phone) await list.getByRole('option', { name, exact: true }).tap();
@@ -416,30 +478,29 @@ test(
 			await expect(script).toBeFocused();
 		});
 
-		// Phones can make a character line in story 2.9, with their element toolbar; until then they
-		// pick from scene headings only.
-		if (phone) return;
+		// Phones make a character line with their toolbar's Next (story 2.9).
 		await test.step("a character's name, then an extension, kept apart from the name", async () => {
 			await page.keyboard.press('Enter');
-			await page.keyboard.press('ControlOrMeta+3');
+			await toCharacter();
 			await page.keyboard.type('maren');
 			await page.keyboard.press('Enter');
 			await page.keyboard.type('Ready?');
 			await page.keyboard.press('Enter');
-			await page.keyboard.press('ControlOrMeta+3');
+			await toCharacter();
 			await page.keyboard.type('m');
 			await expect(options).toHaveText(['MAREN']);
 			await expect(page.getByText('1 suggestion', { exact: true })).toBeAttached();
 			await pick('MAREN', 'Enter');
 			await expect(options).toHaveText(['(V.O.)', '(O.S.)', "(CONT'D)"]);
-			await page.keyboard.press('ArrowDown');
+			if (!phone) await page.keyboard.press('ArrowDown');
 			await pick('(V.O.)', 'Enter');
 			const line = script.locator('[data-type="character"]').last();
 			await expect(line).toHaveText('MAREN');
 			await expect(line).toHaveAttribute('data-extension', 'V.O.');
 			await expect(list).toBeHidden();
 
-			// Escape closes the list and leaves the typing as it is.
+			// Escape closes the list and leaves the typing as it is. Phones have no Escape key.
+			if (phone) return;
 			await page.keyboard.press('Enter');
 			await page.keyboard.press('Enter');
 			await page.keyboard.press('ControlOrMeta+3');
@@ -455,12 +516,12 @@ test(
 
 // Story 2.8: undo and redo by keys and by the top bar's buttons, icons greyed out with nothing
 // to undo or redo (owner's choice, 2026-12-23). One undo takes back a burst of typing, and a new
-// line on its own. Phones get the buttons in their toolbar (2.9): until then F12 is a gap there.
+// line on its own. On phones, the buttons are in their toolbar (story 2.9).
 test(
-	'I undo and redo my changes, by keys or the top bar, and what I undo is saved',
+	'I undo and redo my changes, by keys or the buttons, and what I undo is saved',
 	{ tag: '@F12' },
 	async ({ page }, testInfo) => {
-		test.skip(!!testInfo.project.use.isMobile, 'Phones get Undo and Redo in story 2.9.');
+		const phone = Boolean(testInfo.project.use.isMobile);
 		const writer = scriptwriter(testInfo.project.name);
 		await clearProjects(writer.email);
 		const id = await addProject({ title: 'Breakwater', owner: writer.email, minutesAgo: 5 });
@@ -474,6 +535,8 @@ test(
 			await expect(page.getByTestId('app-shell')).toHaveClass(/\bready\b/);
 			await expect(undo).toBeDisabled();
 			await expect(redo).toBeDisabled();
+			// Phones have no keys to show, or a pointer to show them.
+			if (phone) return;
 			await expect(undo).toHaveAttribute('title', /^Undo \((Ctrl\+Z|⌘Z)\)$/);
 			await expect(redo).toHaveAttribute('title', /^Redo \((Ctrl\+Shift\+Z|⌘⇧Z)\)$/);
 		});
@@ -500,7 +563,8 @@ test(
 			await expect(redo).toBeDisabled();
 		});
 
-		await test.step('the keys do the same', async () => {
+		await test.step('the keys do the same, where there are keys', async () => {
+			if (phone) return;
 			await page.keyboard.press('ControlOrMeta+z');
 			await expect(lines).toHaveText(['int. lighthouse - night', '']);
 			await page.keyboard.press('ControlOrMeta+Shift+z');
@@ -523,10 +587,9 @@ test(
 	}
 );
 
-// Until the phone toolbar (2.9), phones have no Undo or Redo buttons, so the title keeps its room
-// (owner's choice, 2026-12-23). An iPhone's own undo (shaking it) still works: the browser passes
-// it on as a "historyUndo" input event. Android has none, which is why F12 is a gap on phones.
-test('on a phone, the title keeps its room, and an iPhone’s own undo works', async ({
+// Story 2.9: on a phone, the toolbar sits at the bottom, so the title keeps the top bar's room. An
+// iPhone's own undo (shaking it) works too: the browser passes it on as a "historyUndo" input event.
+test('on a phone, the toolbar sits at the bottom, the title keeps its room, and an iPhone’s own undo works', async ({
 	page
 }, testInfo) => {
 	test.skip(!testInfo.project.use.isMobile, 'Phones only');
@@ -535,6 +598,7 @@ test('on a phone, the title keeps its room, and an iPhone’s own undo works', a
 	const id = await addProject({ title: 'Breakwater', owner: writer.email, minutesAgo: 5 });
 	const script = page.getByRole('textbox', { name: 'Script' });
 	const title = page.getByRole('heading', { name: 'Breakwater' });
+	const toolbar = page.getByRole('group', { name: 'Writing tools' });
 	const lines = script.locator('[data-type]');
 	const history = (inputType: 'historyUndo' | 'historyRedo') =>
 		script.evaluate((el, inputType) => {
@@ -545,9 +609,13 @@ test('on a phone, the title keeps its room, and an iPhone’s own undo works', a
 
 	await signIn(page, writer, `/projects/${id}`);
 	await expect(page.getByTestId('app-shell')).toHaveClass(/\bready\b/);
-	await expect(page.getByRole('button', { name: 'Undo' })).toBeHidden();
-	await expect(page.getByRole('button', { name: 'Redo' })).toBeHidden();
+	const box = (await toolbar.boundingBox())!;
+	expect(box.y + box.height).toBeCloseTo(page.viewportSize()!.height, 0);
 	expect(await title.evaluate((h) => h.scrollWidth <= h.clientWidth)).toBe(true);
+	// The top bar's own Undo, Redo and element picker are hidden; the toolbar's are the only ones.
+	await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(1);
+	await expect(toolbar.getByRole('button', { name: 'Undo' })).toBeVisible();
+	await expect(page.getByTestId('toolbar-element')).toBeHidden();
 
 	await script.click();
 	await page.keyboard.type('Rain.');
@@ -555,6 +623,80 @@ test('on a phone, the title keeps its room, and an iPhone’s own undo works', a
 	await expect(lines).toHaveText(['']);
 	await history('historyRedo');
 	await expect(lines).toHaveText(['Rain.']);
+});
+
+// Story 2.9: while the on-screen keyboard is open, the toolbar sits just above it, and the cursor
+// stays in view above the toolbar. Phones in the test browsers have no on-screen keyboard, so this
+// one is made as Safari on an iPhone and Chrome on Android show one: by shrinking the visual
+// viewport, over the page. Where the page itself shrinks, as in Firefox on Android, the toolbar is
+// at its bottom already.
+test('on a phone, the toolbar rides above the keyboard, with the cursor in view above it', async ({
+	page
+}, testInfo) => {
+	test.skip(!testInfo.project.use.isMobile, 'Phones only');
+	const writer = scriptwriter(testInfo.project.name);
+	await clearProjects(writer.email);
+	const id = await addProject({ title: 'Breakwater', owner: writer.email, minutesAgo: 5 });
+	const script = page.getByRole('textbox', { name: 'Script' });
+	const undo = page.getByRole('group', { name: 'Writing tools' }).getByRole('button', {
+		name: 'Undo'
+	});
+	/** Opens or closes a keyboard covering this many pixels at the bottom of the window. */
+	const keyboard = (covered: number) =>
+		page.evaluate((covered) => {
+			const seen = window.visualViewport!;
+			const height = document.documentElement.clientHeight - covered;
+			Object.defineProperty(seen, 'height', { configurable: true, get: () => height });
+			seen.dispatchEvent(new Event('resize'));
+		}, covered);
+	/** Where the cursor is drawn, top and bottom. */
+	const cursor = () =>
+		script.evaluate((element) => {
+			type View = {
+				state: { selection: { head: number } };
+				coordsAtPos(pos: number): { top: number; bottom: number };
+			};
+			const { view } = (element as unknown as { editor: { view: View } }).editor;
+			const { top, bottom } = view.coordsAtPos(view.state.selection.head);
+			return { top, bottom };
+		});
+	const height = page.viewportSize()!.height;
+
+	await signIn(page, writer, `/projects/${id}`);
+	await expect(page.getByTestId('app-shell')).toHaveClass(/\bready\b/);
+	await expect(script).toBeFocused();
+	// A long scene, with the cursor at its end, near the bottom of the screen.
+	await paste(script, {
+		'text/plain': Array.from({ length: 60 }, (_, i) => `Line ${i + 1}.`).join('\n')
+	});
+	await expect(script.locator('[data-type]').last()).toHaveText('Line 60.');
+
+	await keyboard(350);
+	await expect
+		.poll(async () => {
+			const box = (await undo.boundingBox())!;
+			return box.y + box.height;
+		})
+		.toBeLessThanOrEqual(height - 350);
+	const above = (await undo.boundingBox())!;
+	// Just above it, not floating halfway up the screen.
+	expect(above.y + above.height).toBeGreaterThan(height - 350 - 60);
+	const toolbarTop = (await page.getByRole('group', { name: 'Writing tools' }).boundingBox())!.y;
+	await expect.poll(async () => (await cursor()).bottom).toBeLessThanOrEqual(toolbarTop);
+	expect((await cursor()).top).toBeGreaterThan(0);
+
+	// Typing on, the cursor stays in view.
+	await page.keyboard.press('Enter');
+	await page.keyboard.type('The tide turns.');
+	expect((await cursor()).bottom).toBeLessThanOrEqual(toolbarTop);
+
+	await keyboard(0);
+	await expect
+		.poll(async () => {
+			const box = (await undo.boundingBox())!;
+			return box.y + box.height;
+		})
+		.toBeGreaterThan(height - 60);
 });
 
 // Owner's request (2026-12-20): one click must never lose work. With saving (story 2.6), leaving

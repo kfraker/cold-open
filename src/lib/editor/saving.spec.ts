@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { scriptType } from '../script-types.ts';
 import { emptyDoc, MAX_STEPS, scriptSchema } from './script-doc.ts';
 import {
+	announcement,
 	BACKOFF,
 	KEEPALIVE_LIMIT,
 	Saver,
@@ -1128,5 +1129,44 @@ describe('sending a save', () => {
 		expect(saveRequest({ ...save(0), steps: ['é'.repeat(wide)] }, signal, true).keepalive).toBe(
 			false
 		);
+	});
+});
+
+describe('announcement: what screen readers are told as the status changes', () => {
+	const at = (status: SaveStatus, kept = false) => ({ status, kept });
+	const LOST = 'Merged – 1 piece of your text couldn’t be kept';
+
+	it('tells of a problem once, not each retry, and nothing of ordinary saving', () => {
+		expect(announcement(at('saving'), at('retrying'), '', undefined)).toEqual({
+			said: 'Couldn’t save – trying again',
+			lostTold: false
+		});
+		expect(
+			announcement(at('retrying'), at('retrying'), 'Couldn’t save – trying again', undefined).said
+		).toBe('Couldn’t save – trying again');
+		expect(announcement(at('saved'), at('saving'), '', undefined).said).toBe('');
+		expect(announcement(at('saving'), at('saved'), '', undefined).said).toBe('');
+	});
+
+	it('tells that all is saved again after a problem', () => {
+		expect(
+			announcement(at('retrying'), at('saved'), 'Couldn’t save – trying again', undefined).said
+		).toBe('Saved');
+	});
+
+	it('tells of text a merge lost with "Saved", once', () => {
+		expect(announcement(at('saving'), at('saved'), '', LOST)).toEqual({
+			said: `Saved. ${LOST}`,
+			lostTold: true
+		});
+	});
+
+	// Found in a full run (WebKit, @F16): the device copy's write reports the status again after
+	// the merge's "Saved", and that replaced the news of the lost text with a bare "Saved".
+	it('keeps that news when "Saved" is reported again', () => {
+		expect(announcement(at('saved'), at('saved', true), `Saved. ${LOST}`, undefined)).toEqual({
+			said: `Saved. ${LOST}`,
+			lostTold: false
+		});
 	});
 });

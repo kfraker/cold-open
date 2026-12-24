@@ -233,14 +233,74 @@ const KEEP_LEAVING = new Set([
 	'CapsLock'
 ]);
 
+/** A line's Enter and Tab rules. An element the type doesn't know follows the starting element's. */
+function keysOf(type: ScriptType, node: PmNode): TextElement['keys'] {
+	const rules = (id: unknown) =>
+		type.elements.find(
+			(element): element is TextElement => element.kind === 'text' && element.id === id
+		)?.keys;
+	return rules(node.attrs.type) ?? rules(type.start)!;
+}
+
+/** Sets the element of the line the cursor is in. */
+const retype =
+	(type: ScriptType, id: string): Command =>
+	(state, dispatch) => {
+		const { $from } = state.selection;
+		const tr = state.tr;
+		retypeAt(type, tr, $from.before(), $from.parent, id);
+		dispatch?.(tr);
+		return true;
+	};
+
+/**
+ * Splits the line at the cursor, once any selection is deleted (`tr`); with `id`, the new line is
+ * that element.
+ */
+function split(state: EditorState, tr: Transaction, dispatch: Parameters<Command>[1], id?: string) {
+	const { $from } = tr.selection;
+	// Bold, italic or underline carry on into the new line, as ProseMirror's own split does.
+	const marks = state.storedMarks ?? ($from.parentOffset ? $from.marks() : null);
+	tr.split($from.pos, 1, id ? [{ type: $from.parent.type, attrs: { type: id } }] : undefined);
+	// Split in the middle, both halves would keep the extension; it goes with the end of the line.
+	if (!id && $from.parent.attrs.extension) tr.setNodeAttribute($from.before(), 'extension', null);
+	if (marks) tr.ensureMarks(marks);
+	dispatch?.(tr.scrollIntoView());
+	return true;
+}
+
+/** The cursor's line, if the cursor is in one and nothing is selected. */
+function line(state: EditorState) {
+	const { selection } = state;
+	return selection.empty && selection.$from.parent.isTextblock ? selection.$from : null;
+}
+
+/**
+ * The element Tab gives (story 2.3), and so the phone toolbar's Next button (story 2.9): what an
+ * empty line becomes, or the new line started at the end of one, such as a parenthetical at the
+ * end of a speech. Undefined where Tab does nothing: in the middle of a line, with text selected,
+ * or with no rule for it.
+ */
+export function tabTarget(type: ScriptType, state: EditorState): string | undefined {
+	const $cursor = line(state);
+	if (!$cursor) return undefined;
+	const keys = keysOf(type, $cursor.parent);
+	if ($cursor.parent.content.size === 0) return keys.tab;
+	return $cursor.parentOffset === $cursor.parent.content.size ? keys.tabAtEnd : undefined;
+}
+
+/** Does what Tab does (`tabTarget`); false where that's nothing. The phone toolbar's Next button. */
+export const nextElement =
+	(type: ScriptType): Command =>
+	(state, dispatch) => {
+		const target = tabTarget(type, state);
+		if (target === undefined) return false;
+		return state.selection.$from.parent.content.size === 0
+			? retype(type, target)(state, dispatch)
+			: split(state, state.tr, dispatch, target);
+	};
+
 function keysExtension(type: ScriptType) {
-	const rules = new Map(
-		type.elements
-			.filter((element): element is TextElement => element.kind === 'text')
-			.map((element) => [element.id, element.keys])
-	);
-	// An element the type doesn't know follows the starting element's rules.
-	const keysOf = (node: PmNode) => rules.get(node.attrs.type) ?? rules.get(type.start)!;
 	// Escape was the last key pressed, so Tab and Shift+Tab leave the script.
 	let leaving = false;
 	const reset = () => {
@@ -248,67 +308,30 @@ function keysExtension(type: ScriptType) {
 		return false;
 	};
 
-	/** Sets the element of the line the cursor is in. */
-	const retype =
-		(id: string): Command =>
-		(state, dispatch) => {
-			const { $from } = state.selection;
-			const tr = state.tr;
-			retypeAt(type, tr, $from.before(), $from.parent, id);
-			dispatch?.(tr);
-			return true;
-		};
-	/**
-	 * Splits the line at the cursor, once any selection is deleted (`tr`); with `id`, the new line
-	 * is that element.
-	 */
-	const split = (
-		state: EditorState,
-		tr: Transaction,
-		dispatch: Parameters<Command>[1],
-		id?: string
-	) => {
-		const { $from } = tr.selection;
-		// Bold, italic or underline carry on into the new line, as ProseMirror's own split does.
-		const marks = state.storedMarks ?? ($from.parentOffset ? $from.marks() : null);
-		tr.split($from.pos, 1, id ? [{ type: $from.parent.type, attrs: { type: id } }] : undefined);
-		// Split in the middle, both halves would keep the extension; it goes with the end of the line.
-		if (!id && $from.parent.attrs.extension) tr.setNodeAttribute($from.before(), 'extension', null);
-		if (marks) tr.ensureMarks(marks);
-		dispatch?.(tr.scrollIntoView());
-		return true;
-	};
-	/** The cursor's line, if the cursor is in one and nothing is selected. */
-	const line = (state: EditorState) => {
-		const { selection } = state;
-		return selection.empty && selection.$from.parent.isTextblock ? selection.$from : null;
-	};
-
 	const enter: Command = (state, dispatch) => {
 		if (state.selection instanceof NodeSelection) return false; // a page break: as usual
 		// Selected text goes first, even the whole script, which leaves one empty start element.
 		const tr = state.tr.deleteSelection();
 		const { $from } = tr.selection;
-		const { enter, emptyEnter } = keysOf($from.parent);
+		const { enter, emptyEnter } = keysOf(type, $from.parent);
 		const isEmpty = state.selection.empty && $from.parent.content.size === 0;
-		if (isEmpty && emptyEnter) return retype(emptyEnter)(state, dispatch);
+		if (isEmpty && emptyEnter) return retype(type, emptyEnter)(state, dispatch);
 		const atEnd = $from.parentOffset === $from.parent.content.size;
 		return split(state, tr, dispatch, atEnd ? enter : undefined);
 	};
-	const tab =
-		(rule: 'tab' | 'shiftTab'): Command =>
-		(state, dispatch) => {
-			if (leaving) return false; // the browser moves focus out
-			const $cursor = line(state);
-			if (!$cursor) return true;
-			const keys = keysOf($cursor.parent);
-			const target = keys[rule];
-			if ($cursor.parent.content.size === 0) return target ? retype(target)(state, dispatch) : true;
-			const atEnd = $cursor.parentOffset === $cursor.parent.content.size;
-			if (rule === 'tab' && atEnd && keys.tabAtEnd)
-				return split(state, state.tr, dispatch, keys.tabAtEnd);
-			return true;
-		};
+	// Tab and Shift+Tab stay in the script even where they do nothing, unless leaving it.
+	const tab: Command = (state, dispatch) => {
+		if (leaving) return false; // the browser moves focus out
+		nextElement(type)(state, dispatch);
+		return true;
+	};
+	const shiftTab: Command = (state, dispatch) => {
+		if (leaving) return false;
+		const $cursor = line(state);
+		const target = $cursor && keysOf(type, $cursor.parent).shiftTab;
+		if (target && $cursor.parent.content.size === 0) retype(type, target)(state, dispatch);
+		return true;
+	};
 	const backspace: Command = (state, dispatch) => {
 		const $cursor = line(state);
 		if (!$cursor) return false;
@@ -341,8 +364,8 @@ function keysExtension(type: ScriptType) {
 			const run = (command: Command) => () => command(this.editor.state, this.editor.view.dispatch);
 			return {
 				Enter: run(enter),
-				Tab: run(tab('tab')),
-				'Shift-Tab': run(tab('shiftTab')),
+				Tab: run(tab),
+				'Shift-Tab': run(shiftTab),
 				Backspace: run(backspace),
 				Escape: () => {
 					leaving = true;

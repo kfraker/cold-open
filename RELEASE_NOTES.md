@@ -86,3 +86,5 @@ What changed in each version, in plain language, one line per change. The [chang
 - Deleting a project now saves the last words typed first, so restoring it brings back everything.
 - Fixed a menu opened while a script was still opening closing straight away.
 - Undo and redo, with Ctrl+Z and Ctrl+Shift+Z (or Ctrl+Y), or the arrow buttons in the top bar. Undo takes back only your own changes, a burst of typing at a time. On phones the buttons arrive with the phone toolbar: until then an iPhone or iPad can use its own undo, and Android phones can't undo yet.
+- Writing on phones: a toolbar at the bottom of the script rides above the keyboard, with a Next button that does what Tab does and says what it gives (such as "Character"), the element picker, and Undo and Redo. The line you're typing stays in view above it.
+- Fixed screen readers sometimes saying only "Saved" after a merge, instead of also saying that some of your text couldn't be kept.

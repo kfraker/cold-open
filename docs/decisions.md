@@ -2,6 +2,20 @@
 
 Key decisions behind Cold Open and why they were made. Newest first. The decisions from initial planning (2026-11-03) were made before any code was written.
 
+## Writing on phones: a toolbar above the keyboard (2026-12-23)
+**Decision:** story 2.9, with the owner's choices (2026-12-23):
+- **The element is picked from a list,** a compact "Action ▾" button like the desktop picker, opening above the toolbar. The keyboard drops while the list is open and comes back once an element is chosen.
+- **Next takes Tab's place and names what it gives,** such as "→ Character" on an empty action line. It follows Tab's rules exactly, from the script type, and is greyed out where Tab would do nothing, such as in the middle of a line with text.
+- **The toolbar is always there on the script page on phones,** at the bottom of the screen, rising above the on-screen keyboard while it's open. It holds Next, the picker, and Undo and Redo, which come out of hiding there (2.8). Bold, italic and underline (2.11) and find (2.12) join it later.
+
+Also decided in building it (not the owner's choices):
+- **Next, Undo and Redo leave the focus in the script,** so the keyboard stays open as they're pressed.
+- **The keyboard's height is measured, not left to a setting.** The toolbar's padding fills what the keyboard covers of the page, found from the visual viewport against the page's own height. That one measure works where the keyboard shrinks the page (Firefox on Android) and where it's drawn over the page (Safari on an iPhone, Chrome on Android). The cursor is brought back into view whenever that changes.
+
+**Why:** a list keeps the toolbar short enough for the buttons still to come; naming what Next gives teaches the rules without a manual, and greying it out says when it won't help; a toolbar that's always there keeps Undo one tap away.
+**Alternatives:** a row of element buttons swiped sideways, as in the approved mockup (one tap, but the later buttons would sit off-screen); a plain "Next" button; Next cycling through every element; showing the toolbar only while typing. The viewport setting `interactive-widget=resizes-content`, which makes Chrome and Firefox on Android shrink the page for the keyboard, was tried first and dropped: Safari ignores it and logs an error for it on every page, which the browser tests rightly count as a problem, and the measure above covers Safari anyway.
+**Not yet proven:** the browser tests have no on-screen keyboard, so the test makes one as Safari does, by shrinking the visual viewport. The owner checks the real thing by hand on a phone, on the preview, as the story asks.
+
 ## Undo and redo: icons in the top bar, a burst of typing at a time (2026-12-23)
 **Decision:** story 2.8, with the owner's choices (2026-12-23):
 - **Undo and Redo are arrow icons in the top bar,** beside the element picker, with their keys in a tooltip, greyed out when there's nothing to undo or redo.

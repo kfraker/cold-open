@@ -25,6 +25,8 @@
 		// Curved arrows, back and forward: undo and redo (story 2.8).
 		undo: ['M9 14L4 9l5-5', 'M4 9h11a5 5 0 0 1 0 10h-4'],
 		redo: ['M15 14l5-5-5-5', 'M20 9H9a5 5 0 0 0 0 10h4'],
+		// Tab's arrow to a stop, for the phone toolbar's Next (story 2.9).
+		next: ['M4 12h13', 'M12 7l5 5-5 5', 'M20 5v14'],
 		// Two sliders.
 		settings: [
 			'M4 7h9M17 7h3M4 17h3M11 17h9',

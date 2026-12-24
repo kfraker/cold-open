@@ -6,7 +6,8 @@
 
 	// The top bar's element picker (story 2.4): a button showing the current element, opening a
 	// list of the type's text elements with the current one ticked and each one's shortcut beside
-	// it. Choosing one changes the element and goes back to the script, which the page does.
+	// it. Choosing one changes the element and goes back to the script, which the page does. In the
+	// phone toolbar (story 2.9) it's compact, the element's name alone, and opens above.
 	type Props = {
 		type: ScriptType;
 		/** The id of the element the cursor is in, once the editor has said. */
@@ -14,8 +15,10 @@
 		/** Whether shortcuts are shown as on a Mac (⌘1) rather than elsewhere (Ctrl+1). */
 		apple: boolean;
 		onpick: (id: string) => void;
+		/** In the phone toolbar: the name alone, with the list opening above. */
+		compact?: boolean;
 	};
-	let { type, current, apple, onpick }: Props = $props();
+	let { type, current, apple, onpick, compact = false }: Props = $props();
 
 	const name = $derived(current === undefined ? '' : elementName(type, current));
 	const label = $derived(`Element: ${name}`);
@@ -30,10 +33,12 @@
 	});
 </script>
 
-<Menu {label} align="start">
+<Menu {label} align="start" side={compact ? 'above' : 'below'}>
 	{#snippet button()}
-		<span class="eyebrow">Element</span>
-		<span class="name" data-testid="toolbar-element">{name}</span>
+		{#if !compact}<span class="eyebrow">Element</span>{/if}
+		<span class={['name', { compact }]} data-testid={compact ? 'phone-element' : 'toolbar-element'}
+			>{name}</span
+		>
 	{/snippet}
 	{#each choices as choice (choice.id)}
 		<button
@@ -54,6 +59,13 @@
 	.name {
 		min-width: 6.5rem;
 		text-align: left;
+	}
+	/* Wide enough for "Parenthetical", so the toolbar doesn't shift as the element changes. */
+	.name.compact {
+		min-width: 7.5rem;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	.choice {
 		display: grid;

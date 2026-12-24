@@ -11,7 +11,14 @@
 	import type { ScriptType } from '../script-type-schema.ts';
 	import { choose, openList, optionId, type OpenList } from './autocomplete.ts';
 	import { elementStyles } from './element-styles.ts';
-	import { currentElement, emptyScript, scriptExtensions, setElement } from './script-schema.ts';
+	import {
+		currentElement,
+		emptyScript,
+		nextElement,
+		scriptExtensions,
+		setElement,
+		tabTarget
+	} from './script-schema.ts';
 	import type { SavingEditor, Unsent } from './saving.ts';
 	import { elementShortcuts, isApple } from './shortcuts.ts';
 	import { redo, undo, undoState, UndoRedo, type UndoState } from './undo.ts';
@@ -21,7 +28,8 @@
 	// It's built in the browser once the page has loaded. Auto-complete (story 2.5) shows its
 	// suggestions in a list under the text being completed. Given a saved script (story 2.6), it
 	// keeps track of the changes the server hasn't confirmed, for the page to save (saving.ts).
-	// Undo and redo (story 2.8) take back the writer's own changes only (undo.ts).
+	// Undo and redo (story 2.8) take back the writer's own changes only (undo.ts). The phone toolbar
+	// (story 2.9) is told what its Next button would give, and uses the functions exported here.
 	type Props = {
 		/** The project's script type. */
 		type: ScriptType;
@@ -43,8 +51,11 @@
 		onready?: (editor: SavingEditor) => void;
 		/** Told whether there's anything to undo or redo, at the start and whenever that changes. */
 		onundo?: (can: UndoState) => void;
+		/** Told the element Tab, or Next, would give, or undefined, whenever that may change. */
+		onnext?: (target: string | undefined) => void;
 	};
-	let { type, label, onelement, onchange, content, script, onready, onundo }: Props = $props();
+	let { type, label, onelement, onchange, content, script, onready, onundo, onnext }: Props =
+		$props();
 
 	let mount = $state<HTMLElement>();
 	let frame = $state<HTMLElement>();
@@ -129,6 +140,20 @@
 		editor!.view.focus();
 	}
 
+	/** Does what Tab does, for the phone toolbar's Next button, and goes back to the script. */
+	export function nextLine() {
+		nextElement(type)(editor!.state, editor!.view.dispatch);
+		editor!.view.focus();
+	}
+
+	/**
+	 * Brings the cursor back into view while the writer is typing, as the room for the script
+	 * shrinks: when the on-screen keyboard opens (story 2.9).
+	 */
+	export function showCursor() {
+		if (editor?.view.hasFocus()) editor.view.dispatch(editor.state.tr.scrollIntoView());
+	}
+
 	/**
 	 * Makes the changes kept on the device again, as unsent changes, and puts the cursor back where
 	 * it was, in view. They were made on this very script, so they apply.
@@ -205,6 +230,7 @@
 			},
 			onTransaction: ({ editor, transaction }) => {
 				onelement(currentElement(editor.state));
+				onnext?.(tabTarget(type, editor.state));
 				drawList(editor);
 				if (transaction.docChanged) onchange?.();
 				tellUndo(editor);
@@ -212,6 +238,7 @@
 		});
 		if (script?.unsent) restore(editor, script.unsent, free());
 		onelement(currentElement(editor.state));
+		onnext?.(tabTarget(type, editor.state));
 		tellUndo(editor);
 		const built = editor;
 		onready?.({
