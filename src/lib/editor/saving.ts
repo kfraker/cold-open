@@ -48,6 +48,33 @@ export function statusText(status: SaveStatus, kept: boolean): { text: string; w
 	}
 }
 
+/** A save status, and whether the changes are kept on the device. */
+export type StatusShown = { status: SaveStatus; kept: boolean };
+
+/**
+ * What screen readers are told, politely, as the status goes from `before` to `after`, given what
+ * they were last told (`said`): problems, and that all is saved again after one. Not each
+ * "Saving…" and "Saved" as the writer types, which would talk over them every few seconds. Text a
+ * merge couldn't keep (`lost`, the notice's heading, story 2.7) is told with "Saved", which would
+ * otherwise replace it at once. `lostTold`: it was.
+ */
+export function announcement(
+	before: StatusShown,
+	after: StatusShown,
+	said: string,
+	lost: string | undefined
+): { said: string; lostTold: boolean } {
+	const was = statusText(before.status, before.kept);
+	const now = statusText(after.status, after.kept);
+	if (now.warn && now.text !== was.text) return { said: now.text, lostTold: false };
+	if (after.status === 'saved' && lost) return { said: `${now.text}. ${lost}`, lostTold: true };
+	// Only as "Saved" is new: the device copy's write reports it again, which replaced the news of
+	// lost text with a bare "Saved" (found in a full run, WebKit, @F16).
+	if (after.status === 'saved' && said && now.text !== was.text)
+		return { said: now.text, lostTold: false };
+	return { said, lostTold: false };
+}
+
 /** The script as the server last confirmed it, which the editor's unsent changes build on. */
 export interface Base {
 	doc: PmNode;

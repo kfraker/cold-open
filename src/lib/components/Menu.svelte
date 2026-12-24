@@ -11,7 +11,8 @@
 	//
 	// The element picker (story 2.4) shows its choice on the button: with `button`, the button is
 	// that text and a ▾ instead of an icon. An action marked `aria-current="true"` is the one that
-	// takes focus when the menu opens.
+	// takes focus when the menu opens. The phone toolbar's picker (story 2.9), at the bottom of the
+	// screen, opens its menu above the button instead.
 	type Props = {
 		/** The button's name for screen readers, such as "More actions for Night Shift". */
 		label: string;
@@ -22,9 +23,19 @@
 		button?: Snippet;
 		/** Which edge of the button the menu lines up with. */
 		align?: 'start' | 'end';
+		/** Which side of the button the menu opens on. */
+		side?: 'below' | 'above';
 		children: Snippet;
 	};
-	let { label, icon = 'more', size = 'sm', button, align = 'end', children }: Props = $props();
+	let {
+		label,
+		icon = 'more',
+		size = 'sm',
+		button,
+		align = 'end',
+		side = 'below',
+		children
+	}: Props = $props();
 
 	const id = $props.id();
 	let open = $state(false);
@@ -98,7 +109,7 @@
 	{/if}
 	<!-- Focusable, so a click in the menu keeps focus inside it: Safari doesn't focus a button that's
 	     clicked, and would otherwise move focus out, closing the menu before the click lands. -->
-	<div class={['menu', align]} {id} hidden={!open} tabindex="-1">
+	<div class={['menu', align, side]} {id} hidden={!open} tabindex="-1">
 		{@render children()}
 	</div>
 </div>
@@ -119,6 +130,10 @@
 		border-radius: var(--radius);
 		background: var(--surface);
 		box-shadow: var(--shadow-drawer);
+	}
+	.menu.above {
+		top: auto;
+		bottom: calc(100% + 0.25rem);
 	}
 	.menu.end {
 		right: 0;

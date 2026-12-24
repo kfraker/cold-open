@@ -23,6 +23,11 @@
 	// After a confirmed Delete it doesn't ask again. Delete saves first, for up to the same 3 seconds,
 	// so the copy in Recently deleted has every word; a save sent after the delete was refused, as
 	// the project was gone (owner's choice, 2026-12-23; found in CI on the iPhone 14).
+	//
+	// Story 2.9: phones have a toolbar at the bottom instead of the top bar's controls, with Next in
+	// place of Tab, the element picker, and Undo and Redo, always shown while the script is open
+	// here, and just above the on-screen keyboard while it's open, with the cursor in view above it
+	// (owner's choices, 2026-12-23).
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { pageTitle } from '#lib';
@@ -30,8 +35,11 @@
 	import { canRebuild, forgetCopy, keepCopy, readCopy } from '#lib/editor/device-copy.ts';
 	import ElementPicker from '#lib/editor/ElementPicker.svelte';
 	import { elementName } from '#lib/editor/element-styles.ts';
+	import { watchKeyboard } from '#lib/editor/keyboard.ts';
+	import PhoneToolbar from '#lib/editor/PhoneToolbar.svelte';
 	import { ScriptLock } from '#lib/editor/one-tab.ts';
 	import {
+		announcement,
 		Saver,
 		saveRequest,
 		statusText,
@@ -44,7 +52,7 @@
 	import ScriptEditor from '#lib/editor/ScriptEditor.svelte';
 	import { scriptType } from '#lib/script-types.ts';
 	import AppShell from '#lib/shell/AppShell.svelte';
-	import { onMount, untrack } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import DeleteProject from '../../DeleteProject.svelte';
 	import RenameProject from '../../RenameProject.svelte';
 	import type { PageProps } from './$types';
@@ -65,6 +73,17 @@
 	onMount(() => (apple = isApple(navigator.platform)));
 	/** Whether there's anything to undo or redo (story 2.8). */
 	let can = $state<UndoState>({ undo: false, redo: false });
+	/** What the phone toolbar's Next gives, as Tab would (story 2.9). */
+	let next = $state<string>();
+	/** How much of the window the on-screen keyboard covers, and so the phone toolbar's lift. */
+	let keyboard = $state(0);
+	// The cursor stays in view as the keyboard opens and the room for the script shrinks.
+	onMount(() =>
+		watchKeyboard(window, (inset) => {
+			keyboard = inset;
+			void tick().then(() => editor?.showCursor());
+		})
+	);
 
 	let renaming = $state(false);
 	let deleting = $state(false);
@@ -231,16 +250,16 @@
 					? keepCopy({ ...copy, userId: writer, projectId: project })
 					: forgetCopy(writer, project, clientID),
 			onstatus: (next, isKept) => {
-				const before = statusText(status, kept);
+				const told = announcement(
+					{ status, kept },
+					{ status: next, kept: isKept },
+					announced,
+					lostNews ? lostHeading(lost.length) : undefined
+				);
 				status = next;
 				kept = isKept;
-				const after = statusText(next, isKept);
-				if (after.warn && after.text !== before.text) announced = after.text;
-				else if (next === 'saved' && lostNews) {
-					// Said with "Saved", which would otherwise replace it at once.
-					announced = `${after.text}. ${lostHeading(lost.length)}`;
-					lostNews = false;
-				} else if (next === 'saved' && announced) announced = after.text;
+				announced = told.said;
+				if (told.lostTold) lostNews = false;
 			}
 		});
 		if (unsent) saver.retry();
@@ -364,7 +383,7 @@
 		<!-- Inert while a drawer is open, as everything behind a drawer is (code review), and while
 			 another tab edits the script. -->
 		<!-- Undo and redo (story 2.8, owner's choice 2026-12-23): icons with their keys in a tooltip,
-			 greyed out with nothing to undo or redo. Not on phones until their toolbar (2.9). -->
+			 greyed out with nothing to undo or redo. On phones, they're in the phone toolbar (2.9). -->
 		<div class="history" inert={drawerOpen || !opening}>
 			<IconButton
 				label="Undo"
@@ -386,6 +405,25 @@
 		<div class="element" inert={drawerOpen || !opening}>
 			<ElementPicker {type} current={element} {apple} onpick={(id) => editor!.changeElement(id)} />
 		</div>
+	{/snippet}
+
+	{#snippet bottom(drawerOpen)}
+		{#if opening}
+			<div inert={drawerOpen}>
+				<PhoneToolbar
+					{type}
+					current={element}
+					{next}
+					{can}
+					{apple}
+					{keyboard}
+					onnext={() => editor!.nextLine()}
+					onpick={(id) => editor!.changeElement(id)}
+					onundo={() => editor!.undoChange()}
+					onredo={() => editor!.redoChange()}
+				/>
+			</div>
+		{/if}
 	{/snippet}
 
 	{#snippet details()}
@@ -444,7 +482,8 @@
 				onelement={(id) => (element = id)}
 				onchange={() => saver?.changed()}
 				onready={ready}
-				onundo={(next) => (can = next)}
+				onundo={(state) => (can = state)}
+				onnext={(target) => (next = target)}
 			/>
 		{/key}
 	{:else if editing === 'elsewhere'}
@@ -629,9 +668,8 @@
 		font-size: var(--text-xl);
 		font-weight: 600;
 	}
-	/* Phones: the title takes the room, and the project list is a Back away. The element shows in
-	   the details drawer, and the phone toolbar comes in story 2.9, with Undo and Redo: until then an
-	   iPhone can shake to undo, and Android can't undo (owner's choice, 2026-12-23). */
+	/* Phones: the title takes the room, and the project list is a Back away. The element picker and
+	   Undo and Redo are in the phone toolbar at the bottom instead (story 2.9). */
 	@media (max-width: 49.99rem) {
 		.back,
 		.history,

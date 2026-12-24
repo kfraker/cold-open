@@ -29,10 +29,10 @@ F36 on phones: the side panels are drawers that open over the page, and they alw
 ## Writing (Epic 2)
 | ID | Flow | Devices | Story | Coverage |
 |---|---|---|---|---|
-| F09 | Write a scene using Enter and Tab (or the phone toolbar) to move between elements | D, P | 2.3, 2.9 | desktop: covered, phone: gap |
-| F10 | Change the current element by shortcut, menu or phone picker | D, P | 2.4, 2.9 | desktop: covered, phone: gap |
+| F09 | Write a scene using Enter and Tab (or the phone toolbar) to move between elements | D, P | 2.3, 2.9 | Covered |
+| F10 | Change the current element by shortcut, menu or phone picker | D, P | 2.4, 2.9 | Covered |
 | F11 | Pick a character, location or time of day from auto-complete | D, P | 2.5, 2.9 | Covered |
-| F12 | Undo and redo changes | D, P | 2.8 | desktop: covered, phone: gap |
+| F12 | Undo and redo changes | D, P | 2.8, 2.9 | Covered |
 | F13 | See my work saved automatically, with the save status | D, P | 2.6 | Covered |
 | F48 | Keep writing when my sign-in ends, sign in again, and find every change saved | D, P | 2.6 | Covered |
 | F47 | Be asked before leaving a script with unsaved changes, so one click never loses work | D, P | owner's request (2026-12-20), 2.6 | Covered |
@@ -43,13 +43,9 @@ F36 on phones: the side panels are drawers that open over the page, and they alw
 | F44 | Make text bold, italic or underlined | D, P | 2.11 | Gap |
 | F45 | Find text in the script and replace it, one match or all at once | D, P | 2.12 | Gap |
 
-F09 on phones until story 2.9: phones have no Tab key, so the phone test arrives with the element toolbar that replaces it. On a desktop, the test writes a scene with Enter and Tab in Chromium, Firefox and WebKit.
+F09 on phones: there's no Tab key, so the phone toolbar's Next does what Tab does, naming the element it gives first (story 2.9). Leaving the script with Escape, then Tab, needs a keyboard, so it's tested on desktops only.
 
-F10 on phones until story 2.9: the phone picker comes with the phone toolbar. On a desktop, the test changes elements with Ctrl + a number and the top bar's picker, and opens the keyboard shortcuts from the Help menu, with ? and with Ctrl + /, in Chromium, Firefox and WebKit.
-
-F12 on phones until story 2.9: the Undo and Redo buttons come with the phone toolbar, hidden until then so the title keeps its room (owner's choice, 2026-12-23). An iPhone's own undo works meanwhile (tested on the iPhone 14 by the event it sends), but Android has none. On a desktop, the test undoes and redoes by the top bar's buttons and the keys, and checks what's undone is saved, in Chromium, Firefox and WebKit.
-
-F11 on phones until story 2.9: phones pick a scene heading's start, location and time of day by tapping, but can't make a character line until the phone toolbar, so picking a name and its extension is tested on desktops only (Chromium, Firefox and WebKit).
+F10 on phones: the phone toolbar's picker changes the element (story 2.9). There are no keyboard shortcuts on a phone, so the Help menu and the shortcuts list are tested on desktops only.
 
 ## Pages and PDF (Epic 3, Epic 8)
 | ID | Flow | Devices | Story | Coverage |
@@ -148,16 +144,17 @@ Imports are desktop only for v1.0.0: script files are rarely on a phone, and pho
 - `welcome.e2e.ts › I choose a look when I first sign in, and it follows me to my other devices`
 
 **F09** Write a scene using Enter and Tab (or the phone toolbar) to move between elements
-- `editor.e2e.ts › I write a scene with Enter and Tab moving between elements, and can leave the script by keyboard`
+- `editor.e2e.ts › I write a scene with Enter and Tab (or Next on a phone) moving between elements`
 
 **F10** Change the current element by shortcut, menu or phone picker
 - `editor.e2e.ts › I change an element with Ctrl + a number or the picker, and look up the keyboard shortcuts`
+- `editor.e2e.ts › on a phone, I change an element with the toolbar’s picker`
 
 **F11** Pick a character, location or time of day from auto-complete
 - `editor.e2e.ts › I pick a location and a time of day, and a character and their extension, from auto-complete`
 
 **F12** Undo and redo changes
-- `editor.e2e.ts › I undo and redo my changes, by keys or the top bar, and what I undo is saved`
+- `editor.e2e.ts › I undo and redo my changes, by keys or the buttons, and what I undo is saved`
 
 **F13** See my work saved automatically, with the save status
 - `saving.e2e.ts › a copy on this device that can’t be rebuilt doesn’t stop my script opening as saved`
@@ -182,4 +179,4 @@ Imports are desktop only for v1.0.0: script files are rarely on a phone, and pho
 - `saving.e2e.ts › what I write offline merges with changes from another device, and I’m shown what couldn’t be kept`
 
 ## Summary
-**37 of 94 flow-by-device pairs covered (39%).** 17 of 49 flows are covered on every device they need.
+**40 of 94 flow-by-device pairs covered (43%).** 20 of 49 flows are covered on every device they need.

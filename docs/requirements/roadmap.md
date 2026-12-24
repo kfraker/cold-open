@@ -120,7 +120,7 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
   - *Status: merged to `dev` in #53 (2026-12-17), and migration 0006 applied to the sandbox. The owner chose Delete at the end of each card's More menu and beside Rename on the project page, in a warning red added to every look; a small dialog to confirm, with Cancel ready; a message with Undo after deleting; and Recently deleted as a page of its own, linked below the project list, with Restore only (nothing removed early).*
 
 ## Epic 2: Editor core (feature screenplay)
-*Status: in progress. 2.1 to 2.7 are merged, spike 2.S is done (ProseMirror's own collaboration, 2026-12-18), asking before leaving unsaved changes is merged (2026-12-21), and 2.8 is in review.* Write a screenplay with formatting applied as you type, saved in a form that merges changes from two writers or two devices. Flows: F09–F16, F44, F45, F49.
+*Status: in progress. 2.1 to 2.8 are merged, spike 2.S is done (ProseMirror's own collaboration, 2026-12-18), asking before leaving unsaved changes is merged (2026-12-21), and 2.9 is in review.* Write a screenplay with formatting applied as you type, saved in a form that merges changes from two writers or two devices. Flows: F09–F16, F44, F45, F49.
 
 - **2.S Co-editing spike** (M, timeboxed to 3 sittings, throwaway code). Chooses the document model for writing together and for merging offline changes, before the editor is built on it.
   - Compares ProseMirror's own collaboration (the server puts everyone's steps in order, and each browser adjusts its own to fit) with Yjs (copies that can always be merged; used by TipTap's free Collaboration extension). Only free, open-source parts, with their licences checked.
@@ -182,11 +182,12 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
 - **2.8 Undo and redo** (S).
   - Undo and redo work by shortcut and toolbar, including for element changes and auto-completed text.
   - Undo only undoes your own changes, never changes that arrived from another tab, device or your co-writer. Undoing your own change can also remove anything typed inside it since (spike 2.S, decision log 2026-12-18; corrected 2026-12-23 from "also removes": words typed between letters you typed stay); the help says so.
-  - *Status: in review (2026-12-23). The owner chose (2026-12-23) arrow icons in the top bar, greyed out with nothing to undo or redo; one undo per burst of typing, with a new line, element change, chosen suggestion or paste on its own; and no buttons on phones until their toolbar (2.9), as they cut the title short. Phones use their own undo meanwhile.*
+  - *Status: merged (PR #71, 2026-12-23). The owner chose (2026-12-23) arrow icons in the top bar, greyed out with nothing to undo or redo; one undo per burst of typing, with a new line, element change, chosen suggestion or paste on its own; and no buttons on phones until their toolbar (2.9), as they cut the title short. Phones use their own undo meanwhile.* *(2.9: they're in the phone toolbar now.)*
 - **2.9 Writing on phones** (M).
   - On phone sizes, a toolbar above the keyboard offers an element picker and "next element" in place of Tab.
   - The cursor stays visible above the on-screen keyboard.
   - Tested on both phone sizes, and checked by hand on a real phone on the preview.
+  - *Status: in review (2026-12-23). The owner chose (2026-12-23) a compact element list opening above the toolbar, a Next button that does what Tab does and names what it gives ("→ Character"), greyed out where Tab would do nothing, and a toolbar always on the script page on phones, with Undo and Redo (decision log). F09, F10 and F12 are now tested on phones, and F11 makes its character line there. The browser tests make the keyboard as Safari does; the real phone check on the preview is the owner's.*
 - **2.10 Editor accessibility** (S).
   - The editor is a labelled multi-line text box.
   - Moving into an element announces its type ("Character," "Dialogue").
