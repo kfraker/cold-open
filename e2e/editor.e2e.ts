@@ -385,6 +385,95 @@ test(
 	}
 );
 
+// Story 2.10: everything in the editor works by keyboard alone, and a screen reader hears each
+// line's element as the cursor moves to it, from a polite live region. Phones have no keyboard to
+// test: their toolbar (2.9) is tested by touch above.
+test(
+	'I write and change elements by keyboard alone, hearing each line’s element as I reach it',
+	{ tag: ['@F09', '@F10'] },
+	async ({ page }, testInfo) => {
+		test.skip(!!testInfo.project.use.isMobile, 'Phones have no keyboard: tested by touch above.');
+		const writer = scriptwriter(testInfo.project.name);
+		await clearProjects(writer.email);
+		const id = await addProject({ title: 'Fog Bell', owner: writer.email, minutesAgo: 5 });
+		const script = page.getByRole('textbox', { name: 'Script' });
+		const said = page.getByTestId('line-type');
+		const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+		const press = (key: string) => page.keyboard.press(key);
+		/** Presses `key` and expects `type` to be said, as a new piece of text. */
+		const hear = async (key: string, type: string) => {
+			const before = await said.locator('span').elementHandle();
+			await press(key);
+			await expect
+				.poll(() => said.locator('span').evaluate((span, old) => span !== old, before))
+				.toBe(true);
+			await expect(said).toHaveText(type);
+		};
+		/** Leaves the script with Escape, then goes back with Shift+Tab to the control `name`. */
+		const reach = async (name: RegExp) => {
+			const control = page.getByRole('button', { name });
+			await press('Escape');
+			for (let tries = 0; tries < 10; tries++) {
+				await press('Shift+Tab');
+				if (await control.evaluate((el) => el === document.activeElement)) return control;
+			}
+			throw new Error(`Shift+Tab never reached ${name}`);
+		};
+		await signIn(page, writer, `/projects/${id}`);
+		await expect(page.getByTestId('app-shell')).toHaveClass(/\bready\b/);
+
+		await test.step('The empty script is a labelled multi-line text box, with nothing said yet', async () => {
+			await expect(script).toBeFocused();
+			await expect(script).toHaveAttribute('aria-multiline', 'true');
+			await expect(said).toHaveAttribute('aria-live', 'polite');
+			await expect(said).toHaveText('');
+			expect(await axeViolations(page)).toEqual([]);
+		});
+
+		await test.step('Each new line says its element: by Enter, by Tab, and by the arrow keys', async () => {
+			await page.keyboard.type('int. lighthouse - night');
+			await hear('Enter', 'Action');
+			await page.keyboard.type('Fog rolls in.');
+			await hear('Enter', 'Action');
+			await hear('Tab', 'Character');
+			await page.keyboard.type('maren');
+			await hear('Enter', 'Dialogue');
+			await page.keyboard.type('Ring the bell.');
+			await hear('ArrowUp', 'Character');
+			await hear('ArrowDown', 'Dialogue');
+			expect(await axeViolations(page)).toEqual([]);
+		});
+
+		await test.step('The element picker opens, moves and chooses by keys, and says the new element', async () => {
+			await reach(/^Element: Dialogue\b/);
+			await press('Enter');
+			await expect(page.getByRole('button', { name: /^Dialogue\b/ })).toBeFocused();
+			expect(await axeViolations(page)).toEqual([]);
+			await press('ArrowDown');
+			await expect(page.getByRole('button', { name: /^Transition\b/ })).toBeFocused();
+			await hear('Enter', 'Transition');
+			await expect(script).toBeFocused();
+			await expectElement(page, testInfo, 'Transition');
+		});
+
+		await test.step('The Undo button works by keys, and the element it brings back is said', async () => {
+			await reach(/^Undo$/);
+			await hear('Enter', 'Dialogue');
+			await expect(script).toBeFocused();
+			await expectElement(page, testInfo, 'Dialogue');
+		});
+
+		await test.step('Ctrl + / opens the shortcuts, and Escape closes them, back to the script', async () => {
+			await press('ControlOrMeta+/');
+			await expect(sheet).toBeVisible();
+			expect(await axeViolations(page)).toEqual([]);
+			await press('Escape');
+			await expect(sheet).toBeHidden();
+			await expect(script).toBeFocused();
+		});
+	}
+);
+
 // Story 2.9: on a phone, the toolbar's picker, opening above it, changes the element. Phones have no
 // keyboard shortcuts to look up, and no Help menu.
 test(

@@ -4,13 +4,14 @@
 	import '@fontsource/courier-prime/700.css';
 	import '@fontsource/courier-prime/700-italic.css';
 	import { Editor, Extension, type JSONContent } from '@tiptap/core';
-	import { TextSelection } from '@tiptap/pm/state';
+	import { TextSelection, type Transaction } from '@tiptap/pm/state';
 	import { Step } from '@tiptap/pm/transform';
 	import { collab } from 'prosemirror-collab';
 	import { onMount } from 'svelte';
 	import type { ScriptType } from '../script-type-schema.ts';
 	import { choose, openList, optionId, type OpenList } from './autocomplete.ts';
-	import { elementStyles } from './element-styles.ts';
+	import { elementName, elementStyles } from './element-styles.ts';
+	import { isNewLine, lineOf, type Line } from './lines.ts';
 	import {
 		currentElement,
 		emptyScript,
@@ -30,6 +31,7 @@
 	// keeps track of the changes the server hasn't confirmed, for the page to save (saving.ts).
 	// Undo and redo (story 2.8) take back the writer's own changes only (undo.ts). The phone toolbar
 	// (story 2.9) is told what its Next button would give, and uses the functions exported here.
+	// Screen readers hear the element type on every new line (story 2.10, lines.ts).
 	type Props = {
 		/** The project's script type. */
 		type: ScriptType;
@@ -71,11 +73,31 @@
 		const count = list?.options.length ?? 0;
 		return count ? `${count} suggestion${count === 1 ? '' : 's'}` : '';
 	});
+	/**
+	 * The element type to say, and how many times one has been said: each is a new piece of text,
+	 * so a screen reader says it again on the next line of the same type.
+	 */
+	let said = $state({ type: '', count: 0 });
+	/** The line the cursor is on, once the script has opened: nothing is said as it opens. */
+	let line: Line | undefined;
+	/** The type to say next, said with the list of suggestions, just after the screen shows the line. */
+	let toSay: string | undefined;
+	function sayLine(state: Editor['state'], changes: readonly Transaction[]) {
+		const next = lineOf(state);
+		if (line && isNewLine(line, changes, next)) toSay = elementName(type, next.element);
+		line = next;
+	}
+	function say() {
+		if (toSay !== undefined) said = { type: toSay, count: said.count + 1 };
+		toSay = undefined;
+	}
 
 	// The list is drawn just after the screen shows what was typed, not with it: drawing both at
 	// once made each key in a name wait, 440 ms at the 95th percentile with the CPU 4× slower on a
 	// 150-page script, against 160 ms like this (typing benchmark, story 2.5). Only the latest
-	// change is drawn, and nothing is once the editor has gone.
+	// change is drawn, and nothing is once the editor has gone. The element type to say waits for it
+	// too (story 2.10): said with the key, it held up the cursor enough that a second arrow key
+	// 20 ms after the first was lost, where without it one 20 ms later moved as it should.
 	let drawing = 0;
 	let waiting: ReturnType<typeof setTimeout> | undefined;
 	function stopDrawing() {
@@ -84,7 +106,13 @@
 	}
 	function drawList(editor: Editor) {
 		stopDrawing();
-		drawing = requestAnimationFrame(() => (waiting = setTimeout(() => showList(editor))));
+		drawing = requestAnimationFrame(
+			() =>
+				(waiting = setTimeout(() => {
+					showList(editor);
+					say();
+				}))
+		);
 	}
 
 	/** Shows the list of suggestions for the editor's state, under the text it would replace. */
@@ -228,8 +256,9 @@
 					spellcheck: 'true'
 				}
 			},
-			onTransaction: ({ editor, transaction }) => {
+			onTransaction: ({ editor, transaction, appendedTransactions }) => {
 				onelement(currentElement(editor.state));
+				sayLine(editor.state, [transaction, ...appendedTransactions]);
 				onnext?.(tabTarget(type, editor.state));
 				drawList(editor);
 				if (transaction.docChanged) onchange?.();
@@ -237,6 +266,7 @@
 			}
 		});
 		if (script?.unsent) restore(editor, script.unsent, free());
+		line = lineOf(editor.state);
 		onelement(currentElement(editor.state));
 		onnext?.(tabTarget(type, editor.state));
 		tellUndo(editor);
@@ -258,6 +288,9 @@
 
 <p id={help} class="visually-hidden">{helpText}</p>
 <p class="visually-hidden" aria-live="polite">{announcement}</p>
+<p class="visually-hidden" aria-live="polite" data-testid="line-type">
+	{#key said.count}<span>{said.type}</span>{/key}
+</p>
 <div class="page-frame" bind:this={frame}>
 	<div class="page" bind:this={mount} data-testid="script-page"></div>
 	{#if list}

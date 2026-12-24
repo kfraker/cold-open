@@ -187,12 +187,13 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
   - On phone sizes, a toolbar above the keyboard offers an element picker and "next element" in place of Tab.
   - The cursor stays visible above the on-screen keyboard.
   - Tested on both phone sizes, and checked by hand on a real phone on the preview.
-  - *Status: in review (2026-12-23). The owner chose (2026-12-23) a compact element list opening above the toolbar, a Next button that does what Tab does and names what it gives ("→ Character"), greyed out where Tab would do nothing, and a toolbar always on the script page on phones, with Undo and Redo (decision log). F09, F10 and F12 are now tested on phones, and F11 makes its character line there. The browser tests make the keyboard as Safari does; the real phone check on the preview is the owner's.*
+  - *Status: merged (PR #72, 2026-12-24). The owner chose (2026-12-23) a compact element list opening above the toolbar, a Next button that does what Tab does and names what it gives ("→ Character"), greyed out where Tab would do nothing, and a toolbar always on the script page on phones, with Undo and Redo (decision log). F09, F10 and F12 are now tested on phones, and F11 makes its character line there. The browser tests make the keyboard as Safari does; the real phone check on the preview is the owner's.*
 - **2.10 Editor accessibility** (S).
   - The editor is a labelled multi-line text box.
   - Moving into an element announces its type ("Character," "Dialogue").
   - All editor features work by keyboard alone, and axe passes in the editor's states (empty, writing, suggestions open, dialogs open).
   - NVDA spot check by hand.
+  - *Status: in review (2026-12-24). The owner chose (2026-12-24) to say just the type ("Dialogue") on every new line, by arrows, Enter, Backspace or a click, and whenever the line's element changes, and to skip the NVDA check for now, recorded as a gap to close before v0.1.0 (decision log). The editor was already a labelled multi-line text box. A new desktop browser test writes and changes elements by keyboard alone, with axe on the empty script, while writing, with the picker open and with the shortcuts open; suggestions and the leave dialog were already checked.*
 - **2.11 Bold, italic and underline** (S).
   - `Ctrl`/`⌘` + B, I and U, toolbar buttons, and buttons in the phone toolbar (2.9) style the selected text, or the text typed next.
   - Any element can be styled. A style never runs past the end of its element.

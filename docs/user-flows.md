@@ -29,8 +29,8 @@ F36 on phones: the side panels are drawers that open over the page, and they alw
 ## Writing (Epic 2)
 | ID | Flow | Devices | Story | Coverage |
 |---|---|---|---|---|
-| F09 | Write a scene using Enter and Tab (or the phone toolbar) to move between elements | D, P | 2.3, 2.9 | Covered |
-| F10 | Change the current element by shortcut, menu or phone picker | D, P | 2.4, 2.9 | Covered |
+| F09 | Write a scene using Enter and Tab (or the phone toolbar) to move between elements | D, P | 2.3, 2.9, 2.10 | Covered |
+| F10 | Change the current element by shortcut, menu or phone picker | D, P | 2.4, 2.9, 2.10 | Covered |
 | F11 | Pick a character, location or time of day from auto-complete | D, P | 2.5, 2.9 | Covered |
 | F12 | Undo and redo changes | D, P | 2.8, 2.9 | Covered |
 | F13 | See my work saved automatically, with the save status | D, P | 2.6 | Covered |
@@ -46,6 +46,8 @@ F36 on phones: the side panels are drawers that open over the page, and they alw
 F09 on phones: there's no Tab key, so the phone toolbar's Next does what Tab does, naming the element it gives first (story 2.9). Leaving the script with Escape, then Tab, needs a keyboard, so it's tested on desktops only.
 
 F10 on phones: the phone toolbar's picker changes the element (story 2.9). There are no keyboard shortcuts on a phone, so the Help menu and the shortcuts list are tested on desktops only.
+
+F09 and F10 by keyboard alone (story 2.10): a desktop test writes a scene and changes elements with keys only, reaching the picker and Undo with Shift+Tab, and checks what a screen reader is told on each new line. Phones have no keyboard to test.
 
 ## Pages and PDF (Epic 3, Epic 8)
 | ID | Flow | Devices | Story | Coverage |
@@ -145,9 +147,11 @@ Imports are desktop only for v1.0.0: script files are rarely on a phone, and pho
 
 **F09** Write a scene using Enter and Tab (or the phone toolbar) to move between elements
 - `editor.e2e.ts › I write a scene with Enter and Tab (or Next on a phone) moving between elements`
+- `editor.e2e.ts › I write and change elements by keyboard alone, hearing each line’s element as I reach it`
 
 **F10** Change the current element by shortcut, menu or phone picker
 - `editor.e2e.ts › I change an element with Ctrl + a number or the picker, and look up the keyboard shortcuts`
+- `editor.e2e.ts › I write and change elements by keyboard alone, hearing each line’s element as I reach it`
 - `editor.e2e.ts › on a phone, I change an element with the toolbar’s picker`
 
 **F11** Pick a character, location or time of day from auto-complete

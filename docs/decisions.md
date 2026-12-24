@@ -2,6 +2,22 @@
 
 Key decisions behind Cold Open and why they were made. Newest first. The decisions from initial planning (2026-11-03) were made before any code was written.
 
+## Editor accessibility: the element type on every new line (2026-12-24)
+**Decision:** story 2.10, with the owner's choices (2026-12-24):
+- **Screen readers hear the element type on every new line,** when the cursor moves to another line, by the arrow keys, Enter, Backspace or a click, and whenever the line's element changes, by Tab, a shortcut, the picker or undo. Not as the script opens, and not when lines move under the cursor, as when a co-writer adds one above.
+- **Just the type is said,** such as "Dialogue" or "Scene heading", after the screen reader has read the line.
+- **The NVDA check by hand is skipped for now,** and recorded as a gap below.
+
+Also decided in building it (not the owner's choices):
+- **It's a polite live region of its own,** apart from the suggestions count, and each type said is a new piece of text, so two dialogue lines in a row are both said.
+- **It's said just after the screen shows the line,** with the suggestions list (story 2.5), not with the key.
+- **The editor's paste rules were renamed** from `paste` to `scriptPaste`: TipTap 3 has its own extension called `paste`, and the clash printed a warning every time the editor opened.
+
+**Why:** "moving into an element" is what the story asks, and saying it on every line means a writer always knows where they are, even in a run of the same type. The type alone is short enough not to slow a writer down.
+**Alternatives:** saying it only when the type differs from the line before (quieter, but silent on the second of two dialogue lines); "Dialogue line" rather than "Dialogue".
+**Gap (owner's choice, 2026-12-24):** no screen reader has heard it yet. The tests check what the live region is given, not what NVDA says. `nfr.md` asks for an NVDA spot check once per epic; it's to be done by hand on the preview before v0.1.0, with the free NVDA.
+**Also found:** keys sent less than about 40 ms apart, quicker than anyone types, straight after typing, can lose an arrow key: Chrome's caret moves before ProseMirror has read where the last key put it. Measured the same with and without this story's change (8 tries each), so it's left as it is, and the tests wait for each line to be said before the next key.
+
 ## Writing on phones: a toolbar above the keyboard (2026-12-23)
 **Decision:** story 2.9, with the owner's choices (2026-12-23):
 - **The element is picked from a list,** a compact "Action ▾" button like the desktop picker, opening above the toolbar. The keyboard drops while the list is open and comes back once an element is chosen.

@@ -88,3 +88,5 @@ What changed in each version, in plain language, one line per change. The [chang
 - Undo and redo, with Ctrl+Z and Ctrl+Shift+Z (or Ctrl+Y), or the arrow buttons in the top bar. Undo takes back only your own changes, a burst of typing at a time. On phones the buttons arrive with the phone toolbar: until then an iPhone or iPad can use its own undo, and Android phones can't undo yet.
 - Writing on phones: a toolbar at the bottom of the script rides above the keyboard, with a Next button that does what Tab does and says what it gives (such as "Character"), the element picker, and Undo and Redo. The line you're typing stays in view above it.
 - Fixed screen readers sometimes saying only "Saved" after a merge, instead of also saying that some of your text couldn't be kept.
+- Screen readers now say each line's element, such as "Dialogue", as you move to it or change it.
+- Fixed a warning the editor printed each time it opened, about two parts of it sharing a name.

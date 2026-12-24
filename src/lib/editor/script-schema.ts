@@ -196,8 +196,9 @@ export function scriptExtensions(type: ScriptType, listId = 'suggestions'): Exte
 		renderHTML: () => ['hr', { 'data-type': 'pageBreak', class: 'page-break' }]
 	});
 
+	// Not "paste": that's TipTap's own extension, which tells the editor's listeners of a paste.
 	const Paste = Extension.create({
-		name: 'paste',
+		name: 'scriptPaste',
 		addProseMirrorPlugins() {
 			return [pastePlugin(type, this.editor.schema)];
 		}
