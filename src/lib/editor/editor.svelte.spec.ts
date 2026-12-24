@@ -31,6 +31,19 @@ const currentType = () => editor().state.selection.$head.parent.attrs.type;
 const texts = () => editor().state.doc.children.map((node) => node.textContent);
 
 describe('opening', () => {
+	it('opens with no warnings, such as two extensions with one name', async () => {
+		// Found in story 2.10: the editor's paste rules had the name of TipTap's own paste extension.
+		const warn = vi.spyOn(console, 'warn');
+		try {
+			const { unmount } = await renderEditor();
+			await expect.element(textbox).toBeVisible();
+			expect(warn).not.toHaveBeenCalled();
+			unmount();
+		} finally {
+			warn.mockRestore();
+		}
+	});
+
 	it('handles its fonts failing to load, as when the connection drops (story 2.7)', async () => {
 		// Found in testing: each face that failed was an unhandled error.
 		const handled: boolean[] = [];
