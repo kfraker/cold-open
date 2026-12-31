@@ -2,6 +2,16 @@
 
 Key decisions behind Cold Open and why they were made. Newest first. The decisions from initial planning (2026-11-03) were made before any code was written.
 
+## Bold, italic and underline: a menu on the phone toolbar, not three more buttons (2026-12-24)
+**Decision:** story 2.11. The phone toolbar's Bold, Italic and Underline (2.9's plan) are a Text style menu, not three more buttons:
+- **Measured, not estimated:** three more icon buttons would have made the toolbar 458px wide, over the 390px iPhone 14. A single "Text style" menu button, opening above like the element picker, with the three as ticked toggle rows, was measured instead of guessed.
+- **The menu closes after a choice and goes back to the script,** like the element picker, rather than staying open for more than one. Keeping it open conflicted with the toolbar buttons' own rule (2.9) that choosing something returns focus to the script: the moment focus left the menu for the script, its own focus-out handling closed it anyway. Closing it is simpler and consistent with the picker.
+- **The Next button's reserved width narrows from 8.5rem to 7rem** (2.9's own choice, for "Parenthetical" to never shift the toolbar). At 7rem it ellipsizes instead. This was the last room the menu needed to fit the iPhone 14, with 2px to spare (6px on the Pixel 7).
+
+**Why:** the roadmap's wording ("buttons in the phone toolbar") assumed three separate buttons would fit, as Undo and Redo do. They don't, once measured for real: the acceptance criteria didn't anticipate the phone toolbar's own width budget being this tight. A menu reuses a pattern the app already has (the element picker), rather than inventing scrolling or a new interaction.
+**Alternatives tried:** letting the toolbar scroll sideways when it overflows (`overflow-x: auto`). Dropped: CSS forces `overflow-y` to `auto` too wherever `overflow-x` isn't `visible`, which clipped the element picker's and the new menu's own popovers, open above the toolbar. Found with a real width measurement in a headless browser, not a guess: `document.elementFromPoint` at the menu button's centre resolved to the Redo button or the page behind it, not the menu, and the click silently did nothing.
+**Gap:** none beyond 2.10's existing NVDA check. Screen readers hear the styles through the native `<strong>`, `<em>` and `<u>` tags the marks render as; `aria-pressed` on each toggle is read the same way any pressed button is, so no separate announcement was added.
+
 ## Editor accessibility: the element type on every new line (2026-12-24)
 **Decision:** story 2.10, with the owner's choices (2026-12-24):
 - **Screen readers hear the element type on every new line,** when the cursor moves to another line, by the arrow keys, Enter, Backspace or a click, and whenever the line's element changes, by Tab, a shortcut, the picker or undo. Not as the script opens, and not when lines move under the cursor, as when a co-writer adds one above.

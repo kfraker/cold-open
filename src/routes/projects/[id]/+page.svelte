@@ -47,6 +47,7 @@
 		type SavingEditor,
 		type Unsent
 	} from '#lib/editor/saving.ts';
+	import type { MarkState } from '#lib/editor/script-schema.ts';
 	import { ariaKeys, isApple, keyLabel } from '#lib/editor/shortcuts.ts';
 	import type { UndoState } from '#lib/editor/undo.ts';
 	import ScriptEditor from '#lib/editor/ScriptEditor.svelte';
@@ -73,6 +74,8 @@
 	onMount(() => (apple = isApple(navigator.platform)));
 	/** Whether there's anything to undo or redo (story 2.8). */
 	let can = $state<UndoState>({ undo: false, redo: false });
+	/** Whether bold, italic and underline are active at the cursor (story 2.11). */
+	let marks = $state<MarkState>({ bold: false, italic: false, underline: false });
 	/** What the phone toolbar's Next gives, as Tab would (story 2.9). */
 	let next = $state<string>();
 	/** How much of the window the on-screen keyboard covers, and so the phone toolbar's lift. */
@@ -402,6 +405,34 @@
 				onclick={() => editor!.redoChange()}
 			/>
 		</div>
+		<!-- Bold, italic and underline (story 2.11): pressed state shown with aria-pressed, as a
+			 screen reader announces it. On phones, they're in the phone toolbar (2.9). -->
+		<div class="styles" inert={drawerOpen || !opening}>
+			<IconButton
+				label="Bold"
+				icon="bold"
+				title="Bold ({keyLabel(['Mod', 'B'], apple)})"
+				aria-keyshortcuts={ariaKeys(['Mod', 'B'], apple)}
+				aria-pressed={marks.bold}
+				onclick={() => editor!.toggleBold()}
+			/>
+			<IconButton
+				label="Italic"
+				icon="italic"
+				title="Italic ({keyLabel(['Mod', 'I'], apple)})"
+				aria-keyshortcuts={ariaKeys(['Mod', 'I'], apple)}
+				aria-pressed={marks.italic}
+				onclick={() => editor!.toggleItalic()}
+			/>
+			<IconButton
+				label="Underline"
+				icon="underline"
+				title="Underline ({keyLabel(['Mod', 'U'], apple)})"
+				aria-keyshortcuts={ariaKeys(['Mod', 'U'], apple)}
+				aria-pressed={marks.underline}
+				onclick={() => editor!.toggleUnderline()}
+			/>
+		</div>
 		<div class="element" inert={drawerOpen || !opening}>
 			<ElementPicker {type} current={element} {apple} onpick={(id) => editor!.changeElement(id)} />
 		</div>
@@ -415,12 +446,16 @@
 					current={element}
 					{next}
 					{can}
+					{marks}
 					{apple}
 					{keyboard}
 					onnext={() => editor!.nextLine()}
 					onpick={(id) => editor!.changeElement(id)}
 					onundo={() => editor!.undoChange()}
 					onredo={() => editor!.redoChange()}
+					onbold={() => editor!.toggleBold()}
+					onitalic={() => editor!.toggleItalic()}
+					onunderline={() => editor!.toggleUnderline()}
 				/>
 			</div>
 		{/if}
@@ -484,6 +519,7 @@
 				onready={ready}
 				onundo={(state) => (can = state)}
 				onnext={(target) => (next = target)}
+				onmarks={(state) => (marks = state)}
 			/>
 		{/key}
 	{:else if editing === 'elsewhere'}
@@ -582,7 +618,8 @@
 	.status {
 		margin: 0;
 	}
-	.history {
+	.history,
+	.styles {
 		display: flex;
 	}
 	.status.warn {
@@ -673,6 +710,7 @@
 	@media (max-width: 49.99rem) {
 		.back,
 		.history,
+		.styles,
 		.element {
 			display: none;
 		}

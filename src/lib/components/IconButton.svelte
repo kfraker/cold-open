@@ -3,7 +3,9 @@
 	import Icon, { type IconName } from './Icon.svelte';
 
 	// A button that shows only an icon. `label` is its name for screen readers and voice control,
-	// so it's required. While it has `aria-expanded` set, it's outlined and in the accent colour.
+	// so it's required. While it has `aria-expanded` or `aria-pressed` set to true, it's outlined and
+	// in the accent colour: a menu button that's open, or a toggle such as Bold that's active
+	// (story 2.11).
 	type Props = HTMLButtonAttributes & {
 		label: string;
 		icon: IconName;
@@ -35,7 +37,8 @@
 	.icon-button:hover {
 		background: var(--raised);
 	}
-	.icon-button[aria-expanded='true'] {
+	.icon-button[aria-expanded='true'],
+	.icon-button[aria-pressed='true'] {
 		border-color: var(--border);
 		color: var(--accent);
 	}

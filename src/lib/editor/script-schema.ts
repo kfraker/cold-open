@@ -11,7 +11,7 @@
 //
 // A character line can have an extension, such as V.O. (story 2.5): stored apart from its text,
 // shown after it in brackets, and kept only from the type's own list.
-import { Extension, Mark, Node, type Extensions } from '@tiptap/core';
+import { Extension, Mark, Node, type Editor, type Extensions } from '@tiptap/core';
 import {
 	DOMSerializer,
 	Fragment,
@@ -122,6 +122,9 @@ function knownElement(type: ScriptType, id: string | null): string {
 
 // Bold, italic and underline, read from the tags and styles other apps use. Google Docs wraps
 // everything it copies in <b style="font-weight:normal">, which isn't bold.
+//
+// Ctrl (⌘ on Apple devices) + B, I and U toggle each on the selection, or the text typed next
+// (ProseMirror's own stored marks), with TipTap's generic `toggleMark` command (story 2.11).
 const Bold = Mark.create({
 	name: 'bold',
 	parseHTML: () => [
@@ -129,7 +132,10 @@ const Bold = Mark.create({
 		{ tag: 'b', getAttrs: (node) => node.style.fontWeight !== 'normal' && null },
 		{ style: 'font-weight', getAttrs: (value) => /^(bold(er)?|[5-9]\d{2})$/.test(value) && null }
 	],
-	renderHTML: () => ['strong', 0]
+	renderHTML: () => ['strong', 0],
+	addKeyboardShortcuts() {
+		return { 'Mod-b': () => this.editor.commands.toggleMark('bold') };
+	}
 });
 const Italic = Mark.create({
 	name: 'italic',
@@ -138,7 +144,10 @@ const Italic = Mark.create({
 		{ tag: 'i', getAttrs: (node) => node.style.fontStyle !== 'normal' && null },
 		{ style: 'font-style', getAttrs: (value) => value === 'italic' && null }
 	],
-	renderHTML: () => ['em', 0]
+	renderHTML: () => ['em', 0],
+	addKeyboardShortcuts() {
+		return { 'Mod-i': () => this.editor.commands.toggleMark('italic') };
+	}
 });
 const Underline = Mark.create({
 	name: 'underline',
@@ -147,8 +156,23 @@ const Underline = Mark.create({
 		{ style: 'text-decoration', getAttrs: (value) => value.includes('underline') && null },
 		{ style: 'text-decoration-line', getAttrs: (value) => value.includes('underline') && null }
 	],
-	renderHTML: () => ['u', 0]
+	renderHTML: () => ['u', 0],
+	addKeyboardShortcuts() {
+		return { 'Mod-u': () => this.editor.commands.toggleMark('underline') };
+	}
 });
+
+/** Whether bold, italic and underline are active at the cursor or on the whole selection. */
+export type MarkState = { bold: boolean; italic: boolean; underline: boolean };
+
+/** `MarkState` for an editor, read after any transaction that may have changed it. */
+export function markState(editor: Pick<Editor, 'isActive'>): MarkState {
+	return {
+		bold: editor.isActive('bold'),
+		italic: editor.isActive('italic'),
+		underline: editor.isActive('underline')
+	};
+}
 
 const Doc = Node.create({ name: 'doc', topNode: true, content: 'block+' });
 const Text = Node.create({ name: 'text', group: 'inline' });

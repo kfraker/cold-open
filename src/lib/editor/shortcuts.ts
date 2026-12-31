@@ -115,6 +115,14 @@ export function shortcutSheet(type: ScriptType, apple: boolean): SheetSection[] 
 			]
 		},
 		{
+			title: 'Style',
+			rows: [
+				row([['Mod', 'B']], 'Bold'),
+				row([['Mod', 'I']], 'Italic'),
+				row([['Mod', 'U']], 'Underline')
+			]
+		},
+		{
 			title: 'Undo',
 			rows: [
 				row([['Mod', 'Z']], 'Undo your last change'),
