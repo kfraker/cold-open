@@ -2,6 +2,14 @@
 
 Key decisions behind Cold Open and why they were made. Newest first. The decisions from initial planning (2026-11-03) were made before any code was written.
 
+## A time-boxed audit exception for `ws`, and a lighthouse bump, while merging story 2.11 (2026-12-31)
+**Decision:** `npm run audit:check` (the CI audit gate) was failing on `dev` itself, unrelated to story 2.11's own changes: two high-severity `ws` advisories (GHSA-8862-65x6-997w, GHSA-25qv-j4h4-x525), affecting `ws` 8.0.0–8.23.3, carried in by `@vitest/browser` and lighthouse's puppeteer.
+- **`lighthouse` bumped 13.5.0 → 13.9.0** (same major, a devDependency used only for the performance budget tests): its own direct `ws@7.5.15` dependency, also vulnerable, is gone in 13.9.0.
+- **A time-boxed exception for `ws` was added to `scripts/audit.ts`, until 2027-01-01.** The fix, `ws@8.23.4`, was published 2026-12-18 — under `.npmrc`'s 14-day `min-release-age`, so npm correctly refuses to install it yet. This is exactly the scenario the script's `ACCEPTED` mechanism exists for.
+
+**Why:** the owner chose fixing `ws` alone, not also the other high-severity advisory (`tar`, via `@sveltejs/adapter-vercel`), which needs a major-version bump of the Vercel adapter — riskier, and out of scope for a feature PR. Fixing `ws` fully wasn't possible yet either, since its patched release hasn't cleared the 14-day window; the exception records that plainly instead of silently blocking an unrelated PR or forcing an install the project's own anti-supply-chain-attack policy is designed to delay.
+**Gap:** the `tar` advisory (via `@sveltejs/adapter-vercel`, needs a major bump) is still unaddressed, and left for its own PR. The `ws` exception expires 2027-01-01; after that, `audit:check` fails again until `ws` is actually updated.
+
 ## Bold, italic and underline: a menu on the phone toolbar, not three more buttons (2026-12-24)
 **Decision:** story 2.11. The phone toolbar's Bold, Italic and Underline (2.9's plan) are a Text style menu, not three more buttons:
 - **Measured, not estimated:** three more icon buttons would have made the toolbar 458px wide, over the 390px iPhone 14. A single "Text style" menu button, opening above like the element picker, with the three as ticked toggle rows, was measured instead of guessed.
