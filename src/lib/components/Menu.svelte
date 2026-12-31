@@ -12,7 +12,10 @@
 	// The element picker (story 2.4) shows its choice on the button: with `button`, the button is
 	// that text and a ▾ instead of an icon. An action marked `aria-current="true"` is the one that
 	// takes focus when the menu opens. The phone toolbar's picker (story 2.9), at the bottom of the
-	// screen, opens its menu above the button instead.
+	// screen, opens its menu above the button instead. Its Bold, Italic and Underline (story 2.11)
+	// are a menu of toggles too, so three buttons don't crowd the narrowest phone: closing after
+	// each choice, like the element picker, since the writer's own toggle methods focus the script
+	// again, which this menu's own focus-out handling would close anyway.
 	type Props = {
 		/** The button's name for screen readers, such as "More actions for Night Shift". */
 		label: string;

@@ -676,6 +676,101 @@ test(
 	}
 );
 
+// Story 2.11: bold, italic and underline, the script's only text styles. On a desktop they're
+// buttons in the top bar; on a phone, where three more buttons would crowd the toolbar, they're
+// toggles in a Text style menu that opens above, closing after a choice and going back to the
+// script, like the element picker (owner's choice: a menu over a scrolling toolbar, since the
+// toolbar's own popover can't scroll independently of it).
+test(
+	'I make text bold, italic and underlined, by buttons or keys, on the selection or what I type next',
+	{ tag: '@F44' },
+	async ({ page }, testInfo) => {
+		const phone = Boolean(testInfo.project.use.isMobile);
+		const writer = scriptwriter(testInfo.project.name);
+		await clearProjects(writer.email);
+		const id = await addProject({ title: 'Breakwater', owner: writer.email, minutesAgo: 5 });
+		const script = page.getByRole('textbox', { name: 'Script' });
+
+		/**
+		 * Clicks a style's button: the top bar's directly, or the phone menu's toggle row. Waits for
+		 * the script to have focus back, as toggling does, before anything after it runs.
+		 */
+		async function style(name: 'Bold' | 'Italic' | 'Underline') {
+			if (phone) {
+				const menu = page.getByRole('button', { name: 'Text style' });
+				if ((await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
+			}
+			await page.getByRole('button', { name }).click();
+			await expect(script).toBeFocused();
+		}
+
+		await signIn(page, writer, `/projects/${id}`);
+		await expect(page.getByTestId('app-shell')).toHaveClass(/\bready\b/);
+
+		await test.step('with nothing written, the buttons show as not pressed, with their keys', async () => {
+			if (phone) {
+				await page.getByRole('button', { name: 'Text style' }).click();
+			}
+			const bold = page.getByRole('button', { name: 'Bold' });
+			await expect(bold).toHaveAttribute('aria-pressed', 'false');
+			if (!phone) await expect(bold).toHaveAttribute('title', /^Bold \((Ctrl\+B|⌘B)\)$/);
+			if (phone) await page.keyboard.press('Escape');
+		});
+
+		await test.step('styles the selection, shown pressed, all three together', async () => {
+			await script.click();
+			await page.keyboard.type('Thunder crashed.');
+			await page.keyboard.press('Shift+Home');
+			await style('Bold');
+			await expect(script.locator('strong')).toHaveText('Thunder crashed.');
+			// On a phone, choosing a style closes the menu, like the element picker; its pressed
+			// state is checked above, before anything is written.
+			if (!phone) {
+				await expect(page.getByRole('button', { name: 'Bold' })).toHaveAttribute(
+					'aria-pressed',
+					'true'
+				);
+			}
+			await style('Italic');
+			await expect(script.locator('strong em, em strong')).toHaveText('Thunder crashed.');
+			await style('Underline');
+			await expect(script.locator('u')).toHaveText('Thunder crashed.');
+			// Turning Bold back off leaves Italic and Underline.
+			await style('Bold');
+			await expect(script.locator('strong')).toHaveCount(0);
+			await expect(script.locator('u em, em u')).toHaveText('Thunder crashed.');
+		});
+
+		await test.step('the keys do the same, where there are keys', async () => {
+			if (phone) return;
+			await page.keyboard.press('ControlOrMeta+a');
+			await page.keyboard.press('ControlOrMeta+b');
+			await expect(script.locator('strong')).toHaveCount(1);
+			await page.keyboard.press('ControlOrMeta+b');
+			await expect(script.locator('strong')).toHaveCount(0);
+		});
+
+		await test.step('styles the text typed next, with nothing selected', async () => {
+			// Collapsed to the end: the previous step can leave the whole line selected.
+			await page.keyboard.press('ArrowRight');
+			await page.keyboard.press('Enter');
+			await style('Bold');
+			await page.keyboard.type('New.');
+			await expect(script.locator('strong')).toHaveText('New.');
+		});
+
+		await test.step('axe passes with styled text', async () => {
+			expect(await axeViolations(page)).toEqual([]);
+		});
+
+		await test.step('is saved like any other change', async () => {
+			await expect(page.getByTestId('save-status')).toHaveText('Saved');
+			await page.reload();
+			await expect(script.locator('strong')).toHaveText('New.');
+		});
+	}
+);
+
 // Story 2.9: on a phone, the toolbar sits at the bottom, so the title keeps the top bar's room. An
 // iPhone's own undo (shaking it) works too: the browser passes it on as a "historyUndo" input event.
 test('on a phone, the toolbar sits at the bottom, the title keeps its room, and an iPhone’s own undo works', async ({

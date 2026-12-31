@@ -132,6 +132,7 @@ describe('shortcutSheet', () => {
 		expect(sheet.map(({ title }) => title)).toEqual([
 			'Change the element',
 			'New lines',
+			'Style',
 			'Undo',
 			'Leaving and help'
 		]);
@@ -147,14 +148,20 @@ describe('shortcutSheet', () => {
 			keys: ['Tab'],
 			does: 'At the end of dialogue, a new parenthetical'
 		});
-		// Story 2.8, with a note that undo can take out words typed inside the writer's changes.
+		// Story 2.11: Bold, italic and underline.
 		expect(sheet[2]!.rows).toEqual([
+			{ keys: ['Ctrl+B'], does: 'Bold' },
+			{ keys: ['Ctrl+I'], does: 'Italic' },
+			{ keys: ['Ctrl+U'], does: 'Underline' }
+		]);
+		// Story 2.8, with a note that undo can take out words typed inside the writer's changes.
+		expect(sheet[3]!.rows).toEqual([
 			{ keys: ['Ctrl+Z'], does: 'Undo your last change' },
 			{ keys: ['Ctrl+Shift+Z'], does: 'Redo' },
 			{ keys: ['Ctrl+Y'], does: 'Redo' }
 		]);
-		expect(sheet[2]!.note).toMatch(/only your own changes.*words typed inside them/);
-		expect(sheet[3]!.rows).toEqual([
+		expect(sheet[3]!.note).toMatch(/only your own changes.*words typed inside them/);
+		expect(sheet[4]!.rows).toEqual([
 			{ keys: ['Esc', 'Tab'], does: 'Leave the script' },
 			{ keys: ['Ctrl+/'], does: 'These shortcuts' },
 			{ keys: ['?'], does: 'These shortcuts, outside the script' }
@@ -164,8 +171,9 @@ describe('shortcutSheet', () => {
 	it('shows ⌘ on Apple devices', () => {
 		const sheet = shortcutSheet(feature, true);
 		expect(sheet[0]!.rows[0]).toEqual({ keys: ['⌘1'], does: 'Scene heading' });
-		expect(sheet[2]!.rows[1]).toEqual({ keys: ['⌘⇧Z'], does: 'Redo' });
-		expect(sheet[3]!.rows[1]).toEqual({ keys: ['⌘/'], does: 'These shortcuts' });
+		expect(sheet[2]!.rows[0]).toEqual({ keys: ['⌘B'], does: 'Bold' });
+		expect(sheet[3]!.rows[1]).toEqual({ keys: ['⌘⇧Z'], does: 'Redo' });
+		expect(sheet[4]!.rows[1]).toEqual({ keys: ['⌘/'], does: 'These shortcuts' });
 	});
 
 	it('lists Tab at the end of a line only for a type that has it', () => {

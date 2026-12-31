@@ -1,7 +1,7 @@
 import type { Editor } from '@tiptap/core';
 import { TextSelection } from '@tiptap/pm/state';
 import { describe, expect, it, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import type { TextElement } from '../script-type-schema.ts';
 import { scriptType } from '../script-types.ts';
@@ -10,7 +10,10 @@ import PhoneToolbar from './PhoneToolbar.svelte';
 import ScriptEditor from './ScriptEditor.svelte';
 
 // The phone toolbar (story 2.9): Next in place of Tab, naming what it gives; the element picker,
-// opening above; and Undo and Redo, none of which take the keyboard away from the script.
+// opening above; Undo and Redo; and a Text style menu (story 2.11) of Bold, Italic and Underline,
+// ticking the ones active at the cursor. It closes after a choice, as the element picker does, and
+// reopens for another. None of the direct buttons take the keyboard away from the script; opening
+// a menu does, as choosing from it gives it back.
 
 const feature = scriptType('feature')!;
 const name = (id: string) => elementName(feature, id);
@@ -23,12 +26,16 @@ const props = (overrides: Partial<Parameters<typeof PhoneToolbar>[1]> = {}) => (
 	current: 'action',
 	next: 'character',
 	can: { undo: false, redo: false },
+	marks: { bold: false, italic: false, underline: false },
 	apple: false,
 	keyboard: 0,
 	onnext: vi.fn(),
 	onpick: vi.fn(),
 	onundo: vi.fn(),
 	onredo: vi.fn(),
+	onbold: vi.fn(),
+	onitalic: vi.fn(),
+	onunderline: vi.fn(),
 	...overrides
 });
 const button = (label: string | RegExp) => page.getByRole('button', { name: label });
@@ -52,6 +59,57 @@ describe('PhoneToolbar', () => {
 		expect(given.onnext).toHaveBeenCalledOnce();
 		expect(given.onundo).toHaveBeenCalledOnce();
 		expect(given.onredo).not.toHaveBeenCalled();
+	});
+
+	describe('the Text style menu', () => {
+		// Each row's accessible name also has its shortcut ("Bold Ctrl+B"), so matched by the start.
+		const bold = () => button(/^Bold/);
+		const italic = () => button(/^Italic/);
+		const underline = () => button(/^Underline/);
+		const open = async () => button('Text style').click();
+
+		it('lists Bold, Italic and Underline, ticked and pressed where active', async () => {
+			const given = props({ marks: { bold: true, italic: false, underline: true } });
+			const { rerender } = await render(PhoneToolbar, given);
+			await open();
+			await expect.element(bold()).toHaveAttribute('aria-pressed', 'true');
+			await expect.element(italic()).toHaveAttribute('aria-pressed', 'false');
+			await expect.element(underline()).toHaveAttribute('aria-pressed', 'true');
+			expect(bold().element().textContent).toContain('✓');
+			expect(italic().element().textContent).not.toContain('✓');
+			// Shown with the keyboard shortcut, for a phone with one attached.
+			expect(bold().element().textContent).toContain('Ctrl+B');
+			await rerender(props({ marks: { bold: false, italic: true, underline: false } }));
+			await expect.element(italic()).toHaveAttribute('aria-pressed', 'true');
+			expect(italic().element().textContent).toContain('✓');
+		});
+
+		it('tells which was chosen, and closes, as the element picker does', async () => {
+			const given = props();
+			const { container } = await render(PhoneToolbar, given);
+			// Low enough on the page for the menu to fit above, as the element picker's test does.
+			container.style.paddingTop = '24rem';
+			await open();
+			await bold().click();
+			expect(given.onbold).toHaveBeenCalledOnce();
+			await expect.element(bold()).not.toBeInTheDocument();
+			// Reopens for another choice.
+			await open();
+			await italic().click();
+			expect(given.onitalic).toHaveBeenCalledOnce();
+			await open();
+			await underline().click();
+			expect(given.onunderline).toHaveBeenCalledOnce();
+		});
+
+		it('closes with Escape, as the element picker does', async () => {
+			const { container } = await render(PhoneToolbar, props());
+			container.style.paddingTop = '24rem';
+			await open();
+			await expect.element(bold()).toBeVisible();
+			await userEvent.keyboard('{Escape}');
+			await expect.element(bold()).not.toBeInTheDocument();
+		});
 	});
 
 	it('greys out Next where Tab would do nothing, named plainly', async () => {

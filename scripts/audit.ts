@@ -7,9 +7,12 @@
 // date passes it fails again, so it can't be forgotten. Moderate and low findings never fail.
 import { execSync } from 'node:child_process';
 
-// None at the moment. An entry looks like
-//   tar: { until: '2026-12-12', why: "Vercel's build tracer only (dev); it never extracts archives." },
-const ACCEPTED: Record<string, { until: string; why: string }> = {};
+const ACCEPTED: Record<string, { until: string; why: string }> = {
+	ws: {
+		until: '2027-01-01',
+		why: "Transitive dev/test dependency only (@vitest/browser, lighthouse's puppeteer); never ships to users. Fix is ws@8.23.4 (2026-12-18), still under .npmrc's 14-day min-release-age."
+	}
+};
 
 interface Advisory {
 	name: string;

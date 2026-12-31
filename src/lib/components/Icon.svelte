@@ -31,7 +31,14 @@
 		settings: [
 			'M4 7h9M17 7h3M4 17h3M11 17h9',
 			'M17 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM11 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z'
-		]
+		],
+		// Bold, italic and underline (story 2.11).
+		bold: ['M6 12h9a4 4 0 0 1 0 8H6V4h7a4 4 0 0 1 0 8'],
+		italic: ['M19 4h-9', 'M14 20H5', 'M15 4L9 20'],
+		underline: ['M6 4v6a6 6 0 0 0 12 0V4', 'M4 20h16'],
+		// A letter with a mark under it: the phone toolbar's Text style menu (story 2.11), which
+		// holds Bold, Italic and Underline where three buttons would crowd the narrowest phone.
+		style: ['M5 19L10 5L15 19', 'M7 14h6', 'M4 21h12']
 	} as const;
 	export type IconName = keyof typeof ICONS;
 </script>

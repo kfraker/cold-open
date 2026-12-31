@@ -15,10 +15,12 @@
 	import {
 		currentElement,
 		emptyScript,
+		markState,
 		nextElement,
 		scriptExtensions,
 		setElement,
-		tabTarget
+		tabTarget,
+		type MarkState
 	} from './script-schema.ts';
 	import type { SavingEditor, Unsent } from './saving.ts';
 	import { elementShortcuts, isApple } from './shortcuts.ts';
@@ -31,7 +33,9 @@
 	// keeps track of the changes the server hasn't confirmed, for the page to save (saving.ts).
 	// Undo and redo (story 2.8) take back the writer's own changes only (undo.ts). The phone toolbar
 	// (story 2.9) is told what its Next button would give, and uses the functions exported here.
-	// Screen readers hear the element type on every new line (story 2.10, lines.ts).
+	// Screen readers hear the element type on every new line (story 2.10, lines.ts). Bold, italic
+	// and underline (story 2.11) toggle on the selection, or the text typed next, with TipTap's own
+	// generic command; the top bar and phone toolbar are told which are active, to show as pressed.
 	type Props = {
 		/** The project's script type. */
 		type: ScriptType;
@@ -55,9 +59,21 @@
 		onundo?: (can: UndoState) => void;
 		/** Told the element Tab, or Next, would give, or undefined, whenever that may change. */
 		onnext?: (target: string | undefined) => void;
+		/** Told which of bold, italic and underline are active, at the start and whenever that changes. */
+		onmarks?: (active: MarkState) => void;
 	};
-	let { type, label, onelement, onchange, content, script, onready, onundo, onnext }: Props =
-		$props();
+	let {
+		type,
+		label,
+		onelement,
+		onchange,
+		content,
+		script,
+		onready,
+		onundo,
+		onnext,
+		onmarks
+	}: Props = $props();
 
 	let mount = $state<HTMLElement>();
 	let frame = $state<HTMLElement>();
@@ -175,6 +191,23 @@
 	}
 
 	/**
+	 * Toggles bold, italic or underline on the selection, or the text typed next, and goes back to
+	 * the script. The top bar's and phone toolbar's buttons call this (story 2.11).
+	 */
+	function toggle(name: 'bold' | 'italic' | 'underline') {
+		editor!.chain().focus().toggleMark(name).run();
+	}
+	export function toggleBold() {
+		toggle('bold');
+	}
+	export function toggleItalic() {
+		toggle('italic');
+	}
+	export function toggleUnderline() {
+		toggle('underline');
+	}
+
+	/**
 	 * Brings the cursor back into view while the writer is typing, as the room for the script
 	 * shrinks: when the on-screen keyboard opens (story 2.9).
 	 */
@@ -204,6 +237,19 @@
 		if (can?.undo === next.undo && can.redo === next.redo) return;
 		can = next;
 		onundo?.(next);
+	}
+
+	let marks: MarkState | undefined;
+	function tellMarks(editor: Editor) {
+		const next = markState(editor);
+		if (
+			marks?.bold === next.bold &&
+			marks.italic === next.italic &&
+			marks.underline === next.underline
+		)
+			return;
+		marks = next;
+		onmarks?.(next);
 	}
 
 	onMount(() => {
@@ -263,6 +309,7 @@
 				drawList(editor);
 				if (transaction.docChanged) onchange?.();
 				tellUndo(editor);
+				tellMarks(editor);
 			}
 		});
 		if (script?.unsent) restore(editor, script.unsent, free());
@@ -270,6 +317,7 @@
 		onelement(currentElement(editor.state));
 		onnext?.(tabTarget(type, editor.state));
 		tellUndo(editor);
+		tellMarks(editor);
 		const built = editor;
 		onready?.({
 			get state() {

@@ -193,13 +193,14 @@ Sizes: **S** is about one sitting, **M** is a couple of sittings, **L** is three
   - Moving into an element announces its type ("Character," "Dialogue").
   - All editor features work by keyboard alone, and axe passes in the editor's states (empty, writing, suggestions open, dialogs open).
   - NVDA spot check by hand.
-  - *Status: in review (2026-12-24). The owner chose (2026-12-24) to say just the type ("Dialogue") on every new line, by arrows, Enter, Backspace or a click, and whenever the line's element changes, and to skip the NVDA check for now, recorded as a gap to close before v0.1.0 (decision log). The editor was already a labelled multi-line text box. A new desktop browser test writes and changes elements by keyboard alone, with axe on the empty script, while writing, with the picker open and with the shortcuts open; suggestions and the leave dialog were already checked.*
+  - *Status: merged (PR #73, 2026-12-24). The owner chose (2026-12-24) to say just the type ("Dialogue") on every new line, by arrows, Enter, Backspace or a click, and whenever the line's element changes, and to skip the NVDA check for now, recorded as a gap to close before v0.1.0 (decision log). The editor was already a labelled multi-line text box. A new desktop browser test writes and changes elements by keyboard alone, with axe on the empty script, while writing, with the picker open and with the shortcuts open; suggestions and the leave dialog were already checked.*
 - **2.11 Bold, italic and underline** (S).
-  - `Ctrl`/`⌘` + B, I and U, toolbar buttons, and buttons in the phone toolbar (2.9) style the selected text, or the text typed next.
+  - `Ctrl`/`⌘` + B, I and U, toolbar buttons, and buttons in the phone toolbar (2.9) style the selected text, or the text typed next. *(On the phone toolbar, found to be a menu of three toggles, not three more buttons: measured, they'd have made it wider than the narrowest phone. Changed 2026-12-24, decision log.)*
   - Any element can be styled. A style never runs past the end of its element.
   - These are the only text styles: no fonts, sizes, colours or strikethrough, so every script keeps the standard format (decision log, 2026-12-07).
   - Screen readers announce the styles, and axe passes with styled text.
   - Undo and redo work on styles like any other change.
+  - *Status: in review (2026-12-24). The owner chose (2026-12-24) a Text style menu on the phone toolbar instead of three more buttons, closing after a choice like the element picker; the Next button's reserved width there narrows from 8.5rem to 7rem to make room, so "Parenthetical" ellipsizes rather than always fitting. Screen readers hear the styles through the native `<strong>`, `<em>` and `<u>` tags the marks render as; no separate announcement was added. The NVDA gap from 2.10 still applies.*
 - **2.12 Find and replace** (S).
   - `Ctrl`/`⌘` + F, a toolbar button and a button in the phone toolbar (2.9) open find. A Replace button in the find bar, and `Ctrl` + H on Windows and Linux, add replace. (`⌘` + H isn't used: on a Mac it hides the browser.) Matches are highlighted, with a count ("3 of 12"), and next and previous move between them.
   - Options: match case and whole words.
