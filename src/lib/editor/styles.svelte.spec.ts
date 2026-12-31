@@ -26,6 +26,7 @@ const mod = () => (isApple(navigator.platform) ? 'Meta' : 'Control');
 const press = (keys: string) => userEvent.keyboard(keys);
 const toggleBold = () => press(`{${mod()}>}b{/${mod()}}`);
 const toggleItalic = () => press(`{${mod()}>}i{/${mod()}}`);
+const toggleUnderline = () => press(`{${mod()}>}u{/${mod()}}`);
 const undo = () => press(`{${mod()}>}z{/${mod()}}`);
 const pause = () => new Promise((done) => setTimeout(done, UNDO_PAUSE + 100));
 
@@ -53,8 +54,10 @@ describe('bold, italic and underline', () => {
 		expect(marksAt(7)).toEqual([]);
 		await toggleItalic();
 		expect(marksAt(2)).toEqual(['bold', 'italic']);
+		await toggleUnderline();
+		expect(marksAt(2)).toEqual(['bold', 'italic', 'underline']);
 		await toggleBold();
-		expect(marksAt(2)).toEqual(['italic']);
+		expect(marksAt(2)).toEqual(['italic', 'underline']);
 	});
 
 	it('toggles the text typed next, with nothing selected', async () => {

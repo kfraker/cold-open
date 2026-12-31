@@ -11,9 +11,9 @@ import ScriptEditor from './ScriptEditor.svelte';
 
 // The phone toolbar (story 2.9): Next in place of Tab, naming what it gives; the element picker,
 // opening above; Undo and Redo; and a Text style menu (story 2.11) of Bold, Italic and Underline,
-// which stays open as each is toggled and ticks the ones active at the cursor. None of the direct
-// buttons take the keyboard away from the script; opening a menu does, as choosing from it gives
-// it back.
+// ticking the ones active at the cursor. It closes after a choice, as the element picker does, and
+// reopens for another. None of the direct buttons take the keyboard away from the script; opening
+// a menu does, as choosing from it gives it back.
 
 const feature = scriptType('feature')!;
 const name = (id: string) => elementName(feature, id);
@@ -70,7 +70,7 @@ describe('PhoneToolbar', () => {
 
 		it('lists Bold, Italic and Underline, ticked and pressed where active', async () => {
 			const given = props({ marks: { bold: true, italic: false, underline: true } });
-			await render(PhoneToolbar, given);
+			const { rerender } = await render(PhoneToolbar, given);
 			await open();
 			await expect.element(bold()).toHaveAttribute('aria-pressed', 'true');
 			await expect.element(italic()).toHaveAttribute('aria-pressed', 'false');
@@ -79,6 +79,9 @@ describe('PhoneToolbar', () => {
 			expect(italic().element().textContent).not.toContain('✓');
 			// Shown with the keyboard shortcut, for a phone with one attached.
 			expect(bold().element().textContent).toContain('Ctrl+B');
+			await rerender(props({ marks: { bold: false, italic: true, underline: false } }));
+			await expect.element(italic()).toHaveAttribute('aria-pressed', 'true');
+			expect(italic().element().textContent).toContain('✓');
 		});
 
 		it('tells which was chosen, and closes, as the element picker does', async () => {
@@ -91,6 +94,9 @@ describe('PhoneToolbar', () => {
 			expect(given.onbold).toHaveBeenCalledOnce();
 			await expect.element(bold()).not.toBeInTheDocument();
 			// Reopens for another choice.
+			await open();
+			await italic().click();
+			expect(given.onitalic).toHaveBeenCalledOnce();
 			await open();
 			await underline().click();
 			expect(given.onunderline).toHaveBeenCalledOnce();
